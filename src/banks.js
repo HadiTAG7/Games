@@ -13,7 +13,7 @@ const { normalizeAnswer } = require('./normalize');
 const { preparePicture, pictureUrl } = require('./images');
 const { limiter } = require('./limits');
 
-const LIMITS = { banks: 50, items: 1000, perCall: 200, perDay: 3000, images: 300, imagesPerCall: 30 };
+const LIMITS = { banks: 100, items: 1000, perCall: 200, perDay: 3000, images: 300, imagesPerCall: 30 };
 const VALUES = [200, 400, 600];
 const key = (text) => normalizeAnswer(String(text ?? ''));
 const need = (value, message) => {
