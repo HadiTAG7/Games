@@ -35,7 +35,8 @@ def main():
         questions = {str(v): [{"q": q, "a": a} for q, a in c[v]] for v in VALUES}
         categories.append({"id": c["id"], "name": c["name"], "emoji": c["emoji"], "questions": questions})
     for c in src.PICTURES:
-        cards = {card["answer"]: card for cid in c["from"] for card in time_cards[cid]}
+        cards = {card["answer"]: card for cid in c["from"] for card in time_cards[cid]
+                 if "src" in card or "code" in card}
         questions = {str(v): [{"q": c["prompt"], "a": a, "img": picture_of(cards, a)} for a in c[v]] for v in VALUES}
         categories.append({"id": c["id"], "name": c["name"], "emoji": c["emoji"], "questions": questions})
 

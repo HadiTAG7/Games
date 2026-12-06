@@ -292,6 +292,11 @@
      "src": "/tc/img/2009_Nissan_Maxima_SV-ab6e12.webp",
      "answer": "نيسان ماكسيما",
      "alt": "Nissan Maxima"
+    },
+    {
+     "type": "text",
+     "text": "سيارة هاتشباك من فولكسفاغن يحمل طرازها الرياضي الحروف GTI منذ السبعينيات",
+     "answer": "غولف"
     }
    ]
   },
@@ -545,6 +550,11 @@
      "src": "/tc/img/1941_Cadillac_Series_62_convertible_coupe-cf2dec.webp",
      "answer": "كاديلاك سيريس 62",
      "alt": "Cadillac Series 62"
+    },
+    {
+     "type": "text",
+     "text": "سيارة فورد الكلاسيكية التي اشتهرت بلقب «تين ليزي»",
+     "answer": "فورد موديل T"
     }
    ]
   },
@@ -690,6 +700,11 @@
      "src": "/tc/img/Renault_2009_logo-072a0d.webp",
      "answer": "رينو",
      "alt": "Renault"
+    },
+    {
+     "type": "text",
+     "text": "علامة سويدية شعارها دائرة بسهم مائل إلى أعلى اليمين",
+     "answer": "فولفو"
     }
    ]
   },
@@ -961,6 +976,36 @@
      "src": "/tc/img/Steven_Gerrard_2018-857350.webp",
      "answer": "ستيفن جيرارد",
      "alt": "Steven Gerrard"
+    },
+    {
+     "type": "text",
+     "text": "حارس ألماني فاز بالقفاز الذهبي في مونديال البرازيل ٢٠١٤",
+     "answer": "مانويل نوير"
+    },
+    {
+     "type": "text",
+     "text": "مهاجم أوروغواياني لعب لليفربول ثم برشلونة وأتلتيكو مدريد",
+     "answer": "لويس سواريز"
+    },
+    {
+     "type": "text",
+     "text": "قائد إيطاليا الذي رفع كأس العالم في برلين عام ٢٠٠٦",
+     "answer": "فابيو كانافارو"
+    },
+    {
+     "type": "text",
+     "text": "صاحب هدف يد الله وهدف المراوغة الطويلة في ربع نهائي ١٩٨٦",
+     "answer": "دييغو مارادونا"
+    },
+    {
+     "type": "text",
+     "text": "حارس إسبانيا الذي تصدى لانفراد روبن في نهائي ٢٠١٠",
+     "answer": "إيكر كاسياس"
+    },
+    {
+     "type": "text",
+     "text": "اللاعب الفرنسي الذي سجّل ثلاثية في نهائي مونديال ٢٠٢٢",
+     "answer": "كيليان مبابي"
     }
    ]
   },
@@ -1220,6 +1265,31 @@
      "src": "/tc/img/Aymen_Hussein-13b241.webp",
      "answer": "أيمن حسين",
      "alt": "Aymen Hussein"
+    },
+    {
+     "type": "text",
+     "text": "حارس مغربي تصدى لركلتي ترجيح أمام إسبانيا في مونديال قطر",
+     "answer": "ياسين بونو"
+    },
+    {
+     "type": "text",
+     "text": "تونسي سجّل هدف الفوز على فرنسا في مونديال ٢٠٢٢",
+     "answer": "وهبي الخزري"
+    },
+    {
+     "type": "text",
+     "text": "جزائري سجّل بالكعب لبورتو في نهائي أوروبا ١٩٨٧",
+     "answer": "رابح ماجر"
+    },
+    {
+     "type": "text",
+     "text": "مهاجم عراقي سجّل رأسية الفوز في نهائي كأس آسيا ٢٠٠٧",
+     "answer": "يونس محمود"
+    },
+    {
+     "type": "text",
+     "text": "أحرز هدف المغرب برأسية أمام البرتغال في ربع نهائي ٢٠٢٢",
+     "answer": "يوسف النصيري"
     }
    ]
   },
@@ -1449,6 +1519,31 @@
      "src": "/tc/img/AFC_Elite_League_Western__Azadi_Stadium__Persepolis_0-0_Al_N-c21114.webp",
      "answer": "عبدالمجيد الصليهم",
      "alt": "Abdulmajeed Al-Sulaiheem"
+    },
+    {
+     "type": "text",
+     "text": "سجّل أول أهداف السعودية في تاريخ كأس العالم أمام هولندا",
+     "answer": "فؤاد أنور"
+    },
+    {
+     "type": "text",
+     "text": "سجّل هدف المنتخب الثاني أمام الصين في نهائي آسيا ١٩٨٤",
+     "answer": "ماجد عبد الله"
+    },
+    {
+     "type": "text",
+     "text": "افتتح التسجيل للسعودية أمام الصين في نهائي آسيا بسنغافورة",
+     "answer": "شايع النفيسة"
+    },
+    {
+     "type": "text",
+     "text": "أحرز هدف الفوز على مصر في مونديال ٢٠١٨ ثم على الأرجنتين في ٢٠٢٢",
+     "answer": "سالم الدوسري"
+    },
+    {
+     "type": "text",
+     "text": "حارس الأخضر في فوزه على الأرجنتين في لوسيل عام ٢٠٢٢",
+     "answer": "محمد العويس"
     }
    ]
   },
@@ -1672,6 +1767,31 @@
      "src": "/tc/img/Entire_King_Saud_University_Stadium-f4a92e.webp",
      "answer": "الأول بارك (ملعب جامعة الملك سعود)",
      "alt": "King Saud University Stadium"
+    },
+    {
+     "type": "text",
+     "text": "ملعب ميونخ الشهير بواجهته الخارجية التي تضيء بالألوان",
+     "answer": "أليانز أرينا"
+    },
+    {
+     "type": "text",
+     "text": "ملعب نهائي مونديال ٢٠١٤ في ريو دي جانيرو",
+     "answer": "ماراكانا"
+    },
+    {
+     "type": "text",
+     "text": "الملعب اللندني الذي حمل اسمه نهائي مونديال ١٩٦٦",
+     "answer": "ويمبلي"
+    },
+    {
+     "type": "text",
+     "text": "ملعب نهائي مونديال قطر ٢٠٢٢",
+     "answer": "لوسيل"
+    },
+    {
+     "type": "text",
+     "text": "الملعب الذي استضاف نهائيي ١٩٧٠ و١٩٨٦ في مكسيكو سيتي",
+     "answer": "أزتيكا"
     }
    ]
   },
@@ -1925,6 +2045,11 @@
      "src": "/tc/img/Abraham_Lincoln_O-77_matte_collodion_print-bd9392.webp",
      "answer": "أبراهام لينكولن",
      "alt": "Abraham Lincoln"
+    },
+    {
+     "type": "text",
+     "text": "الرئيس الجنوب أفريقي الذي نال نوبل للسلام مع دي كليرك سنة ١٩٩٣",
+     "answer": "نيلسون مانديلا"
     }
    ]
   },
@@ -2196,6 +2321,11 @@
      "src": "/tc/img/KhabyLame-1577ed.webp",
      "answer": "خابي لام",
      "alt": "Khaby Lame"
+    },
+    {
+     "type": "text",
+     "text": "رياضي جامايكي فاز بذهبية سباق ١٠٠ متر في أولمبياد بكين ولندن وريو",
+     "answer": "يوسين بولت"
     }
    ]
   },
@@ -2467,6 +2597,11 @@
      "src": "/tc/img/Mahmoud_Abdel_Aziz________________________-4ad8c3.webp",
      "answer": "محمود عبدالعزيز",
      "alt": "Mahmoud Abdel Aziz"
+    },
+    {
+     "type": "text",
+     "text": "أدى دور جاك سبارو في سلسلة قراصنة الكاريبي",
+     "answer": "جوني ديب"
     }
    ]
   },
@@ -2726,6 +2861,11 @@
      "src": "/tc/img/Sabah_Fakhri-172025.webp",
      "answer": "صباح فخري",
      "alt": "Sabah Fakhri"
+    },
+    {
+     "type": "text",
+     "text": "المطربة اللبنانية المعروفة بلقب جارة القمر",
+     "answer": "فيروز"
     }
    ]
   },
@@ -2985,6 +3125,11 @@
      "src": "/tc/img/Carl_Sagan_Planetary_Society-7767a1.webp",
      "answer": "كارل ساغان",
      "alt": "Carl Sagan"
+    },
+    {
+     "type": "text",
+     "text": "عالمة نالت جائزتي نوبل في الفيزياء والكيمياء",
+     "answer": "ماري كوري"
     }
    ]
   },
@@ -3232,6 +3377,11 @@
      "src": "/tc/img/Michael_Bisping-38d48b.webp",
      "answer": "مايكل بيسبينغ",
      "alt": "Michael Bisping"
+    },
+    {
+     "type": "text",
+     "text": "مقاتل كندي اشتهر باختصار جي إس بي وبطولة وزن الوسط",
+     "answer": "جورج سان بيير"
     }
    ]
   },
@@ -3491,6 +3641,11 @@
      "src": "/tc/img/Lula_kebab_2-09a012.webp",
      "answer": "كباب",
      "alt": "Kebab"
+    },
+    {
+     "type": "text",
+     "text": "طبق إسباني من الأرز يرتبط بمدينة فالنسيا ويُطهى في مقلاة واسعة",
+     "answer": "باييّا"
     }
    ]
   },
@@ -3738,6 +3893,11 @@
      "src": "/tc/img/Egyptian_meatloaf-0874a9.webp",
      "answer": "حواوشي",
      "alt": "Hawawshi"
+    },
+    {
+     "type": "text",
+     "text": "طبق أردني من الأرز واللحم والجميد",
+     "answer": "منسف"
     }
    ]
   },
@@ -3985,6 +4145,11 @@
      "src": "/tc/img/Madeleines_de_Commercy-ab933e.webp",
      "answer": "مادلين",
      "alt": "Madeleine (cake)"
+    },
+    {
+     "type": "text",
+     "text": "حلوى إيطالية من بسكوت مغمّس بالقهوة وكريمة الماسكربوني",
+     "answer": "تيراميسو"
     }
    ]
   },
@@ -4226,6 +4391,11 @@
      "src": "/tc/img/Colby_Cheese-60d3a7.webp",
      "answer": "كولبي",
      "alt": "Colby cheese"
+    },
+    {
+     "type": "text",
+     "text": "جبن قبرصي متماسك يُشوى غالبًا دون أن يفقد شكله",
+     "answer": "حلّوم"
     }
    ]
   },
@@ -4485,6 +4655,11 @@
      "src": "/tc/img/Croxetti-48f490.webp",
      "answer": "كورزيتي",
      "alt": "Corzetti"
+    },
+    {
+     "type": "text",
+     "text": "اسم معكرونة على شكل أنابيب قصيرة مقطوعة الطرفين بشكل مائل",
+     "answer": "بيني"
     }
    ]
   },
@@ -4738,6 +4913,11 @@
      "src": "/tc/img/Witte_kool-23fcad.webp",
      "answer": "ملفوف (كرنب)",
      "alt": "Cabbage"
+    },
+    {
+     "type": "text",
+     "text": "خضار مقطعه العرضي نجمي وتُطهى قرونه في المرق",
+     "answer": "بامية"
     }
    ]
   },
@@ -5009,6 +5189,11 @@
      "src": "/tc/img/Nine-banded_Armadillo-77dd7f.webp",
      "answer": "أرماديلو (المدرع)",
      "alt": "Nine-banded armadillo"
+    },
+    {
+     "type": "text",
+     "text": "ثديي يحفر الأنفاق ويشتهر بأنفه النجمي في أحد أنواعه",
+     "answer": "الخلد"
     }
    ]
   },
@@ -5274,6 +5459,11 @@
      "src": "/tc/img/Hirundo-rustica-001-7603b5.webp",
      "answer": "سنونو (خطاف)",
      "alt": "Barn swallow"
+    },
+    {
+     "type": "text",
+     "text": "طائر بحري طويل الجناحين اشتهر بالطيران الانزلاقي فوق المحيطات",
+     "answer": "القطرس"
     }
    ]
   },
@@ -5533,6 +5723,11 @@
      "src": "/tc/img/Palaemon_serratus_Croazia-e415eb.webp",
      "answer": "روبيان (جمبري)",
      "alt": "Shrimp"
+    },
+    {
+     "type": "text",
+     "text": "قريب للأخطبوط له ثماني أذرع ولوامس صيد أطول منها",
+     "answer": "الحبار"
     }
    ]
   },
@@ -5804,6 +5999,11 @@
      "src": "/tc/img/Hall_of_Supreme_Harmony__20241127120000_-5a5598.webp",
      "answer": "المدينة المحرمة",
      "alt": "Forbidden City"
+    },
+    {
+     "type": "text",
+     "text": "مدينة أثرية في الأردن يُوصَل إلى خزنتها عبر السيق",
+     "answer": "البتراء"
     }
    ]
   },
@@ -5973,6 +6173,11 @@
      "src": "/tc/img/___________-365414.webp",
      "answer": "قصر إبراهيم (الهفوف)",
      "alt": "Qasr Ibrahim"
+    },
+    {
+     "type": "text",
+     "text": "الجبل الأحسائي المشهور بكهوفه قرب قرية القارة",
+     "answer": "جبل القارة"
     }
    ]
   },
@@ -6220,6 +6425,11 @@
      "src": "/tc/img/Gold_Ingots_on_white_background-8ae5a7.webp",
      "answer": "سبيكة ذهب",
      "alt": "Gold bar"
+    },
+    {
+     "type": "text",
+     "text": "حجر كريم أزرق اللون من عائلة الكورندوم",
+     "answer": "الياقوت الأزرق"
     }
    ]
   },
@@ -6473,6 +6683,11 @@
      "src": "/tc/img/Aasizzler3-072c58.webp",
      "answer": "صنج (سيمبال)",
      "alt": "Cymbal"
+    },
+    {
+     "type": "text",
+     "text": "آلة مفاتيح هوائية تُعزف بفتح منفاخها وإغلاقه باليدين",
+     "answer": "الأكورديون"
     }
    ]
   },
@@ -6738,6 +6953,11 @@
      "src": "/tc/img/Dual_Paragliding-5f1071.webp",
      "answer": "طيران شراعي (باراغلايدنغ)",
      "alt": "Paragliding"
+    },
+    {
+     "type": "text",
+     "text": "سباق يجمع السباحة وركوب الدراجة والجري بهذا الترتيب",
+     "answer": "الترياثلون"
     }
    ]
   },
@@ -6973,6 +7193,11 @@
      "src": "/tc/img/FireExtinguisherABC-d9770c.webp",
      "answer": "طفاية حريق",
      "alt": "Fire extinguisher"
+    },
+    {
+     "type": "text",
+     "text": "جزء يربط حركة عمود المرفق بعمود الكامات ويُعرف بسير التايمن",
+     "answer": "سير التوقيت"
     }
    ]
   },
@@ -7088,6 +7313,11 @@
      "src": "/tc/img/Tunisair_a320-200_ts-ime_arp-798e2b.webp",
      "answer": "الخطوط التونسية",
      "alt": "Tunisair"
+    },
+    {
+     "type": "text",
+     "text": "شركة الطيران الأسترالية التي يظهر الكنغر على ذيل طائراتها",
+     "answer": "كانتاس"
     }
    ]
   },
@@ -7329,6 +7559,11 @@
      "src": "/tc/img/Flag_of_the_Federation_of_South_Arabia-9d595d.webp",
      "answer": "اتحاد الجنوب العربي",
      "alt": "Federation of South Arabia"
+    },
+    {
+     "type": "text",
+     "text": "على علم الاتحاد السوفيتي، ما الأداتان الذهبيتان المتقاطعتان؟",
+     "answer": "المطرقة والمنجل"
     }
    ]
   },
@@ -7618,6 +7853,16 @@
      "src": "/tc/img/Mongolia__orthographic_projection_-a5999a.webp",
      "answer": "منغوليا",
      "alt": "Mongolia"
+    },
+    {
+     "type": "image",
+     "src": "/tc/maps/cambodia-outline.png",
+     "answer": "كمبوديا"
+    },
+    {
+     "type": "image",
+     "src": "/tc/maps/bolivia-outline.png",
+     "answer": "بوليفيا"
     }
    ]
   },
@@ -7889,6 +8134,11 @@
      "src": "/tc/img/South_Dakota_in_United_States-516a42.webp",
      "answer": "داكوتا الجنوبية",
      "alt": "South Dakota"
+    },
+    {
+     "type": "text",
+     "text": "ولاية أمريكية تظهر على الخريطة شبه جزيرة بين الأطلسي وخليج المكسيك",
+     "answer": "فلوريدا"
     }
    ]
   },
@@ -8064,6 +8314,11 @@
      "src": "/tc/img/Logo_Lacoste_2026-8b614e.webp",
      "answer": "لاكوست",
      "alt": "Lacoste"
+    },
+    {
+     "type": "text",
+     "text": "علامة ملابس رياضية شعارها حيوان يقفز واسمه اسم العلامة",
+     "answer": "بوما"
     }
    ]
   },
@@ -8317,6 +8572,11 @@
      "src": "/tc/img/2013_Westminster_Kennel_Club_Dog_Show-_Tibetan_Mastiff_GCH_S-ad9fed.webp",
      "answer": "الماستيف التبتي",
      "alt": "Tibetan Mastiff"
+    },
+    {
+     "type": "text",
+     "text": "سلالة رعي اسكتلندية اشتهرت بسباقات الرشاقة واسمها من كلمتين أولاهما بوردر",
+     "answer": "بوردر كولي"
     }
    ]
   },
@@ -8570,6 +8830,11 @@
      "src": "/tc/img/Hattikatin_Lumipyry-c197f3.webp",
      "answer": "سنوشو",
      "alt": "Snowshoe cat"
+    },
+    {
+     "type": "text",
+     "text": "سلالة قطط ذات أذنين تلتفان للخلف، اسمها الإنجليزي أمريكان …",
+     "answer": "كيرل"
     }
    ]
   },
@@ -9127,6 +9392,21 @@
      "type": "flag",
      "code": "ug",
      "answer": "أوغندا"
+    },
+    {
+     "type": "flag",
+     "code": "lu",
+     "answer": "لوكسمبورغ"
+    },
+    {
+     "type": "flag",
+     "code": "sl",
+     "answer": "سيراليون"
+    },
+    {
+     "type": "flag",
+     "code": "fj",
+     "answer": "فيجي"
     }
    ]
   },
@@ -9684,6 +9964,21 @@
      "type": "hidden-flag",
      "code": "ug",
      "answer": "أوغندا"
+    },
+    {
+     "type": "hidden-flag",
+     "code": "lu",
+     "answer": "لوكسمبورغ"
+    },
+    {
+     "type": "hidden-flag",
+     "code": "sl",
+     "answer": "سيراليون"
+    },
+    {
+     "type": "hidden-flag",
+     "code": "fj",
+     "answer": "فيجي"
     }
    ]
   },
@@ -9901,6 +10196,16 @@
      "type": "map",
      "src": "/tc/maps/capetown.jpg",
      "answer": "كيب تاون"
+    },
+    {
+     "type": "map",
+     "src": "/tc/maps/lisbon-location.png",
+     "answer": "لشبونة"
+    },
+    {
+     "type": "map",
+     "src": "/tc/maps/athens-location.png",
+     "answer": "أثينا"
     }
    ]
   },
@@ -10138,6 +10443,11 @@
      "type": "emoji",
      "emoji": "🍯⚫",
      "answer": "عسل أسود"
+    },
+    {
+     "type": "emoji",
+     "emoji": "🐀👨‍🍳🍲",
+     "answer": "راتاتوي"
     }
    ]
   },
@@ -10360,6 +10670,11 @@
      "type": "emoji",
      "emoji": "🏃‍♂️🏆⬆️🇸🇦",
      "answer": "سارعي للمجد والعلياء"
+    },
+    {
+     "type": "emoji",
+     "emoji": "✉️🌊⬇️",
+     "answer": "رسالة من تحت الماء"
     }
    ]
   },
@@ -10592,6 +10907,11 @@
      "type": "emoji",
      "emoji": "👦⌚👽",
      "answer": "بن تن"
+    },
+    {
+     "type": "emoji",
+     "emoji": "👨‍⚕️🦯🧩",
+     "answer": "هاوس"
     }
    ]
   },
@@ -10819,6 +11139,11 @@
      "type": "emoji",
      "emoji": "🐔🌾🚜",
      "answer": "هاي داي"
+    },
+    {
+     "type": "emoji",
+     "emoji": "🪿🔔🏘️",
+     "answer": "لعبة الإوزة بلا عنوان"
     }
    ]
   },
@@ -11056,6 +11381,11 @@
      "type": "emoji",
      "emoji": "🔭🌌",
      "answer": "فلكي"
+    },
+    {
+     "type": "emoji",
+     "emoji": "📣🎙️⚽",
+     "answer": "معلّق كرة قدم"
     }
    ]
   },
@@ -11273,6 +11603,21 @@
      "type": "text",
      "text": "MMXXXIV",
      "answer": "2034"
+    },
+    {
+     "type": "text",
+     "text": "XLV",
+     "answer": "45"
+    },
+    {
+     "type": "text",
+     "text": "CX",
+     "answer": "110"
+    },
+    {
+     "type": "text",
+     "text": "XCIV",
+     "answer": "94"
     }
    ]
   },
@@ -11555,6 +11900,16 @@
      "type": "text",
      "text": "عاصمة إثيوبيا",
      "answer": "أديس أبابا"
+    },
+    {
+     "type": "text",
+     "text": "عاصمة لاتفيا",
+     "answer": "ريغا"
+    },
+    {
+     "type": "text",
+     "text": "عاصمة ناميبيا",
+     "answer": "ويندهوك"
     }
    ]
   },
@@ -11792,6 +12147,16 @@
      "type": "text",
      "text": "عملة أذربيجان",
      "answer": "المانات"
+    },
+    {
+     "type": "text",
+     "text": "ما العملة الرسمية في ألبانيا؟",
+     "answer": "الليك"
+    },
+    {
+     "type": "text",
+     "text": "ما العملة الرسمية في غواتيمالا؟",
+     "answer": "الكيتزال"
     }
    ]
   },
@@ -12044,6 +12409,16 @@
      "type": "text",
      "text": "رمز 7202",
      "answer": "حلول من STC"
+    },
+    {
+     "type": "text",
+     "text": "رمز 3020",
+     "answer": "أسمنت اليمامة"
+    },
+    {
+     "type": "text",
+     "text": "رمز 3030",
+     "answer": "أسمنت السعودية"
     }
    ]
   },
@@ -12236,6 +12611,11 @@
      "type": "text",
      "text": "وش يسمون صغير البطريق؟",
      "answer": "فرخ"
+    },
+    {
+     "type": "text",
+     "text": "وش يسمّون صغير الضبع في العربية؟",
+     "answer": "فُرْعُل"
     }
    ]
   },
@@ -12473,6 +12853,11 @@
      "type": "text",
      "text": "ما طار طير وارتفع …",
      "answer": "إلا كما طار وقع"
+    },
+    {
+     "type": "text",
+     "text": "يا داخل بين البصلة وقشرتها …",
+     "answer": "ما ينوبك إلا ريحتها"
     }
    ]
   },
@@ -12700,6 +13085,11 @@
      "type": "text",
      "text": "«أراك عصي الدمع شيمتك الصبر»",
      "answer": "أبو فراس الحمداني"
+    },
+    {
+     "type": "text",
+     "text": "«وطني لو شغلت بالخلد عنه»",
+     "answer": "أحمد شوقي"
     }
    ]
   }

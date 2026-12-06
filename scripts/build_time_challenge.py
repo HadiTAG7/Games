@@ -359,6 +359,9 @@ def main():
                            "cards": [{"type": "text", "text": category["prompt"].format(q), "answer": a}
                                      for q, a in category["items"]]})
 
+    for category in categories:
+        category["cards"].extend(src.EXTRA_CARDS.get(category["id"], []))
+
     kept = [c for c in categories if len(c["cards"]) >= MIN_CARDS]
     dropped = [c["id"] for c in categories if len(c["cards"]) < MIN_CARDS]
     OUT.write_text(json.dumps({"categories": kept}, ensure_ascii=False, indent=1) + "\n")
