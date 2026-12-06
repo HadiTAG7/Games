@@ -15,10 +15,14 @@
     "@modelcontextprotocol/sdk": "^1.32.1",
     "express": "^4.22.3",
     "flag-icons": "^7.2.3",
+    "ipaddr.js": "^2.5.0",
     "pg": "^8.13.1",
     "qrcode": "^1.5.4",
     "sharp": "^0.35.5",
     "socket.io": "^4.8.4",
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
   }
 }

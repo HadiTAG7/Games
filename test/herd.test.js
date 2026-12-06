@@ -554,3 +554,73 @@ test('removing a voter or the answer during a vote', () => {
   game.removePlayer('a');
   assert.equal(game.round.vote, null, 'the answer is gone, so is its vote');
 });
+
+for (const mode of ['same', 'different']) {
+  test(`practice in ${mode} explains the result and preserves the first scored round`, () => {
+    const game = newGame();
+    game.updateSettings({ mode, rounds: 3, timer: 30, subcategories: ['food-a'] });
+    const surveys = [];
+    game.onSurvey = (round) => surveys.push(round);
+    const history = new Set();
+    game.setGroupHistory({ has: (key) => history.has(key), add: (keys) => keys.forEach((key) => history.add(key)) });
+    const answers = [['a', 'تفاح', 5], ['b', 'تفاح', 2], ['c', 'موز', 9]];
+    game.start({ practice: true });
+    assert.equal(game.round.practice, true);
+    assert.equal(game.round.endsAt, null);
+    play(game, answers);
+    game.confirm();
+    const states = [...game.players.values()];
+    assert.deepEqual(states.map((p) => p.last.gained), mode === 'same' ? [5, 2, 0, 0] : [0, 0, 9, 0]);
+    assert.ok(states.every((p) => p.score === 0 && p.used.size === 0));
+    assert.deepEqual(game.round.missed, []);
+    assert.equal(game.players.get('d').last.value, null);
+    assert.equal(surveys.length, 0);
+    assert.equal(history.size, 0);
+    assert.equal(game.seenQuestions.size, 0);
+    game.next();
+    assert.equal(game.roundIndex, 0);
+    assert.equal(game.questions.length, 3);
+    assert.equal(game.round.practice, false);
+    assert.equal(game.round.subcategory, 'food-a');
+    assert.ok(game.round.endsAt);
+    assert.equal(history.size, 1);
+    play(game, answers);
+    game.confirm();
+    assert.deepEqual([...game.players.values()].map((p) => p.score), mode === 'same' ? [5, 2, 0, 0] : [0, 0, 9, 0]);
+    assert.deepEqual([...game.players.get('d').used], [1]);
+    assert.equal(surveys.length, mode === 'same' ? 1 : 0);
+  });
+}
+
+test('the host can return from practice to fix an empty custom deck', () => {
+  const game = newGame();
+  game.updateSettings({ source: 'custom', customQuestions: [] });
+  game.start({ practice: true });
+  play(game, []);
+  game.confirm();
+  assert.throws(() => game.next(), GameError);
+  assert.equal(game.phase, 'results');
+  game.finish();
+  assert.equal(game.phase, 'lobby');
+  assert.equal(game.settings.source, 'custom');
+  game.updateSettings({ customQuestions: ['سؤال خاص'] });
+  game.start();
+  assert.equal(game.round.question, 'سؤال خاص');
+});
+
+test('known options work with stock and plain-text questions without suggesting answers to open prompts', () => {
+  const { choicesFor, choiceFields } = require('../src/herd-choices');
+  assert.deepEqual(choicesFor('شاي ولا قهوة؟'), ['شاي', 'قهوة']);
+  assert.deepEqual(choicesFor('تقدر تعيش أسبوع بدون جوال؟ (إيه ولا لا)'), ['إيه', 'لا']);
+  assert.deepEqual(choicesFor('رقم زوجي من 1 إلى 10'), ['2', '4', '6', '8', '10']);
+  assert.deepEqual(choicesFor('حرف من حروف كلمة «توت»'), ['ت', 'و']);
+  assert.deepEqual(choicesFor('وش تختار؟ الخيارات: ورد، ياسمين، فل'), ['ورد', 'ياسمين', 'فل']);
+  assert.deepEqual(choicesFor('وش أحلى شي سواه صاحبك؟'), []);
+  assert.deepEqual(choicesFor('يقول النص: لا يغضب، ولا يعجل. وش تعلمت منه؟'), []);
+  assert.equal(choicesFor('يوم من أيام الأسبوع').length, 7);
+  assert.equal(choicesFor('لو تسافر لكوكب ثاني، أي كوكب؟').includes('الأرض'), false);
+  assert.deepEqual(choiceFields({ choices: ' خيار أ\nخيار ب ' }).choices, ['خيار أ', 'خيار ب']);
+  for (const choices of [['وحيد'], ['أ',' أ'], ['أ','ب'.repeat(41)]]) {
+    assert.throws(() => choiceFields({ choices }), GameError);
+  }
+});

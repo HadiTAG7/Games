@@ -108,7 +108,7 @@ function playerView(room, playerId) {
       picked: game.night ? game.night.picks.has(playerId) : false,
       pick: game.night ? game.night.picks.get(playerId) ?? null : null,
       vote: game.vote ? game.vote.votes.get(playerId) ?? null : null,
-      checks: role === 'police' ? game.checks.map((c) => ({ night: c.night, name: room.nameOf(c.target), mafia: c.mafia })) : null,
+      checks: role === 'police' ? game.checks.map((c) => ({ night: c.night, name: room.nameOf(c.target) ?? 'لاعب غادر', mafia: c.mafia })) : null,
       bulletUsed: role === 'sniper' ? game.bulletUsed : null,
       lastSaved: role === 'doctor' ? game.lastSaved : null,
     },

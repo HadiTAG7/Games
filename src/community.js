@@ -80,6 +80,7 @@ class PgStore {
     this.kind = 'postgres';
     this.persistent = true;
     this.pool = new pg.Pool({ connectionString, max: 3 });
+    this.pool.on('error', (err) => console.error('[community] idle database connection:', err.message));
   }
 
   async init() {
@@ -103,15 +104,13 @@ class PgStore {
   }
 
   async add(entries) {
-    const added = [];
-    for (const e of entries) {
-      const { rows } = await this.pool.query(
-        'INSERT INTO submissions (game, payload, submitter) VALUES ($1, $2, $3) RETURNING *',
-        [e.game, JSON.stringify(e.payload), e.submitter ?? null],
-      );
-      added.push(row(rows[0]));
-    }
-    return added;
+    const { rows } = await this.pool.query(
+      `INSERT INTO submissions (game, payload, submitter)
+       SELECT game, payload, submitter FROM jsonb_to_recordset($1::jsonb) AS e(game text, payload jsonb, submitter text)
+       RETURNING *`,
+      [JSON.stringify(entries)],
+    );
+    return rows.map(row);
   }
 
   async decide(id, status, payload) {

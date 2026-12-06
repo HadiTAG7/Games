@@ -704,6 +704,16 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 /* ---------- Stage (question / reveal / results) ---------- */
 
 .stage { display: flex; flex-direction: column; }
+.herd-reading {
+  max-width: 40rem;
+  margin: 0 auto 1rem;
+  padding: .75rem 1rem;
+  border-inline-start: 3px solid var(--accent);
+  text-align: start;
+}
+.herd-reading p { white-space: pre-line; overflow-wrap: anywhere; margin: 0; font-size: 1.1rem; line-height: 1.8; }
+.herd-reading figcaption { margin-top: .3rem; color: var(--muted); font-size: .9rem; }
+
 .question {
   text-align: center;
   font-size: clamp(26px, 6vw, 40px);
@@ -2014,3 +2024,14 @@ button.ff-slot:hover { border-color: var(--accent); }
 .sc-punishment.calm { transition: none; }
 .sc-demo { width: 100%; max-width: 440px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .sc-demo .os-card { min-height: 220px; pointer-events: none; }
+
+.herd-choices { display: flex; flex-wrap: wrap; gap: .5rem; }
+.herd-choice {
+  font: inherit; color: var(--accent); background: transparent; cursor: pointer;
+  border: 1px solid currentColor; border-radius: .45em; padding: .26em .55em;
+}
+.question .herd-choice, .herd-reading .herd-choice {
+  padding: 0 .12em; border: 0; text-decoration: underline dotted; text-underline-offset: .18em;
+}
+.herd-choice[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+.herd-choice:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

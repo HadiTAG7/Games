@@ -118,6 +118,13 @@ test('adding to a bank: new or existing, bad items reported, ready to play once 
 
 test('pictures: fetched, shrunk to WebP, private addresses refused', async (t) => {
   assert.ok(['127.0.0.1', '10.1.2.3', '192.168.0.9', '172.20.0.1', '169.254.169.254', '::1', 'fd00::1', '::ffff:127.0.0.1'].every(isPrivate));
+  assert.ok(isPrivate('2001:db8::1') && isPrivate('198.51.100.1'), 'documentation ranges');
+  assert.ok(isPrivate(''), 'invalid addresses fail closed');
+  const ipaddr = require('ipaddr.js');
+  for (const address of ['127.0.0.1', '192.168.0.9', '8.8.8.8']) {
+    const mapped = ipaddr.parse(address).toIPv4MappedAddress();
+    assert.equal(isPrivate(mapped.toNormalizedString()), isPrivate(address));
+  }
   assert.ok(!isPrivate('8.8.8.8') && !isPrivate('2606:4700::1111'));
   const png = await sharp({ create: { width: 1600, height: 900, channels: 3, background: '#c33' } }).png().toBuffer();
   const server = http.createServer((req, res) => {

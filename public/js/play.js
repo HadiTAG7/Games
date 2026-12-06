@@ -13,8 +13,9 @@ const app = $('#app');
 const params = new URLSearchParams(location.search);
 const sessionKey = (code) => `herd:player:${code}`;
 const PLAY_GAMES = {};
+const leaveButton = h('button', { type: 'button', class: 'btn small', onclick: leaveRoom }, 'مغادرة الغرفة');
 
-let session = null; // { code, playerId, name }
+let session = null; // { code, playerId, resumeToken, name }
 let state = null;
 let screenKey = ''; // the game screens use this to skip redraws that change nothing
 let lastScene = null; // "game:phase:round", or 'join': a new one slides in
@@ -25,7 +26,7 @@ sfx.dock();
 socket.on('connect', () => {
   const code = session?.code || toLatinDigits(params.get('room') || '').trim();
   const saved = session || (code && storage(sessionKey(code)));
-  if (saved) join(code, saved.name, saved.playerId, { rejoin: true });
+  if (saved) join(code, saved.name, saved);
   else renderJoin({ code });
 });
 
@@ -45,17 +46,29 @@ socket.on('player:kicked', () => {
   renderJoin({ code, error: 'المضيف طلعك من الغرفة' });
 });
 
-async function join(code, name, playerId, { rejoin = false } = {}) {
-  const res = await emit(socket, 'player:join', { code, name, playerId });
+async function leaveRoom() {
+  if (!confirm('تغادر الغرفة وترجع للرئيسية؟ بينشال اسمك ونقاطك من ترتيب السهرة في هالغرفة.')) return;
+  const res = await emit(socket, 'player:leave', {});
+  if (!res.ok) toast(res.error);
+}
+
+socket.on('player:left', ({ code }) => {
+  storage(sessionKey(code), null);
+  location.replace('/');
+});
+
+async function join(code, name, saved) {
+  const { playerId, resumeToken } = saved ?? {};
+  const res = await emit(socket, 'player:join', { code, name, playerId, resumeToken });
   if (!res.ok) {
-    if (rejoin) {
+    if (saved) {
       storage(sessionKey(code), null);
       session = null;
     }
     renderJoin({ code, name, error: res.error });
     return;
   }
-  session = { code: res.code, playerId: res.playerId, name: res.name };
+  session = { code: res.code, playerId: res.playerId, resumeToken: res.resumeToken, name: res.name };
   storage(sessionKey(res.code), session);
   if (params.get('room') !== res.code) history.replaceState(null, '', `?room=${res.code}`);
   render();
@@ -101,7 +114,7 @@ function renderJoin({ code = '', name = '', error = '' } = {}) {
         return;
       }
       button.disabled = true;
-      await join(c, n, storage(sessionKey(c))?.playerId);
+      await join(c, n, storage(sessionKey(c)));
       button.disabled = false;
     },
   },
@@ -133,10 +146,11 @@ function drawGame() {
   setTheme(state.gameType);
   useTeamNames(state.settings?.teamNames);
   PLAY_GAMES[state.gameType].render();
+  if (!leaveButton.isConnected) app.querySelector('.topbar').append(leaveButton);
   placeNightMe();
   placeGroupLine();
   bumpChanges(app);
-  syncCrown(state.night, { meId: session.playerId });
+  syncCrown(state.night, { meId: session.playerId, onLeave: leaveRoom });
 }
 
 /** A few sounds on the phone: your turn, the end of a game, the champion of the night. */

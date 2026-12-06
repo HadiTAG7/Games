@@ -48,7 +48,15 @@ app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] })
 app.use('/flags', express.static(path.join(path.dirname(require.resolve('flag-icons/package.json')), 'flags'), { maxAge: '7d' }));
 // Card data for the preview page.
 app.get('/time-challenge.json', (req, res) => res.json({ categories: timeCategories }));
-app.get('/healthz', (req, res) => res.send('ok'));
+app.get('/healthz', async (req, res) => {
+  try {
+    const accounts = await accountsReady;
+    if (accounts.persistent) await accounts.q({ text: 'SELECT 1', query_timeout: 3000 });
+    res.send('ok');
+  } catch {
+    res.status(503).send('accounts unavailable');
+  }
+});
 
 /* ---------- «أضف أسئلة»: questions people send, approved by the owner ---------- */
 
@@ -233,11 +241,8 @@ api.post('/admin/accounts/:id/password', wrap(async (req, res) => {
   const password = String(req.body?.password ?? '');
   if (password.length < 8) return res.status(400).json({ error: 'كلمة السر 8 أحرف على الأقل' });
   const accounts = await accountsReady;
-  const done = await accounts.setPassword(Number(req.params.id), await hashPassword(password));
+  const done = await accounts.resetPassword(Number(req.params.id), await hashPassword(password));
   if (!done) return res.status(404).json({ error: 'ما لقينا الحساب' });
-  // Logged out everywhere, AI apps included.
-  await accounts.deleteSessions({ accountId: Number(req.params.id) });
-  await accounts.deleteTokens({ accountId: Number(req.params.id) });
   return res.json({ ok: true });
 }));
 
@@ -255,10 +260,7 @@ api.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
 
 // Accounts and their question banks (the account page, and the AI over MCP).
 const accountsDir = process.env.ACCOUNTS_DIR || path.join(__dirname, 'data', 'local');
-const accountsReady = openAccounts({ dir: accountsDir }).catch(async (err) => {
-  console.error('Accounts database unavailable, using local files:', err.message);
-  return openAccounts({ databaseUrl: '', dir: accountsDir });
-});
+const accountsReady = openAccounts({ dir: accountsDir });
 app.use('/api/account', accountRouter({
   accountsReady,
   content: () => rooms.content,
@@ -369,7 +371,7 @@ io.on('connection', (socket) => {
     if (role === 'host') socket.leave(hostChannel(code));
     if (role === 'player') {
       socket.leave(playerChannel(code, playerId));
-      if (room) {
+      if (room?.players.has(playerId)) {
         room.disconnect(playerId, socket.id);
         broadcast(room);
       }
@@ -377,27 +379,33 @@ io.on('connection', (socket) => {
   }
 
   /** The host's account (from the site's login cookie) owns the room's «بنوكي». */
-  async function loadOwner(room) {
+  async function loadOwner(room, canBindOwner) {
     const store = await accountsReady;
-    const account = await accountFromCookie(store, socket.handshake.headers.cookie);
-    if (!account) return;
-    room.ownerId = account.id;
-    room.ownerName = account.username;
-    room.bankList = (await store.listBanks(account.id)).map(banks.summary);
-    room.groupList = await lobbyGroups(store, account.id);
+    if (!room.ownerId && canBindOwner) {
+      const account = await accountFromCookie(store, socket.handshake.headers.cookie);
+      // Another host screen may have finished linking the room during the lookup.
+      if (!room.ownerId && account) {
+        room.ownerId = account.id;
+        room.ownerName = account.username;
+      }
+    }
+    if (!room.ownerId) return;
+    room.bankList = (await store.listBanks(room.ownerId)).map(banks.summary);
+    room.groupList = await lobbyGroups(store, room.ownerId);
   }
 
-  async function attachHost(room) {
-    await loadOwner(room).catch((err) => console.error('[owner]', err.message));
+  async function attachHost(room, hostToken = room.hostToken) {
+    const canBindOwner = hostToken === room.hostToken;
+    await loadOwner(room, canBindOwner).catch((err) => console.error('[owner]', err.message));
     leaveCurrent();
-    socket.data = { role: 'host', code: room.code };
+    socket.data = { role: 'host', code: room.code, canBindOwner };
     socket.join(hostChannel(room.code));
     const info = await joinInfo(room, socket.handshake);
-    // «📱 تحكم من جوالك»: the same host screen on the host's own phone (it carries the host key).
-    const remoteUrl = `${publicBaseUrl(socket.handshake)}/host?code=${room.code}&token=${room.hostToken}&remote=1`;
+    // «📱 تحكم من جوالك»: the phone can control the room; only the original screen can bind its owner.
+    const remoteUrl = `${publicBaseUrl(socket.handshake)}/host?code=${room.code}&token=${room.remoteToken}&remote=1`;
     const remoteQrSvg = await QRCode.toString(remoteUrl, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
-    socket.emit('host:state', room.hostView());
-    return { code: room.code, hostToken: room.hostToken, ...info, remoteUrl, remoteQrSvg };
+    io.to(hostChannel(room.code)).emit('host:state', room.hostView());
+    return { code: room.code, hostToken, ...info, remoteUrl, remoteQrSvg };
   }
 
   function currentRoom(role) {
@@ -427,9 +435,9 @@ io.on('connection', (socket) => {
 
   on('host:resume', ({ code, hostToken }) => {
     const room = rooms.get(code);
-    if (!room || room.hostToken !== hostToken) throw new GameError('الغرفة انتهت');
+    if (!room || (hostToken !== room.hostToken && hostToken !== room.remoteToken)) throw new GameError('الغرفة انتهت');
     room.touch();
-    return attachHost(room);
+    return attachHost(room, hostToken);
   });
 
   // Shared by every game.
@@ -449,11 +457,19 @@ io.on('connection', (socket) => {
   };
   hostAction('host:team', (room, { playerId, team }) => teamGame(room).setTeam(playerId, team));
   hostAction('host:shuffle', (room) => teamGame(room).shuffleTeams());
-  hostAction('host:kick', (room, { playerId }) => {
+  function removeRoomPlayer(room, playerId, event) {
     room.kick(playerId);
     const channel = playerChannel(room.code, playerId);
-    io.to(channel).emit('player:kicked');
+    io.to(channel).emit(event, { code: room.code });
     io.in(channel).socketsLeave(channel);
+  }
+  hostAction('host:kick', (room, { playerId }) => removeRoomPlayer(room, playerId, 'player:kicked'));
+
+  on('player:leave', () => {
+    const room = currentRoom('player');
+    removeRoomPlayer(room, socket.data.playerId, 'player:left');
+    socket.data = {};
+    broadcast(room);
   });
 
   // «عقلية القطيع»
@@ -510,7 +526,7 @@ io.on('connection', (socket) => {
   });
   on('host:banks-refresh', async () => {
     const room = currentRoom('host');
-    await loadOwner(room);
+    await loadOwner(room, socket.data.canBindOwner);
     if (room.ownerId) {
       const store = await accountsReady;
       for (const [game, ids] of Object.entries(room.bankOn)) {
@@ -593,17 +609,17 @@ io.on('connection', (socket) => {
   hostAction('host:mf-end-vote', (room, { step }) => mf(room).endVote(step));
   hostAction('host:mf-tell', (room, { step }) => mf(room).tell(step));
 
-  on('player:join', ({ code, name, playerId }) => {
+  on('player:join', ({ code, name, playerId, resumeToken }) => {
     const room = rooms.get(code);
     if (!room) throw new GameError('ما لقينا الغرفة، تأكد من الرقم');
     room.touch();
-    const player = room.join({ name, playerId });
-    leaveCurrent();
+    const player = room.join({ name, playerId, resumeToken });
+    if (socket.data.code !== room.code || socket.data.playerId !== player.id) leaveCurrent();
     socket.data = { role: 'player', code: room.code, playerId: player.id };
     socket.join(playerChannel(room.code, player.id));
     room.connect(player.id, socket.id);
     broadcast(room);
-    return { code: room.code, playerId: player.id, name: player.name };
+    return { code: room.code, playerId: player.id, resumeToken: player.resumeToken, name: player.name };
   });
 
   on('player:answer', (answer) => {
@@ -713,8 +729,13 @@ io.on('connection', (socket) => {
 
 setInterval(() => rooms.cleanup(), 10 * 60 * 1000).unref();
 
-server.listen(PORT, () => {
-  const ip = lanAddress();
-  console.log(`🎮 السيرفر شغّال: http://localhost:${PORT}`);
-  if (ip) console.log(`📱 من الجوالات على نفس الشبكة: http://${ip}:${PORT}`);
+accountsReady.then(() => {
+  server.listen(PORT, () => {
+    const ip = lanAddress();
+    console.log(`🎮 السيرفر شغّال: http://localhost:${PORT}`);
+    if (ip) console.log(`📱 من الجوالات على نفس الشبكة: http://${ip}:${PORT}`);
+  });
+}).catch((err) => {
+  console.error('Accounts storage unavailable; server could not start:', err.message);
+  process.exitCode = 1;
 });

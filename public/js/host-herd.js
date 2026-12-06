@@ -1,4 +1,4 @@
-/* global $, h, range, toast, act, state, info, app, field, joinCard, gamePicker, kickButton, endGame, timerEl, standingsList, rulesList, confetti, GAME_NAME, MODES, categoryTag, lastVoteBanner, HOST_GAMES, sfx, sendToSite, banksBox, groupBox, icon */
+/* global $, h, range, toast, act, state, info, app, field, joinCard, gamePicker, kickButton, endGame, timerEl, standingsList, rulesList, confetti, GAME_NAME, MODES, categoryTag, herdReading, lastVoteBanner, HOST_GAMES, sfx, sendToSite, banksBox, groupBox, icon */
 'use strict';
 
 // Host screens for «عقلية القطيع».
@@ -10,7 +10,7 @@ function topbar() {
   const playing = state.phase !== 'lobby' && state.phase !== 'final';
   return h('header', { class: 'topbar' },
     h('div', { class: 'brand' }, `${GAME_NAME} `, icon('users-round')),
-    playing ? h('div', { class: 'pill' }, `سؤال ${state.roundNumber} من ${state.totalRounds}`) : null,
+    playing ? h('div', { class: 'pill' }, state.practice ? 'جولة تجريبية' : `سؤال ${state.roundNumber} من ${state.totalRounds}`) : null,
     h('div', { class: 'pill' }, 'الغرفة ', h('b', {}, state.code)),
   );
 }
@@ -69,7 +69,7 @@ function renderLobby() {
   const custom = h('textarea', {
     id: 'custom',
     rows: 5,
-    placeholder: 'اكتب كل سؤال في سطر\nمثال: اذكر لون من ألوان قوس قزح',
+    placeholder: 'اكتب كل سؤال في سطر\nمثال: أي فاكهة تختار؟ الخيارات: تفاح، موز، برتقال',
     value: s.customQuestions.join('\n'),
     onchange: (e) => act('host:settings', { customQuestions: e.target.value }),
   });
@@ -121,7 +121,8 @@ function renderLobby() {
       banksBox(),
       groupBox(),
       h('details', { class: 'rules' }, h('summary', {}, 'طريقة اللعب'), h('div', { id: 'rules-body' })),
-      h('button', { id: 'start', class: 'btn primary big', onclick: startGame }, 'ابدأ اللعبة ', icon('party-popper')),
+      h('button', { id: 'start', class: 'btn primary big', onclick: () => startGame() }, 'ابدأ اللعبة ', icon('party-popper')),
+      h('button', { id: 'practice', class: 'btn', onclick: () => startGame(true) }, 'جرّبوا سؤال بدون نقاط'),
       h('p', { id: 'start-hint', class: 'hint center' }),
     ),
   );
@@ -168,6 +169,7 @@ function updateLobby() {
 
   const enough = state.players.length >= 2;
   $('#start').disabled = !enough;
+  $('#practice').disabled = !enough;
   $('#start-hint').textContent = enough ? '' : 'تحتاجون لاعبين اثنين على الأقل';
 }
 
@@ -226,7 +228,7 @@ function toggleExpanded(id) {
   button.textContent = expanded.has(id) ? 'إخفاء الأقسام ▴' : 'الأقسام ▾';
 }
 
-async function startGame() {
+async function startGame(practice = false) {
   // Send the latest form values first; the textarea only reports on blur.
   const res = await act('host:settings', {
     rounds: Number($('#rounds').value),
@@ -234,7 +236,7 @@ async function startGame() {
     source: $('#source').value,
     customQuestions: $('#custom').value,
   });
-  if (res.ok) act('host:start');
+  if (res.ok) act('host:start', { practice });
 }
 
 
@@ -247,6 +249,7 @@ function renderQuestion() {
     modePill(),
     timerEl(state.endsAt),
     categoryTag(state.category),
+    herdReading(state.reading),
     h('h1', { class: 'question' }, state.question),
     h('p', { class: 'muted center' }, `جاوب ${state.answeredCount} من ${state.playerCount}`),
     h('ul', { class: 'chips center' }, state.players.map((p) => h('li', {
@@ -254,7 +257,7 @@ function renderQuestion() {
     }, p.answered ? '✓ ' : '… ', p.name))),
     h('div', { class: 'actions' },
       h('button', { class: 'btn primary', onclick: () => act('host:reveal') }, 'اكشف الأجوبة ', icon('eye')),
-      h('button', { class: 'btn ghost', onclick: endGame }, 'إنهاء اللعبة'),
+      h('button', { class: 'btn ghost', onclick: state.practice ? () => act('host:end') : endGame }, state.practice ? 'ارجع للإعدادات' : 'إنهاء اللعبة'),
     ),
   );
 }
@@ -356,6 +359,7 @@ function renderReveal() {
   return h('main', { class: 'stage' },
     modePill(),
     categoryTag(state.category),
+    herdReading(state.reading),
     h('h2', { class: 'question small' }, state.question),
     votePanel(),
     lastVoteBanner(state.lastVote),
@@ -374,6 +378,7 @@ function renderResults() {
   const mode = MODES[state.mode];
   const winners = state.groups.filter((g) => g.winner);
   return h('main', { class: 'stage' },
+    herdReading(state.reading),
     h('h2', { class: 'question small' }, state.question),
     winners.length
       ? h('div', { class: 'banner good' }, `${mode.winnersTitle}: `, h('b', {}, winners.map((g) => g.text).join(' / ')))
@@ -383,12 +388,13 @@ function renderResults() {
       ? h('p', { class: 'muted center missed' }, icon('hourglass'), ' ما جاوبوا: ',
         state.missed.map((m) => `${m.name} (انحرق ${m.value})`).join('، '))
       : null,
-    h('h2', { class: 'center' }, 'الترتيب'),
-    standingsList(state.standings),
+    state.practice
+      ? h('p', { class: 'hint center' }, 'الرقم جنب كل فائز يبيّن كم نقطة كان بيكسبها برهانه. تبدأ اللعبة من صفر وكل الأرقام متاحة.')
+      : [h('h2', { class: 'center' }, 'الترتيب'), standingsList(state.standings)],
     h('div', { class: 'actions' },
       h('button', { class: 'btn primary', onclick: () => act('host:next') },
-        state.isLastRound ? ['النتيجة النهائية ', icon('trophy')] : ['السؤال التالي ', icon('arrow-left')]),
-      state.isLastRound ? null : h('button', { class: 'btn ghost', onclick: endGame }, 'إنهاء اللعبة'),
+        state.practice ? 'ابدأ اللعب بالنقاط' : state.isLastRound ? ['النتيجة النهائية ', icon('trophy')] : ['السؤال التالي ', icon('arrow-left')]),
+      state.practice ? h('button', { class: 'btn ghost', onclick: () => act('host:end') }, 'ارجع للإعدادات') : state.isLastRound ? null : h('button', { class: 'btn ghost', onclick: endGame }, 'إنهاء اللعبة'),
     ),
   );
 }

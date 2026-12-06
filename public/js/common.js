@@ -235,6 +235,13 @@ function categoryTag(category) {
     `${category.name}`, category.sub ? ` · ${category.sub}` : null);
 }
 
+function herdReading(reading, renderText = (text) => text) {
+  if (!reading) return null;
+  return h('figure', { class: 'herd-reading' },
+    h('p', {}, renderText(reading.text)),
+    h('figcaption', {}, reading.source));
+}
+
 function lastVoteBanner(lastVote) {
   if (!lastVote) return null;
   const detail = lastVote.decidedBy === 'host'
@@ -299,7 +306,7 @@ function nightList(rows, { meId = null, limit = 10 } = {}) {
 }
 
 /** The champion of the night, full screen on the host and every phone. */
-function crownOverlay(night, { meId = null, onClose = null } = {}) {
+function crownOverlay(night, { meId = null, onClose = null, onLeave = null } = {}) {
   const champions = night.standings.filter((row) => row.rank === 1);
   const mine = champions.some((row) => row.id === meId);
   return h('div', { class: 'crown-overlay', id: 'crown', role: 'dialog', 'aria-label': 'بطل السهرة' },
@@ -311,6 +318,7 @@ function crownOverlay(night, { meId = null, onClose = null } = {}) {
       h('p', { class: 'muted' }, `${pointsText(champions[0].points)}${champions[0].wins ? ` · فاز ${timesText(champions[0].wins)}` : ''}`),
       nightList(night.standings, { meId, limit: 6 }),
       onClose ? h('button', { class: 'btn primary big', onclick: onClose }, 'رجوع للغرفة') : null,
+      onLeave ? h('button', { class: 'btn', onclick: onLeave }, 'مغادرة الغرفة') : null,
     ),
   );
 }

@@ -45,7 +45,8 @@ function linkRouter({ accountsReady }) {
   const router = express.Router();
   router.use(express.json({ limit: '8kb' }));
   const loginLimit = limiter(10, 15 * 60 * 1000);
-  const GONE = 'الرابط انتهى، اطلب من Claude رابط جديد';
+  const GONE = 'انتهت صلاحية الرابط. اطلب رابط جديد من محادثة الذكاء الاصطناعي.';
+  const USED = 'سبق استخدام هذا الرابط. إذا احتجت رابط جديد، اطلبه من محادثة الذكاء الاصطناعي.';
   const wrap = (fn) => (req, res, next) => fn(req, res).catch(next);
 
   router.get('/info', wrap(async (req, res) => {
@@ -60,13 +61,13 @@ function linkRouter({ accountsReady }) {
     const hash = sha256(String(req.body?.code ?? ''));
     const link = await store.getLink(hash);
     if (!link) return res.status(404).json({ error: GONE });
-    if (link.accountId) return res.status(409).json({ error: 'الرابط هذا مستخدم، اطلب من Claude رابط جديد' });
+    if (link.accountId) return res.status(409).json({ error: USED });
     const username = String(req.body?.username ?? '').trim();
     if (!loginLimit(`${req.ip}:${username.toLowerCase()}`)) return res.status(429).json({ error: 'محاولات كثير، جرّب بعد ربع ساعة' });
     const account = await checkLogin(store, username, req.body?.password);
     if (!account) return res.status(401).json({ error: 'اسم المستخدم أو كلمة السر غلط' });
     if (!(await store.confirmLink(hash, account.id, new Date(Date.now() + LINKED_MS)))) {
-      return res.status(409).json({ error: 'الرابط هذا مستخدم، اطلب من Claude رابط جديد' });
+      return res.status(409).json({ error: USED });
     }
     return res.json({ username: account.username });
   }));

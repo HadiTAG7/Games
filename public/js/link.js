@@ -57,7 +57,7 @@ function renderLogin(info, error = '', typed = '') {
 async function start() {
   try {
     const info = await call(`/api/link/info?code=${encodeURIComponent(code)}`);
-    if (info.linked) frame(h('p', { class: 'banner bad' }, 'الرابط هذا مستخدم، اطلب من Claude رابط جديد.'));
+    if (info.linked) frame(h('p', { class: 'banner bad' }, 'سبق استخدام هذا الرابط. إذا احتجت رابط جديد، اطلبه من محادثة الذكاء الاصطناعي.'));
     else renderLogin(info);
   } catch (err) {
     frame(h('p', { class: 'banner bad' }, err.message));

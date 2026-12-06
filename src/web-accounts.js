@@ -53,7 +53,7 @@ function shareEntries(bank, { subcategory } = {}) {
     case 'letters': return textOnly.map(({ q, a }) => ({ q, a }));
     case 'herd':
       if (!subcategory) throw new GameError('اختر القسم اللي تروح له الأسئلة');
-      return textOnly.map(({ mode, q }) => ({ subcategory, mode, q }));
+      return textOnly.map(({ mode, q, choices, narration, source }) => ({ subcategory, mode, q, choices, narration, source }));
     case 'outsider': return textOnly.map(({ word }) => ({ category: NEW, newName: bank.name, newEmoji: bank.emoji, word }));
     default: throw new GameError('بنوك «تحدي الوقت» ما تنرسل للكل حالياً');
   }
@@ -69,8 +69,10 @@ function accountRouter({ accountsReady, content, community, games = () => [] }) 
   const signupLimit = limiter(5, 60 * 60 * 1000);
   const loginLimit = limiter(10, 15 * 60 * 1000);
   let accounts = null;
-  const ready = accountsReady.then((store) => { accounts = store; });
-  const wrap = (fn) => (req, res, next) => ready.then(() => fn(req, res)).catch(next);
+  const wrap = (fn) => (req, res, next) => accountsReady.then((store) => {
+    accounts = store;
+    return fn(req, res);
+  }).catch(next);
 
   router.use(express.json({ limit: '2mb' }));
   router.use((req, res, next) => {
@@ -169,7 +171,7 @@ function accountRouter({ accountsReady, content, community, games = () => [] }) 
     if (!bank || bank.accountId !== account.id) return res.status(404).json({ error: 'ما لقينا البنك' });
     const entries = shareEntries(bank, { subcategory: req.body?.subcategory });
     if (!entries.length) return res.status(400).json({ error: 'ما فيه أسئلة نصية ترسلها' });
-    const out = await community.submit(bank.game, entries.slice(0, 200), account.username);
+    const out = await community.submit(bank.game, entries, account.username);
     return res.json({ ...out, skipped: bank.items.length - entries.length });
   }));
 

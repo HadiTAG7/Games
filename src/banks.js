@@ -6,9 +6,11 @@
 // to play, and how it turns into the game's own content.
 
 const { GameError } = require('./errors');
+const { choiceFields } = require('./herd-choices');
 const custom = require('./custom');
+const { narrationFields, addPrompts } = require('./herd-prompts');
 const { normalizeAnswer } = require('./normalize');
-const { savePicture, pictureUrl } = require('./images');
+const { preparePicture, pictureUrl } = require('./images');
 const { limiter } = require('./limits');
 
 const LIMITS = { banks: 50, items: 1000, perCall: 200, perDay: 3000, images: 300, imagesPerCall: 30 };
@@ -85,13 +87,13 @@ const GAMES = {
     name: 'عقلية القطيع',
     emoji: '🐄',
     unit: 'سؤال',
-    describe: 'Each question: { mode: "same" | "different", q }. "same" (مع القطيع): an open prompt where players try to give the answer most others will give, e.g. «اذكر لون من ألوان قوس قزح». "different" (عكس القطيع): a prompt with a limited set of valid answers where players try to give a correct answer nobody else gives, e.g. «يوم من أيام الأسبوع». No answers are needed.',
-    paste: 'كل سطر: مع | السؤال، أو: عكس | السؤال\nمع | اذكر أكلة سعودية مشهورة\nعكس | اذكر شهر من الأشهر الهجرية',
+    describe: 'Each question: { mode: "same" | "different", q, choices?, narration?, source? }. For a narration-based question in either mode, put the complete, verified Arabic text in narration and its reference in source. Ask players in q to choose one of multiple answers present in the text. "same" (مع القطيع): an open prompt where players try to give the answer most others will give, e.g. «اذكر لون من ألوان قوس قزح». "different" (عكس القطيع): a prompt with a limited set of valid answers where players try to give a correct answer nobody else gives, e.g. «يوم من أيام الأسبوع». For either mode, include every valid option in choices whenever the question has a known set. Omit choices for open-ended prompts.',
+    paste: 'كل سطر: مع | السؤال، أو: عكس | السؤال\nمع | اذكر أكلة سعودية مشهورة\nعكس | أي فاكهة تختار؟ الخيارات: تفاح، موز، برتقال',
     check(input) {
       const mode = ['same', 'different'].includes(input.mode) ? input.mode : null;
       if (!mode) throw new GameError('الطور لازم يكون same أو different');
       const q = need(custom.clean(input.q, custom.MAX_QUESTION), 'السؤال ناقص');
-      return { item: { mode, q } };
+      return { item: { mode, q, ...narrationFields(input), ...choiceFields(input) } };
     },
     dupKey: (item) => `${item.mode}:${key(item.q)}`,
     publicKeys: (content) => content.flatMap((c) => c.subcategories.flatMap((s) => [
@@ -102,12 +104,7 @@ const GAMES = {
       name: bank.name,
       emoji: bank.emoji,
       bank: true,
-      subcategories: [{
-        id: `bank-${bank.id}-all`,
-        name: bank.name,
-        same: bank.items.filter((i) => i.mode === 'same').map((i) => i.q),
-        different: bank.items.filter((i) => i.mode === 'different').map((i) => i.q),
-      }],
+      subcategories: [addPrompts({ id: `bank-${bank.id}-all`, name: bank.name }, bank.items)],
     }),
     parseText: (text) => custom.lines(text).map((line) => {
       const parts = custom.splitLine(line) ?? [line];
@@ -215,18 +212,10 @@ async function addItems(store, accountId, { game, bankId = null, name, emoji, it
   if (!spec) throw new GameError('لعبة غير معروفة');
   if (!Array.isArray(items) || !items.length) throw new GameError('ما فيه عناصر');
   if (items.length > LIMITS.perCall) throw new GameError(`بالكثير ${LIMITS.perCall} عنصر في المرة`);
-  let bank;
-  if (bankId) {
-    bank = await store.getBank(Number(bankId));
-    if (!bank || bank.accountId !== accountId) throw new GameError('ما لقينا البنك');
-    if (bank.game !== game) throw new GameError(`هذا البنك لـ«${GAMES[bank.game].name}»`);
-  } else {
-    const { name: cleanName, emoji: cleanEmoji } = custom.categoryName({ name, emoji: emoji || spec.emoji });
-    if ((await store.listBanks(accountId)).length >= LIMITS.banks) throw new GameError(`بالكثير ${LIMITS.banks} بنك لكل حساب`);
-    bank = await store.createBank({ accountId, game, name: cleanName, emoji: cleanEmoji });
-  }
-
-  const seen = new Set([...bank.items.map(spec.dupKey), ...spec.publicKeys(publicContent)]);
+  const existing = bankId ? await ownedBank(store, accountId, bankId) : null;
+  if (existing && existing.game !== game) throw new GameError(`هذا البنك لـ«${GAMES[existing.game].name}»`);
+  const category = existing ? null : custom.categoryName({ name, emoji: emoji || spec.emoji });
+  const seen = new Set([...(existing?.items ?? []).map(spec.dupKey), ...spec.publicKeys(publicContent)]);
   const errors = [];
   const checked = [];
   items.forEach((input, index) => {
@@ -241,7 +230,7 @@ async function addItems(store, accountId, { game, bankId = null, name, emoji, it
       errors.push({ index, error: err.message });
     }
   });
-  const room = LIMITS.items - bank.items.length;
+  const room = LIMITS.items - (existing?.items.length ?? 0);
   for (const extra of checked.splice(Math.max(0, room))) errors.push({ index: extra.index, error: `البنك وصل الحد (${LIMITS.items})` });
   if (checked.length && !perDay(accountId, checked.length)) throw new GameError(`وصلت حد اليوم (${LIMITS.perDay} عنصر)، جرّب بكرة`);
 
@@ -253,44 +242,68 @@ async function addItems(store, accountId, { game, bankId = null, name, emoji, it
   }
   await pool(withPictures.map((c) => async () => {
     try {
-      c.item.img = await savePicture(store, accountId, c.picture);
+      c.prepared = await preparePicture(c.picture);
     } catch (err) {
       if (!(err instanceof GameError)) throw err;
       c.failed = err.message;
     }
   }), 4);
 
-  let { nextItem } = bank;
-  const added = [];
-  for (const c of checked) {
-    if (c.failed) {
-      errors.push({ index: c.index, error: `الصورة: ${c.failed}` });
-      continue;
+  return store.withBankWrite(accountId, async (tx) => {
+    if (category && (await tx.listBanks(accountId)).length >= LIMITS.banks) throw new GameError(`بالكثير ${LIMITS.banks} بنك لكل حساب`);
+    if (withPictures.length && (await tx.countImages(accountId)) + withPictures.filter((c) => c.prepared).length > LIMITS.images) {
+      throw new GameError(`بالكثير ${LIMITS.images} صورة لكل حساب`);
     }
-    added.push({ id: nextItem++, ...c.item });
-  }
-  bank = added.length ? await store.updateBank(bank.id, { items: [...bank.items, ...added], nextItem }) : bank;
-  errors.sort((a, b) => a.index - b.index);
-  return { bank: summary(bank), added: added.length, errors };
+    const bank = existing ? await ownedBank(tx, accountId, bankId) : await tx.createBank({ accountId, game, ...category });
+    const currentKeys = new Set(bank.items.map(spec.dupKey));
+    const added = [];
+    for (const c of checked) {
+      let error = c.failed;
+      if (!error && !c.picture && currentKeys.has(spec.dupKey(c.item))) error = 'مكرر (موجود في البنك أو في اللعبة)';
+      if (!error && bank.items.length + added.length >= LIMITS.items) error = `البنك وصل الحد (${LIMITS.items})`;
+      if (error) {
+        errors.push({ index: c.index, error: c.failed ? `الصورة: ${error}` : error });
+        continue;
+      }
+      if (c.prepared) {
+        await tx.addImage({ accountId, ...c.prepared });
+        c.item.img = c.prepared.id;
+      }
+      added.push({ id: bank.nextItem + added.length, ...c.item });
+    }
+    const updated = added.length ? await tx.updateBank(bank.id, {
+      items: [...bank.items, ...added], nextItem: bank.nextItem + added.length,
+    }) : bank;
+    errors.sort((a, b) => a.index - b.index);
+    return { bank: summary(updated), added: added.length, errors };
+  });
+}
+
+async function ownedBank(store, accountId, bankId) {
+  const bank = await store.getBank(Number(bankId));
+  if (!bank || bank.accountId !== accountId) throw new GameError('ما لقينا البنك');
+  return bank;
 }
 
 /** Removes items by id; their pictures go too. */
-async function removeItems(store, accountId, bankId, ids) {
-  const bank = await store.getBank(Number(bankId));
-  if (!bank || bank.accountId !== accountId) throw new GameError('ما لقينا البنك');
-  const gone = new Set(ids.map(Number));
-  const removed = bank.items.filter((i) => gone.has(i.id));
-  await store.deleteImages(removed.filter((i) => i.img).map((i) => i.img));
-  const updated = await store.updateBank(bank.id, { items: bank.items.filter((i) => !gone.has(i.id)) });
-  return { bank: summary(updated), removed: removed.length };
+function removeItems(store, accountId, bankId, ids) {
+  return store.withBankWrite(accountId, async (tx) => {
+    const bank = await ownedBank(tx, accountId, bankId);
+    const gone = new Set(ids.map(Number));
+    const removed = bank.items.filter((i) => gone.has(i.id));
+    const updated = await tx.updateBank(bank.id, { items: bank.items.filter((i) => !gone.has(i.id)) });
+    await tx.deleteImages(removed.filter((i) => i.img).map((i) => i.img));
+    return { bank: summary(updated), removed: removed.length };
+  });
 }
 
-async function deleteBank(store, accountId, bankId) {
-  const bank = await store.getBank(Number(bankId));
-  if (!bank || bank.accountId !== accountId) throw new GameError('ما لقينا البنك');
-  await store.deleteImages(bank.items.filter((i) => i.img).map((i) => i.img));
-  await store.deleteBank(bank.id);
-  return { deleted: true };
+function deleteBank(store, accountId, bankId) {
+  return store.withBankWrite(accountId, async (tx) => {
+    const bank = await ownedBank(tx, accountId, bankId);
+    await tx.deleteBank(bank.id);
+    await tx.deleteImages(bank.items.filter((i) => i.img).map((i) => i.img));
+    return { deleted: true };
+  });
 }
 
 /** The account's ready banks for a game, turned into game content. */

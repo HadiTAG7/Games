@@ -64,7 +64,8 @@ class Room {
     this.onGroupRecycle = onGroupRecycle;
     this.onGroupScore = onGroupScore;
     this.hostToken = crypto.randomBytes(16).toString('hex');
-    this.players = new Map(); // id → { id, name, sockets: Set<socketId>, joinedAt }
+    this.remoteToken = crypto.randomBytes(16).toString('hex');
+    this.players = new Map(); // Only playerList() goes into shared views.
     this.onChange = () => {};
     this.night = new NightBoard(); // «بطل السهرة» across every game played here
     // «بنوكي»: the logged-in host's own question banks.
@@ -201,8 +202,12 @@ class Room {
     this.lastActivity = Date.now();
   }
 
-  join({ name, playerId } = {}) {
-    if (playerId && this.players.has(playerId)) return this.players.get(playerId);
+  join({ name, playerId, resumeToken } = {}) {
+    if (playerId != null) {
+      const player = this.players.get(playerId);
+      if (!player || player.resumeToken !== resumeToken) throw new GameError('انتهت جلسة اللاعب، ادخل من جديد');
+      return player;
+    }
     const clean = cleanName(name);
     if (!clean) throw new GameError('اكتب اسمك');
     const key = normalizeAnswer(clean);
@@ -210,7 +215,13 @@ class Room {
       throw new GameError('الاسم مأخوذ، اختر اسم ثاني');
     }
     if (this.players.size >= MAX_PLAYERS) throw new GameError('الغرفة ممتلئة');
-    const player = { id: crypto.randomUUID(), name: clean, sockets: new Set(), joinedAt: Date.now() };
+    const player = {
+      id: crypto.randomUUID(),
+      resumeToken: crypto.randomBytes(32).toString('base64url'),
+      name: clean,
+      sockets: new Set(),
+      joinedAt: Date.now(),
+    };
     this.players.set(player.id, player);
     this.game.addPlayer(player.id);
     return player;
@@ -236,6 +247,7 @@ class Room {
 
   disconnect(playerId, socketId) {
     this.players.get(playerId)?.sockets.delete(socketId);
+    this.maybeAutoReveal();
     this.maybeFinishVote();
     this.maybeCloseOutsiderVote();
     this.maybeMoveMafia();

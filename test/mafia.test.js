@@ -542,3 +542,22 @@ test('someone leaving mid-story decides nothing early, and the story is still to
   assert.deepEqual(game.announcement.deaths, []);
   assert.equal(game.winner, 'town');
 });
+
+test('leaving during the night releases picks and ends the game if the last mafia leaves', () => {
+  const game = dealt(SEVEN);
+  game.startNight();
+  game.pick('a', 'f');
+  game.pick('c', 'f');
+  game.maybeEndNight(['a', 'c']);
+  assert.equal(game.night.ending, true);
+  game.removePlayer('f');
+  game.maybeEndNight(['a', 'c']);
+  assert.equal(game.night.ending, false);
+  assert.equal(game.hasActed('a'), false);
+  assert.equal(game.hasActed('c'), true);
+  game.pick('a', 'g');
+  game.removePlayer('a');
+  assert.equal(game.phase, 'final');
+  assert.equal(game.winner, 'town');
+  assert.equal(game.timer, null);
+});

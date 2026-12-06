@@ -81,11 +81,25 @@ class MafiaGame {
     const player = this.players.get(id);
     this.players.delete(id);
     if (!player?.role || ['lobby', 'final'].includes(this.phase)) return;
-    this.night?.picks.delete(id);
+    if (this.night) {
+      this.night.picks.delete(id);
+      for (const [voter, target] of this.night.picks) {
+        // The police have already received their one answer for this night.
+        if (target === id && this.roleOf(voter) !== 'police') {
+          this.night.picks.delete(voter);
+          this.night.confirmed.delete(voter);
+        }
+      }
+    }
     this.night?.confirmed.delete(id);
-    this.vote?.votes.delete(id);
+    if (this.vote) {
+      this.vote.votes.delete(id);
+      for (const [voter, target] of this.vote.votes) if (target === id) this.vote.votes.delete(voter);
+    }
     this.step += 1;
     this.checkWinner();
+    // With no morning or verdict to narrate, show a win caused by leaving immediately.
+    if (this.winner && !['morning', 'verdict'].includes(this.phase)) this.finish();
   }
 
   updateSettings(patch = {}) {
@@ -240,10 +254,15 @@ class MafiaGame {
 
   /** Once everyone still online is done, the night ends a few seconds later. */
   maybeEndNight(connected) {
-    if (this.phase !== 'night' || this.night.ending) return;
+    if (this.phase !== 'night') return;
     const online = new Set(connected);
     const waiting = this.alive().some((id) => online.has(id) && !this.hasActed(id));
-    if (waiting) return;
+    if (waiting && this.night.ending) {
+      // A target can leave while the last picks are settling. Allow new picks until the original deadline.
+      this.night.ending = false;
+      this.schedule(this.endsAt - this.now() + TIMER_GRACE_MS, () => this.endNight());
+    }
+    if (waiting || this.night.ending) return;
     this.night.ending = true;
     const [min, max] = NIGHT_END_DELAY;
     this.schedule(min + this.random() * (max - min), () => this.endNight());
@@ -375,7 +394,7 @@ class MafiaGame {
    * the rest (the jester counts with the rest), the town once the mafia are gone.
    */
   checkWinner(jesterOut = false) {
-    if (['lobby', 'roles', 'final'].includes(this.phase)) return;
+    if (['lobby', 'final'].includes(this.phase) || this.winner) return;
     if (this.story && !this.story.told) return; // decided once the story is told
     const alive = this.alive();
     const mafia = alive.filter((id) => this.isMafia(id)).length;

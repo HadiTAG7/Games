@@ -86,7 +86,7 @@ class ScamGame {
     round.votes.delete(id);
     round.picks.delete(id);
     for (const [voter, target] of round.votes) if (target === id) round.votes.delete(voter);
-    if (id === round.impostor && this.phase !== 'roundOver') {
+    if (id === round.impostor && !['roundOver', 'final'].includes(this.phase)) {
       this.clearTimer();
       round.result = { aborted: true };
       this.phase = 'roundOver';

@@ -114,3 +114,39 @@ test('«برا السالفة» words: every category has 30+ distinct words', (
     }
   }
 });
+
+test('Herd readings are attached to playable prompts and include a source', () => {
+  for (const sub of categories.flatMap((c) => c.subcategories)) {
+    const questions = new Set([...sub.same, ...sub.different]);
+    for (const [question, reading] of Object.entries(sub.readings ?? {})) {
+      assert.ok(questions.has(question), question);
+      assert.ok(reading.text.trim(), question);
+      assert.ok(reading.source.trim(), question);
+    }
+  }
+});
+
+test('both Herd modes show the cited narration to everyone before answering', () => {
+  const { RoomManager } = require('../src/rooms');
+  const religion = categories.find((c) => c.id === 'religion');
+  const section = religion.subcategories.find((sub) => sub.id === 'religion-ali');
+  const question = section.same.find((q) => q.includes('اللي سمّتهم الرواية'));
+  assert.ok(section.different.includes(question));
+  const sample = { ...section, same: [question], different: [question] };
+  for (const mode of MODES) {
+    const room = new RoomManager({ categories: [{ ...religion, subcategories: [sample] }] }).create();
+    const player = room.join({ name: 'هدى' });
+    room.join({ name: 'علي' });
+    room.game.updateSettings({ mode, timer: 0 });
+    room.game.start();
+    for (const view of [room.hostView(), room.playerView(player.id)]) {
+      assert.equal(view.question, question);
+      assert.match(view.reading.text, /ميثم بن يحيى/);
+      assert.match(view.reading.source, /الكشّي/);
+    }
+    room.game.onSurvey = () => assert.fail('a survey cannot show this question without its reading');
+    room.game.submitAnswer(player.id, { value: 1, text: 'أويس القرني' });
+    room.game.reveal();
+    room.game.confirm();
+  }
+});

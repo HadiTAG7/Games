@@ -72,7 +72,7 @@ class OutsiderGame {
     round.guesses.delete(id);
     if (round.outsiders.includes(id)) {
       round.outsiders = round.outsiders.filter((o) => o !== id);
-      if (!round.outsiders.length && this.phase !== 'roundOver') {
+      if (!round.outsiders.length && !['roundOver', 'final'].includes(this.phase)) {
         this.clearTimer();
         round.result = { aborted: true, tally: [], caught: [], gains: {} };
         this.phase = 'roundOver';

@@ -1,4 +1,4 @@
-/* global $, h, icon, toast, rankBadge */
+/* global $, h, icon, toast, rankBadge, herdReading */
 'use strict';
 
 // «حسابي»: log in, see your question banks, paste a new one, share one with
@@ -141,7 +141,8 @@ async function bankDetails(bank, box) {
   box.replaceChildren(
     h('ol', { class: 'contrib-queue bank-items' }, full.items.map((item) => h('li', {},
       item.img ? h('img', { class: 'bank-thumb', src: item.img, alt: '', loading: 'lazy' }) : null,
-      h('span', {}, itemText(bank.game, item)),
+      h('div', {}, item.narration ? herdReading({ text: item.narration, source: item.source }) : null,
+        h('span', {}, itemText(bank.game, item))),
       h('button', {
         type: 'button',
         class: 'x',

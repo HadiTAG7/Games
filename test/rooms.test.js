@@ -43,7 +43,7 @@ test('names must be present and unique (ignoring hamza and spacing)', () => {
   assert.throws(() => room.join({ name: ' احمد ' }), /مأخوذ/);
 });
 
-test('rejoining with a player id keeps score and bets', () => {
+test('a private resume token restores the player\'s score and bets', () => {
   const { room, players: [a, b] } = setup();
   room.game.start();
   room.submitAnswer(a.id, { text: 'أحمر', value: 5 });
@@ -51,7 +51,12 @@ test('rejoining with a player id keeps score and bets', () => {
   room.game.reveal();
   room.game.confirm();
   room.disconnect(a.id, 'socket-0');
-  const again = room.join({ playerId: a.id, name: 'ignored' });
+  assert.throws(() => room.join({ playerId: a.id }), GameError);
+  assert.throws(() => room.join({ playerId: a.id, resumeToken: b.resumeToken }), GameError);
+  for (const view of [room.hostView(), room.playerView(a.id), room.playerView(b.id)]) {
+    assert.ok(!JSON.stringify(view).includes(a.resumeToken));
+  }
+  const again = room.join({ playerId: a.id, resumeToken: a.resumeToken });
   assert.equal(again.id, a.id);
   assert.equal(room.players.size, 3);
   assert.equal(room.playerView(a.id).me.score, 5);
@@ -65,6 +70,17 @@ test('reveal happens once every connected player has answered', () => {
   room.submitAnswer(a.id, { text: 'أحمر', value: 1 });
   assert.equal(room.game.phase, 'question');
   room.submitAnswer(b.id, { text: 'أحمر', value: 1 });
+  assert.equal(room.game.phase, 'reveal');
+});
+
+test('the last unanswered phone disconnecting reveals only after its last tab closes', () => {
+  const { room, players: [a, b] } = setup(['أحمد', 'سارة']);
+  room.connect(b.id, 'other-tab');
+  room.game.start();
+  room.submitAnswer(a.id, { text: 'أحمر', value: 1 });
+  room.disconnect(b.id, 'socket-1');
+  assert.equal(room.game.phase, 'question');
+  room.disconnect(b.id, 'other-tab');
   assert.equal(room.game.phase, 'reveal');
 });
 
@@ -160,7 +176,7 @@ test('votes: connected non-authors vote, it closes by itself, and the host sees 
   room.submitAnswer(b.id, { text: 'أحمر', value: 1 });
   room.submitAnswer(c.id, { text: 'أزرق', value: 1 });
   room.disconnect(d.id, 'socket-d');
-  room.game.reveal();
+  assert.equal(room.game.phase, 'reveal');
   const giraffe = room.hostView().groups.find((g) => g.text === 'زرافة');
   room.startVote(giraffe.id);
   assert.equal(room.hostView().vote.eligibleCount, 2, 'the author and the disconnected player are out');

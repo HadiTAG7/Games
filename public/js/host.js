@@ -13,6 +13,13 @@ const app = $('#app');
 const SESSION_KEY = 'herd:host';
 const REMOTE_KEY = 'host:remote'; // this device is the host's phone («📱 تحكم من جوالك»)
 const HOST_GAMES = {};
+const homeLink = h('a', { class: 'btn small', href: '/' }, 'الرئيسية');
+const cancelGameButton = h('button', {
+  type: 'button', class: 'btn small',
+  onclick: () => {
+    if (confirm('تلغي القيم للجميع؟ بترجعون لنفس الغرفة بدون احتساب نتيجة هالقيم.')) act('host:restart');
+  },
+}, 'إلغاء القيم');
 
 let state = null;
 let info = null; // { code, hostToken, joinUrl, qrSvg }
@@ -101,6 +108,8 @@ function drawRoom() {
     ui.render();
     if (state.phase === 'lobby') ui.updateLobby();
   }
+  const roomAction = ['lobby', 'final'].includes(state.phase) ? homeLink : cancelGameButton;
+  if (!roomAction.isConnected) app.querySelector('.topbar').append(roomAction);
   placeNightCard();
   bumpChanges(app);
   syncCrown(state.night, { onClose: () => act('host:night-crown', { on: false }) });

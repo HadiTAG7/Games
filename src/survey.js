@@ -106,6 +106,7 @@ class PgSurvey {
     this.kind = 'postgres';
     this.persistent = true;
     this.pool = new pg.Pool({ connectionString, max: 2 });
+    this.pool.on('error', (err) => console.error('[survey] idle database connection:', err.message));
   }
 
   async init() {

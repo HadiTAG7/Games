@@ -8,6 +8,7 @@
 const crypto = require('crypto');
 const dns = require('dns').promises;
 const net = require('net');
+const ipaddr = require('ipaddr.js');
 const http = require('http');
 const https = require('https');
 const sharp = require('sharp');
@@ -21,14 +22,11 @@ const USER_AGENT = 'AlabAlShillaBot/1.0 (+https://herd-game-hf2y.onrender.com) q
 
 /** Is this address inside a private, local or reserved network? */
 function isPrivate(address) {
-  if (net.isIPv4(address)) {
-    const [a, b] = address.split('.').map(Number);
-    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
-      || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224;
-  }
-  const v6 = address.toLowerCase();
-  if (v6.startsWith('::ffff:')) return isPrivate(v6.slice(7));
-  return v6 === '::' || v6 === '::1' || v6.startsWith('fc') || v6.startsWith('fd') || v6.startsWith('fe80') || v6.startsWith('ff');
+  if (!net.isIP(address)) return true;
+  const ip = ipaddr.process(address);
+  if (ip.range() !== 'unicast') return true;
+  // Ordinary globally routable IPv6 addresses are allocated from 2000::/3.
+  return ip.kind() === 'ipv6' && !ip.match(ipaddr.IPv6.parse('2000::'), 3);
 }
 
 /** Resolves a host once and checks every address, so the request goes to the address we checked. */
@@ -66,7 +64,8 @@ async function download(link) {
   const deadline = Date.now() + 2 * TIMEOUT_MS; // the whole download, so a slow trickle can't hold it open
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (!['http:', 'https:'].includes(url.protocol)) throw new GameError('رابط الصورة لازم يبدأ بـ http أو https');
-    const record = await safeAddress(url.hostname);
+    const hostname = url.hostname.replace(/^\[|\]$/g, ''); // URL keeps the brackets on IPv6 literals
+    const record = await safeAddress(hostname);
     const res = await getOnce(url, record);
     if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
       res.resume();
@@ -128,15 +127,18 @@ async function toWebp(buffer) {
   }
 }
 
-/** Fetches (or decodes) and stores one picture for an account; returns its id. */
-async function savePicture(store, accountId, { url, base64 }) {
+/** Fetch and convert before opening the bank's write transaction. */
+async function preparePicture({ url, base64 }) {
   const raw = base64 ? fromBase64(base64) : await download(url);
-  const { data, width, height } = await toWebp(raw);
-  const id = crypto.randomBytes(12).toString('hex');
-  await store.addImage({ id, accountId, data, width, height });
-  return id;
+  return { id: crypto.randomBytes(12).toString('hex'), ...await toWebp(raw) };
+}
+
+async function savePicture(store, accountId, source) {
+  const picture = await preparePicture(source);
+  await store.addImage({ accountId, ...picture });
+  return picture.id;
 }
 
 const pictureUrl = (id) => `/bank-img/${id}.webp`;
 
-module.exports = { savePicture, download, toWebp, isPrivate, pictureUrl, MAX_BYTES };
+module.exports = { preparePicture, savePicture, download, toWebp, isPrivate, pictureUrl, MAX_BYTES };

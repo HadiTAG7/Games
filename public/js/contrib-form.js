@@ -20,7 +20,7 @@ function contribForm(fields, values = {}) {
     if (f.type === 'select') {
       input = h('select', { onchange: sync }, f.options.map((o) => h('option', { value: o.value, selected: String(values[f.key]) === String(o.value) }, o.label)));
     } else if (f.type === 'textarea') {
-      input = h('textarea', { rows: 2, maxlength: f.max, placeholder: f.placeholder ?? '', value: values[f.key] ?? '' });
+      input = h('textarea', { rows: 2, maxlength: f.max, placeholder: f.placeholder ?? '', value: Array.isArray(values[f.key]) ? values[f.key].join('\n') : values[f.key] ?? '' });
     } else {
       input = h('input', { maxlength: f.max, placeholder: f.placeholder ?? '', value: values[f.key] ?? '', autocomplete: 'off' });
     }

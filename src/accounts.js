@@ -50,6 +50,7 @@ class FileAccounts {
     this.dir = dir;
     this.file = path.join(dir, 'accounts.json');
     this.imageDir = path.join(dir, 'bank-images');
+    this.bankWrites = new Map();
     try {
       this.d = JSON.parse(fs.readFileSync(this.file, 'utf8'));
     } catch {
@@ -95,6 +96,29 @@ class FileAccounts {
     a.passwordHash = passwordHash;
     this.save();
     return true;
+  }
+
+  async resetPassword(id, passwordHash) {
+    const account = this.d.accounts.find((a) => a.id === id);
+    if (!account) return false;
+    account.passwordHash = passwordHash;
+    this.d.sessions = this.d.sessions.filter((s) => s.accountId !== id);
+    this.d.tokens = this.d.tokens.filter((t) => t.accountId !== id);
+    this.d.links = this.d.links.filter((l) => l.accountId !== id && l.grantAccountId !== id);
+    this.save();
+    return true;
+  }
+
+  async withBankWrite(accountId, write) {
+    const previous = this.bankWrites.get(accountId) ?? Promise.resolve();
+    const run = previous.then(() => write(this));
+    const tail = run.catch(() => {});
+    this.bankWrites.set(accountId, tail);
+    try {
+      return await run;
+    } finally {
+      if (this.bankWrites.get(accountId) === tail) this.bankWrites.delete(accountId);
+    }
   }
 
   async listAccounts(query = '') {
@@ -516,7 +540,8 @@ class PgAccounts {
   constructor(connectionString, pg = require('pg')) {
     this.kind = 'postgres';
     this.persistent = true;
-    this.pool = new pg.Pool({ connectionString, max: 4 });
+    this.pool = new pg.Pool({ connectionString, max: 4, connectionTimeoutMillis: 5000 });
+    this.pool.on('error', (err) => console.error('[accounts] idle database connection:', err.message));
   }
 
   async init() {
@@ -549,6 +574,42 @@ class PgAccounts {
   async setPassword(id, passwordHash) {
     const { rowCount } = await this.q('UPDATE accounts SET password_hash = $2 WHERE id = $1', [id, passwordHash]);
     return rowCount > 0;
+  }
+
+  async transaction(write) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      // Run every store operation in this callback on the same connection.
+      const store = Object.create(this);
+      store.q = client.query.bind(client);
+      const result = await write(store);
+      await client.query('COMMIT');
+      return result;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  resetPassword(id, passwordHash) {
+    return this.transaction(async (store) => {
+      if (!await store.setPassword(id, passwordHash)) return false;
+      await store.deleteSessions({ accountId: id });
+      await store.deleteTokens({ accountId: id });
+      await store.q('DELETE FROM mcp_links WHERE account_id = $1 OR grant_account_id = $1', [id]);
+      return true;
+    });
+  }
+
+  withBankWrite(accountId, write) {
+    return this.transaction(async (store) => {
+      // Bank and picture limits apply across all banks of the same owner.
+      await store.q('SELECT id FROM accounts WHERE id = $1 FOR UPDATE', [accountId]);
+      return write(store);
+    });
   }
 
   async listAccounts(query = '') {

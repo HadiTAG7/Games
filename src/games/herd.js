@@ -21,6 +21,8 @@
 
 const { normalizeAnswer } = require('../normalize');
 const { GameError } = require('../errors');
+const { choicesFor } = require('../herd-choices');
+const { readingFor } = require('../herd-prompts');
 const { shuffle } = require('../shuffle');
 const { rankedPoints } = require('../night');
 const { NO_HISTORY, preferNew } = require('../groups');
@@ -292,7 +294,8 @@ class HerdGame {
           while (text !== undefined && taken.has(text)) text = pool.questions.pop();
           if (text === undefined) continue;
           taken.add(text);
-          picks.push({ text, category: pool.sub.categoryId, subcategory: pool.sub.id });
+          picks.push({ text, category: pool.sub.categoryId, subcategory: pool.sub.id, reading: readingFor(pool.sub, mode, text),
+            choices: pool.sub.choicesByMode?.[mode]?.[text] ?? pool.sub.choices?.[text] });
           break;
         }
       }
@@ -318,10 +321,13 @@ class HerdGame {
     return source === 'mix' ? shuffle([...custom, ...picks], this.random) : picks;
   }
 
-  start() {
-    if (this.phase !== 'lobby') throw new GameError('اللعبة بدأت');
+  start({ practice = false } = {}) {
+    const afterPractice = this.phase === 'results' && this.round.practice && !practice;
+    if (this.phase !== 'lobby' && !afterPractice) throw new GameError('اللعبة بدأت');
     if (this.players.size < 2) throw new GameError('تحتاجون لاعبين اثنين على الأقل');
-    const questions = this.buildQuestions();
+    const questions = practice === true
+      ? [{ text: 'اختار فاكهة من هالثلاث: تفاح، موز، برتقال', practice: true }]
+      : this.buildQuestions();
     if (!questions.length) throw new GameError('ما فيه أسئلة');
     this.questions = questions;
     for (const id of this.players.keys()) this.players.set(id, freshPlayerState());
@@ -332,15 +338,18 @@ class HerdGame {
   startNextRound() {
     this.roundIndex += 1;
     const { timer } = this.settings;
-    const { text, category, subcategory } = this.questions[this.roundIndex];
+    const { text, category, subcategory, reading, choices, practice = false } = this.questions[this.roundIndex];
     if (category) this.groupHistory.add([this.playKey(text)]); // the host's own questions aren't remembered
     this.round = {
       question: text,
+      reading: reading ?? null,
+      choices: Array.isArray(choices) ? choices : choicesFor(text),
+      practice,
       category,
       subcategory,
       answers: new Map(),
       drafts: new Map(), // what each phone has typed but not sent; sent for them when time runs out
-      endsAt: timer ? this.now() + timer * 1000 : null,
+      endsAt: !practice && timer ? this.now() + timer * 1000 : null,
       groups: [],
       history: [],
       askedIds: new Set(this.players.keys()),
@@ -522,7 +531,7 @@ class HerdGame {
       const answer = this.round.answers.get(id);
       if (!answer) {
         // Only players who saw the question lose a number for skipping it.
-        const burned = this.round.askedIds.has(id) ? lowestUnused(player.used) : null;
+        const burned = (!this.round.practice && this.round.askedIds.has(id)) ? lowestUnused(player.used) : null;
         if (burned !== null) {
           player.used.add(burned);
           this.round.missed.push({ playerId: id, value: burned });
@@ -533,8 +542,10 @@ class HerdGame {
       const group = groupOf.get(id);
       const won = Boolean(group && winners.has(group.id));
       const gained = won ? answer.value : 0;
-      player.used.add(answer.value);
-      player.score += gained;
+      if (!this.round.practice) {
+        player.used.add(answer.value);
+        player.score += gained;
+      }
       player.last = {
         answered: true,
         auto: Boolean(answer.auto),
@@ -553,11 +564,12 @@ class HerdGame {
   /**
    * «استبيانكم»: a «مع القطيع» round on one of the site's own questions goes
    * to the survey as answer counts, with no names (not the host's own
-   * questions or banks, and rejected answers left out).
+   * questions or banks, and rejected answers left out). The survey displays
+   * standalone questions, so prompts that require a reading cannot be reused.
    */
   surveyRound() {
     const { round } = this;
-    if (this.settings.mode !== 'same' || !round.category || String(round.subcategory).startsWith('bank-')) return;
+    if (round.practice || round.reading || this.settings.mode !== 'same' || !round.category || String(round.subcategory).startsWith('bank-')) return;
     const groups = round.groups.filter((g) => !g.rejected).map((g) => ({ text: g.text, count: g.members.length }));
     this.onSurvey({ question: round.question, groups });
   }
@@ -568,13 +580,15 @@ class HerdGame {
 
   next() {
     if (this.phase !== 'results') throw new GameError('اعتمد النتيجة أول');
-    if (this.isLastRound()) this.finish();
+    if (this.round.practice) this.start();
+    else if (this.isLastRound()) this.finish();
     else this.startNextRound();
   }
 
   finish() {
     if (this.phase === 'lobby') throw new GameError('اللعبة ما بدأت');
     this.clearTimer();
+    if (this.round?.practice) return this.restart();
     this.phase = 'final';
   }
 

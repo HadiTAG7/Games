@@ -7,7 +7,9 @@
 // Each entry is one flat object whose keys are the form's field keys.
 
 const { GameError } = require('./errors');
+const { choiceFields } = require('./herd-choices');
 const custom = require('./custom');
+const { MAX_NARRATION, MAX_SOURCE, narrationFields, addPrompts } = require('./herd-prompts');
 const { normalizeAnswer } = require('./normalize');
 
 const NEW = '__new'; // the «فئة جديدة» choice
@@ -126,6 +128,9 @@ const SPECS = {
       { key: 'mode', label: 'الطور', type: 'select',
         options: [{ value: 'same', label: 'مع القطيع (جواب الأغلبية)' }, { value: 'different', label: 'عكس القطيع (جواب ينفرد فيه)' }] },
       { key: 'q', label: 'السؤال', type: 'textarea', max: custom.MAX_QUESTION, placeholder: 'مثال: اذكر لون من ألوان قوس قزح' },
+      { key: 'choices', label: 'إذا كانت الخيارات محددة، اكتب كل خيار في سطر', type: 'textarea' },
+      { key: 'narration', label: 'نص الرواية كامل (للأسئلة المبنية على رواية)', type: 'textarea', max: MAX_NARRATION },
+      { key: 'source', label: 'مصدر الرواية', type: 'text', max: MAX_SOURCE },
     ],
     validate(input, list) {
       const sub = list.flatMap((c) => c.subcategories).find((s) => s.id === input.subcategory);
@@ -133,18 +138,13 @@ const SPECS = {
       if (!['same', 'different'].includes(input.mode)) throw new GameError('اختر الطور');
       const q = need(custom.clean(input.q, custom.MAX_QUESTION), 'اكتب السؤال');
       if (sub[input.mode].some((x) => key(x) === key(q))) throw new GameError('هذا السؤال موجود');
-      return { subcategory: sub.id, mode: input.mode, q };
+      return { subcategory: sub.id, mode: input.mode, q, ...narrationFields(input), ...choiceFields(input) };
     },
     merge: (list, entries) => list.map((c) => ({
       ...c,
       subcategories: c.subcategories.map((s) => {
         const mine = entries.filter((e) => e.subcategory === s.id);
-        if (!mine.length) return s;
-        return {
-          ...s,
-          same: [...s.same, ...mine.filter((e) => e.mode === 'same').map((e) => e.q)],
-          different: [...s.different, ...mine.filter((e) => e.mode === 'different').map((e) => e.q)],
-        };
+        return mine.length ? addPrompts(s, mine) : s;
       }),
     })),
     summary: (e) => `${e.mode === 'same' ? 'مع القطيع' : 'عكس القطيع'}: ${e.q}`,

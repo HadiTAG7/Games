@@ -54,6 +54,7 @@ class NightBoard {
 
   remove(playerId) {
     this.rows.delete(playerId);
+    if (!this.rows.size) this.crowned = false;
   }
 
   reset() {

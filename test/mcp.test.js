@@ -11,6 +11,7 @@ const path = require('path');
 const http = require('http');
 const { spawn } = require('child_process');
 const sharp = require('sharp');
+const { io } = require('socket.io-client');
 const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
 const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
 const { UnauthorizedError } = require('@modelcontextprotocol/sdk/client/auth.js');
@@ -143,6 +144,30 @@ test('accounts over HTTP: sign up, log in, paste a bank, share it, and the owner
   const pending = await (await fetch(`${base}/api/admin/submissions?status=pending`, { headers: admin })).json();
   assert.deepEqual(pending.items.map((i) => i.submitter), Array(4).fill('فهد_99'));
   assert.equal(pending.items[0].payload.newName, 'استراحات');
+
+  // The account page and MCP can write to the same bank at the same time.
+  const rows = (start) => Array.from({ length: 104 }, (_, i) => `كلمة اختبار ${start + i}`).join('\n');
+  const batches = await Promise.all([0, 104].map((start) => fahad.post(`/api/account/banks/${bankId}/items`, { text: rows(start) })));
+  assert.deepEqual(batches.map((r) => r.json.added), [104, 104]);
+  const saved = (await fahad.get(`/api/account/banks/${bankId}`)).json.bank.items;
+  assert.equal(saved.length, 212);
+  assert.equal(new Set(saved.map((i) => i.id)).size, 212);
+  const fullShare = await fahad.post(`/api/account/banks/${bankId}/share`);
+  assert.deepEqual(fullShare.json, { added: 212, errors: [], skipped: 0 });
+  const submitted = (await (await fetch(`${base}/api/admin/submissions?status=pending`, { headers: admin })).json()).items;
+  const submittedWords = new Set(submitted.map((i) => i.payload.word));
+  assert.ok(saved.every((item) => submittedWords.has(item.word)));
+
+  const [removal, addition] = await Promise.all([
+    fahad.post(`/api/account/banks/${bankId}/remove`, { ids: [saved[0].id] }),
+    fahad.post(`/api/account/banks/${bankId}/items`, { text: 'إضافة متزامنة' }),
+  ]);
+  assert.equal(removal.json.removed, 1);
+  assert.equal(addition.json.added, 1);
+  const afterEdit = (await fahad.get(`/api/account/banks/${bankId}`)).json.bank.items;
+  assert.equal(afterEdit.length, saved.length);
+  assert.ok(!afterEdit.some((item) => item.id === saved[0].id));
+  assert.ok(afterEdit.some((item) => item.word === 'إضافة متزامنة'));
 
   // Logging out ends the session; logging in again starts one.
   await fahad.post('/api/account/logout');
@@ -357,6 +382,16 @@ test('a shared connection: each conversation works in the account of whoever lin
   const foreign = await other.callTool({ name: 'list_my_banks', arguments: { link_id: link } });
   assert.equal(foreign.isError, true, 'a link from another connection doesn\'t carry over');
   assert.match(foreign.content[0].text, /link_account/);
+
+  const danaId = (await dana.get('/api/account/me')).json.account.id;
+  const reset = await fetch(`${base}/api/admin/accounts/${danaId}/password`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-admin-password': encodeURIComponent(ADMIN) },
+    body: JSON.stringify({ password: 'كلمة سر بديلة' }),
+  });
+  assert.equal(reset.status, 200);
+  assert.equal((await browser(base).get(`/api/link/info?code=${encodeURIComponent(link)}`)).status, 404);
+  assert.equal((await client.callTool({ name: 'list_my_banks', arguments: { link_id: link } })).isError, true);
 });
 
 test('the consent page: «لا» sends the app away without a code, and each request is answered once', async (t) => {
@@ -384,4 +419,178 @@ test('the consent page: «لا» sends the app away without a code, and each req
   assert.equal((await user.post('/oauth/decision', { req, allow: true })).status, 404, 'a request is answered once');
   assert.equal((await user.get('/oauth/request?req=nope')).status, 404);
   assert.equal((await fetch(`${base}/oauth/consent?req=${req}`)).status, 200, 'the page itself');
+});
+
+
+test('a second host screen keeps the first account’s banks and groups', async (t) => {
+  const base = await startServer(t);
+  async function host(username) {
+    const user = browser(base);
+    assert.equal((await user.post('/api/account/signup', { username, password: 'local-test-secret' })).status, 200);
+    await user.post('/api/account/groups', { name: username });
+    await user.post('/api/account/banks', { game: 'herd', name: username, text: 'سؤال الغرفة الخاص؟' });
+    const socket = io(base, { extraHeaders: { cookie: user.cookie }, reconnection: false, ackTimeout: 3000 });
+    t.after(() => socket.close());
+    return socket;
+  }
+  const primary = await host('room_owner');
+  const room = await primary.emitWithAck('host:create', { gameType: 'herd' });
+  assert.ok(room.ok);
+  const remote = await host('other_host');
+  let view;
+  remote.on('host:state', (next) => { view = next; });
+  const remoteKey = new URL(room.remoteUrl).searchParams.get('token');
+  const resumed = await remote.emitWithAck('host:resume', { code: room.code, hostToken: remoteKey });
+  assert.ok(resumed.ok);
+  assert.notEqual(remoteKey, room.hostToken);
+  assert.equal(resumed.hostToken, remoteKey);
+  assert.ok((await remote.emitWithAck('host:banks-refresh', {})).ok);
+  assert.equal(view.myBanks.owner, 'room_owner');
+  assert.deepEqual(view.myBanks.list.map((b) => b.name), ['room_owner']);
+  assert.deepEqual(view.myGroup.list.map((g) => g.name), ['room_owner']);
+
+  // A guest can log in later on the original screen. A remote cannot claim the room first.
+  const guest = io(base, { reconnection: false, ackTimeout: 3000 });
+  t.after(() => guest.close());
+  const unowned = await guest.emitWithAck('host:create', {});
+  const guestRemoteKey = new URL(unowned.remoteUrl).searchParams.get('token');
+  assert.ok((await remote.emitWithAck('host:resume', { code: unowned.code, hostToken: guestRemoteKey })).ok);
+  assert.equal(view.myGroup.loggedIn, false);
+  let claimed;
+  primary.on('host:state', (next) => { claimed = next; });
+  assert.ok((await primary.emitWithAck('host:resume', { code: unowned.code, hostToken: unowned.hostToken })).ok);
+  assert.equal(claimed.myBanks.owner, 'room_owner');
+});
+
+test('configured but unavailable accounts storage prevents startup and local account writes', { timeout: 10000 }, async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'accounts-unavailable-'));
+  const child = spawn(process.execPath, ['server.js'], {
+    cwd: path.join(__dirname, '..'),
+    env: { ...process.env, DATABASE_URL: 'postgres://localhost/database?host=' + encodeURIComponent(dir),
+      ACCOUNTS_DIR: dir, COMMUNITY_FILE: path.join(dir, 'community.json'), SURVEY_FILE: path.join(dir, 'survey.json') },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  t.after(() => child.kill());
+  let output = '';
+  child.stdout.on('data', (chunk) => { output += chunk; });
+  child.stderr.on('data', (chunk) => { output += chunk; });
+  assert.equal(await new Promise((resolve) => child.once('close', resolve)), 1);
+  assert.match(output, /Accounts storage unavailable/);
+  assert.doesNotMatch(output, /السيرفر شغّال/);
+  assert.ok(!fs.existsSync(path.join(dir, 'accounts.json')));
+});
+
+test('the host can cancel Mafia and a player can leave from all their devices', async (t) => {
+  const base = await startServer(t);
+  function connect() {
+    const socket = io(base, { reconnection: false, ackTimeout: 3000 });
+    t.after(() => socket.close());
+    return socket;
+  }
+  const host = connect();
+  let view;
+  host.on('host:state', (next) => { view = next; });
+  const { code } = await host.emitWithAck('host:create', { gameType: 'mafia' });
+  const players = [];
+  for (const name of ['علي', 'فهد', 'سعد', 'هند', 'هدى']) {
+    const phone = connect();
+    const session = await phone.emitWithAck('player:join', { code, name });
+    assert.ok(session.ok);
+    players.push({ phone, session });
+  }
+  const { phone, session } = players[0];
+  const secondTab = connect();
+  assert.ok((await secondTab.emitWithAck('player:join', session)).ok);
+  assert.ok((await host.emitWithAck('host:start', {})).ok);
+  assert.ok((await host.emitWithAck('host:mf-night', {})).ok);
+  assert.equal(view.phase, 'night');
+  assert.equal((await phone.emitWithAck('host:restart', {})).ok, false);
+  assert.ok((await host.emitWithAck('host:restart', {})).ok);
+  assert.equal(view.phase, 'lobby');
+  assert.equal(view.code, code);
+  assert.equal(view.players.length, 5);
+  assert.deepEqual(view.night.standings, []);
+  assert.ok((await host.emitWithAck('host:start', {})).ok);
+  const afterLeave = new Promise((resolve) => host.once('host:state', resolve));
+  const left = [phone, secondTab].map((tab) => new Promise((resolve) => tab.once('player:left', resolve)));
+  assert.ok((await phone.emitWithAck('player:leave', {})).ok);
+  assert.deepEqual(await Promise.all(left), [{ code }, { code }]);
+  assert.equal((await afterLeave).players.length, 4);
+  assert.equal((await secondTab.emitWithAck('player:join', session)).ok, false);
+  const afterRejoin = new Promise((resolve) => host.once('host:state', resolve));
+  assert.ok((await phone.emitWithAck('player:join', { code, name: session.name })).ok);
+  assert.equal((await afterRejoin).players.length, 5);
+});
+
+test('MCP narration questions retain the full text and citation on both Herd screens', async (t) => {
+  const base = await startServer(t);
+  const user = browser(base);
+  const credentials = { username: 'narration_test', password: 'كلمة سر للاختبار' };
+  await user.post('/api/account/signup', credentials);
+  const { client } = await connectAI(t, base, credentials);
+  const link_id = await linkConversation(base, client, credentials);
+  const guide = await client.callTool({ name: 'games_guide', arguments: {} });
+  assert.match(guide.content[0].text, /انقل متنها العربي كاملًا/);
+  assert.match(client.getInstructions(), /complete Arabic wording/);
+
+  const q = 'أي اختيار من النص تختار؟';
+  const passages = ['same', 'different'].map((mode) => ({
+    mode, q, narration: ('نص تجريبي للتحقق من عرض جميع الكلمات. '.repeat(10) + '\n' + mode),
+    source: 'مصدر تجريبي ' + mode, choices: [mode + ' أ', mode + ' ب'],
+  }));
+  const result = json(await client.callTool({ name: 'add_herd_questions', arguments: {
+    bank_name: 'اختبار الروايات', link_id, questions: [
+      ...passages, { mode: 'same', q: 'سؤال مستقل؟' }, { mode: 'same', q: 'ناقص؟', narration: 'بلا مصدر' },
+    ],
+  } }));
+  assert.equal(result.added, 3);
+  assert.deepEqual(result.errors.map((e) => e.index), [3]);
+  const bank_id = result.bank.id;
+  const bank = json(await client.callTool({ name: 'get_bank', arguments: { bank_id, link_id } }));
+  for (const [i, passage] of passages.entries()) {
+    assert.equal(bank.items[i].narration, passage.narration);
+    assert.equal(bank.items[i].source, passage.source);
+    assert.deepEqual(bank.items[i].choices, passage.choices);
+  }
+
+  const connect = (cookie) => {
+    const socket = io(base, { extraHeaders: { cookie }, reconnection: false, ackTimeout: 3000 });
+    t.after(() => socket.close());
+    return socket;
+  };
+  const host = connect(user.cookie);
+  const phones = [connect(''), connect('')];
+  let hostState;
+  host.on('host:state', (view) => { hostState = view; });
+  const { code } = await host.emitWithAck('host:create', { gameType: 'herd' });
+  for (const [i, phone] of phones.entries()) {
+    assert.ok((await phone.emitWithAck('player:join', { code, name: 'لاعب ' + i })).ok);
+  }
+  assert.ok((await host.emitWithAck('host:banks', { ids: [bank_id] })).ok);
+  for (const { mode, narration, source, choices } of passages) {
+    assert.ok((await host.emitWithAck('host:settings', {
+      mode, subcategories: [`bank-${bank_id}-all`], timer: 0,
+    })).ok);
+    const atQuestion = new Promise((resolve) => {
+      const check = (view) => {
+        if (view.phase === 'question' && view.question === q) {
+          phones[0].off('player:state', check);
+          resolve(view);
+        }
+      };
+      phones[0].on('player:state', check);
+    });
+    assert.ok((await host.emitWithAck('host:start', {})).ok);
+    if (hostState.question !== q) {
+      assert.equal(hostState.reading, null);
+      for (const action of ['host:reveal', 'host:confirm', 'host:next']) {
+        assert.ok((await host.emitWithAck(action, {})).ok);
+      }
+    }
+    assert.deepEqual(hostState.reading, { text: narration, source });
+    const playerState = await atQuestion;
+    assert.deepEqual(playerState.reading, hostState.reading);
+    assert.deepEqual(playerState.choices, choices);
+    assert.ok((await host.emitWithAck('host:restart', {})).ok);
+  }
 });
