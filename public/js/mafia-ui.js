@@ -39,7 +39,7 @@ function mfRulesList(lineup) {
 function mfPlayers(players, { meId = null } = {}) {
   return h('ul', { class: 'chips mf-players' }, players.filter((p) => p.inGame).map((p) => h('li', {
     class: `chip${p.alive ? '' : ' dead'}${p.id === meId ? ' me' : ''}${p.connected ? '' : ' away'}`,
-  }, p.alive ? '' : [icon('skull'), ' '], p.name, p.role ? h('small', { class: `mf-badge ${p.role}` }, ` ${mfRole(p.role)}`) : null)));
+  }, p.alive ? avatarBadge(p.id, 'xs') : icon('skull'), ' ', p.name, p.role ? h('small', { class: `mf-badge ${p.role}` }, ` ${mfRole(p.role)}`) : null)));
 }
 
 const mfWho = (p) => (p.role ? `${p.name} (${mfRole(p.role)})` : p.name);

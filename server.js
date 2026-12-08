@@ -666,17 +666,23 @@ io.on('connection', (socket) => {
   hostAction('host:my-vote', (room, { step }) => my(room).openVote(step));
   hostAction('host:my-close-vote', (room, { step }) => my(room).closeVote(step));
 
-  on('player:join', ({ code, name, playerId, resumeToken }) => {
+  on('player:join', ({ code, name, playerId, resumeToken, avatar }) => {
     const room = rooms.get(code);
     if (!room) throw new GameError('ما لقينا الغرفة، تأكد من الرقم');
     room.touch();
-    const player = room.join({ name, playerId, resumeToken });
+    const player = room.join({ name, playerId, resumeToken, avatar });
     if (socket.data.code !== room.code || socket.data.playerId !== player.id) leaveCurrent();
     socket.data = { role: 'player', code: room.code, playerId: player.id };
     socket.join(playerChannel(room.code, player.id));
     room.connect(player.id, socket.id);
     broadcast(room);
-    return { code: room.code, playerId: player.id, resumeToken: player.resumeToken, name: player.name };
+    return { code: room.code, playerId: player.id, resumeToken: player.resumeToken, name: player.name, avatar: player.avatar };
+  });
+
+  on('player:avatar', ({ avatar } = {}) => {
+    const room = currentRoom('player');
+    room.setAvatar(socket.data.playerId, avatar);
+    broadcast(room);
   });
 
   on('player:answer', (answer) => {

@@ -68,10 +68,16 @@ function remoteTopbar() {
         h('span', { class: 'pill' }, 'غرفة ', h('b', {}, state.code)),
         h('button', {
           type: 'button',
+          class: 'btn small',
+          title: 'العب معهم بنفس الجوال مع شريط تحكم الهوست',
+          onclick: () => window.playWithRemote?.(),
+        }, icon('gamepad-2'), ' العب معهم'),
+        h('button', {
+          type: 'button',
           class: 'btn small ghost',
           title: 'عرض الشاشة الكاملة على جوالك',
           onclick: () => setRemoteFullView(true),
-        }, icon('monitor'), ' الشاشة'),
+        }, icon('monitor')),
         h('button', {
           type: 'button',
           class: 'btn small ghost',

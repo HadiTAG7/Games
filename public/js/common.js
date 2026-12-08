@@ -61,6 +61,32 @@ function gameLogo(id, size = '') {
   return h('span', { class: `game-logo${size ? ` ${size}` : ''}`, 'data-theme': id }, icon('dices'));
 }
 
+/* ---------- Player avatars ---------- */
+
+const AVATAR_ICONS = ['ghost', 'bot', 'flame', 'rocket', 'crown', 'star', 'sparkles', 'gem', 'zap', 'heart', 'compass', 'dices'];
+const AVATAR_COLORS = ['#f43f5e', '#fb923c', '#facc15', '#22c55e', '#14b8a6', '#38bdf8', '#6366f1', '#a855f7', '#ec4899', '#84cc16'];
+let currentAvatars = {};
+
+function useAvatars(map) {
+  currentAvatars = map && typeof map === 'object' ? map : {};
+}
+
+function avatarOf(avatarOrId) {
+  if (!avatarOrId) return null;
+  if (typeof avatarOrId === 'object' && avatarOrId.icon) return avatarOrId;
+  return currentAvatars[avatarOrId] ?? null;
+}
+
+function avatarBadge(avatarOrId, size = 'sm') {
+  const av = avatarOf(avatarOrId);
+  if (!av) return null;
+  return h('span', {
+    class: `av-badge av-${size}`,
+    style: `--av-color:${av.color}`,
+    'aria-hidden': 'true',
+  }, icon(av.icon));
+}
+
 /** 1, 2 and 3 in gold, silver and bronze; the rest as plain numbers. */
 function rankBadge(rank) {
   return h('span', { class: `rank-badge${rank <= 3 ? ` r${rank}` : ''}` }, rank);
@@ -261,7 +287,7 @@ function lastVoteBanner(lastVote) {
 function standingsList(rows, { highlightId = null, showGain = true } = {}) {
   return h('ol', { class: 'standings' }, rows.map((row) => h('li', { class: row.id === highlightId ? 'me' : null },
     h('span', { class: 'rank' }, row.score > 0 ? rankBadge(row.rank) : row.rank),
-    h('span', { class: 'name' }, row.name),
+    h('span', { class: 'name' }, avatarBadge(row.avatar || row.id, 'sm'), ' ', row.name),
     showGain && row.gained ? h('span', { class: 'gain' }, `+${row.gained}`) : null,
     h('span', { class: 'score', 'data-bump': `score-${row.id}` }, row.score),
   )));
@@ -306,7 +332,7 @@ function timesText(n) {
 function nightList(rows, { meId = null, limit = 10 } = {}) {
   return h('ol', { class: 'standings night-list' }, rows.slice(0, limit).map((row) => h('li', { class: row.id === meId ? 'me' : null },
     h('span', { class: 'rank' }, rankBadge(row.rank)),
-    h('span', { class: 'name' }, row.name),
+    h('span', { class: 'name' }, avatarBadge(row.avatar || row.id, 'sm'), ' ', row.name),
     row.wins ? h('span', { class: 'night-wins', title: 'عدد مرات الفوز' }, icon('medal'), ` ${row.wins}`) : null,
     h('span', { class: 'score', 'data-bump': `night-${row.id}` }, row.points),
   )));
@@ -321,6 +347,7 @@ function crownOverlay(night, { meId = null, onClose = null, onLeave = null } = {
     h('div', { class: 'crown-box' },
       h('div', { class: 'crown-emoji' }, icon('crown')),
       h('p', { class: 'crown-kicker' }, champions.length > 1 ? 'أبطال السهرة' : 'بطل السهرة'),
+      champions.length === 1 ? h('div', { class: 'crown-av' }, avatarBadge(champions[0].avatar || champions[0].id, 'lg')) : null,
       h('h1', {}, mine ? ['أنت بطل السهرة! ', icon('party-popper')] : champions.map((row) => row.name).join(' و')),
       h('p', { class: 'muted' }, `${pointsText(champions[0].points)}${champions[0].wins ? ` · فاز ${timesText(champions[0].wins)}` : ''}`),
       nightList(night.standings, { meId, limit: 6 }),

@@ -70,7 +70,7 @@ class NightBoard {
   standings(players) {
     const rows = players
       .filter((p) => this.rows.has(p.id))
-      .map((p) => ({ id: p.id, name: p.name, ...this.rows.get(p.id) }))
+      .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar ?? null, ...this.rows.get(p.id) }))
       .sort((a, b) => b.points - a.points || b.wins - a.wins);
     rows.forEach((row, i) => {
       const prev = rows[i - 1];

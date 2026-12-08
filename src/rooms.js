@@ -54,8 +54,20 @@ const GAMES = {
   mystery: { Game: MysteryGame, views: mysteryViews, name: 'خمن المجهول', emoji: '🔍' },
 };
 
+const AVATAR_ICONS = ['ghost', 'bot', 'flame', 'rocket', 'crown', 'star', 'sparkles', 'gem', 'zap', 'heart', 'compass', 'dices'];
+const AVATAR_COLORS = ['#f43f5e', '#fb923c', '#facc15', '#22c55e', '#14b8a6', '#38bdf8', '#6366f1', '#a855f7', '#ec4899', '#84cc16'];
+
 function cleanName(name) {
   return typeof name === 'string' ? name.trim().replace(/\s+/g, ' ').slice(0, MAX_NAME_LENGTH) : '';
+}
+
+function cleanAvatar(input, index = 0) {
+  const defaultIcon = AVATAR_ICONS[index % AVATAR_ICONS.length];
+  const defaultColor = AVATAR_COLORS[index % AVATAR_COLORS.length];
+  if (!input || typeof input !== 'object') return { icon: defaultIcon, color: defaultColor };
+  const icon = AVATAR_ICONS.includes(input.icon) ? input.icon : defaultIcon;
+  const color = AVATAR_COLORS.includes(input.color) ? input.color : defaultColor;
+  return { icon, color };
 }
 
 class Room {
@@ -212,10 +224,11 @@ class Room {
     this.lastActivity = Date.now();
   }
 
-  join({ name, playerId, resumeToken } = {}) {
+  join({ name, playerId, resumeToken, avatar } = {}) {
     if (playerId != null) {
       const player = this.players.get(playerId);
       if (!player || player.resumeToken !== resumeToken) throw new GameError('انتهت جلسة اللاعب، ادخل من جديد');
+      if (avatar && typeof avatar === 'object') player.avatar = cleanAvatar(avatar);
       return player;
     }
     const clean = cleanName(name);
@@ -229,12 +242,19 @@ class Room {
       id: crypto.randomUUID(),
       resumeToken: crypto.randomBytes(32).toString('base64url'),
       name: clean,
+      avatar: cleanAvatar(avatar, this.players.size),
       sockets: new Set(),
       joinedAt: Date.now(),
     };
     this.players.set(player.id, player);
     this.game.addPlayer(player.id);
     return player;
+  }
+
+  setAvatar(playerId, avatar) {
+    const player = this.players.get(playerId);
+    if (!player) throw new GameError('اللاعب مو موجود');
+    player.avatar = cleanAvatar(avatar);
   }
 
   kick(playerId) {
@@ -290,11 +310,11 @@ class Room {
     return playerId ? this.players.get(playerId)?.name ?? null : null;
   }
 
-  /** [{ id, name, connected }] in join order. */
+  /** [{ id, name, connected, avatar }] in join order. */
   playerList() {
     return [...this.players.values()]
       .sort((a, b) => a.joinedAt - b.joinedAt)
-      .map((p) => ({ id: p.id, name: p.name, connected: p.sockets.size > 0 }));
+      .map((p) => ({ id: p.id, name: p.name, connected: p.sockets.size > 0, avatar: p.avatar }));
   }
 
   /* ---------- «عقلية القطيع» room rules ---------- */
@@ -465,6 +485,7 @@ class Room {
       games: this.games(),
       serverTime: Date.now(),
       playerCount: this.players.size,
+      avatars: Object.fromEntries([...this.players.values()].map((p) => [p.id, p.avatar])),
       night: this.night.view(this.playerList()),
       groupName: this.group?.name ?? null,
     };
@@ -564,4 +585,4 @@ class RoomManager {
   }
 }
 
-module.exports = { Room, RoomManager, GAMES, MAX_PLAYERS, MAX_NAME_LENGTH, ROOM_TTL_MS };
+module.exports = { Room, RoomManager, GAMES, MAX_PLAYERS, MAX_NAME_LENGTH, ROOM_TTL_MS, AVATAR_ICONS, AVATAR_COLORS };

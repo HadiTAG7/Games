@@ -57,9 +57,21 @@ socket.on('player:left', ({ code }) => {
   location.replace('/');
 });
 
-async function join(code, name, saved) {
+const AVATAR_KEY = 'player:avatar';
+
+function savedAvatar() {
+  const saved = storage(AVATAR_KEY);
+  if (saved && AVATAR_ICONS.includes(saved.icon) && AVATAR_COLORS.includes(saved.color)) return saved;
+  return {
+    icon: AVATAR_ICONS[Math.floor(Math.random() * AVATAR_ICONS.length)],
+    color: AVATAR_COLORS[Math.floor(Math.random() * AVATAR_COLORS.length)],
+  };
+}
+
+async function join(code, name, saved, avatar = null) {
   const { playerId, resumeToken } = saved ?? {};
-  const res = await emit(socket, 'player:join', { code, name, playerId, resumeToken });
+  const chosenAvatar = avatar || saved?.avatar || savedAvatar();
+  const res = await emit(socket, 'player:join', { code, name, playerId, resumeToken, avatar: chosenAvatar });
   if (!res.ok) {
     if (saved) {
       storage(sessionKey(code), null);
@@ -68,9 +80,11 @@ async function join(code, name, saved) {
     renderJoin({ code, name, error: res.error });
     return;
   }
-  session = { code: res.code, playerId: res.playerId, resumeToken: res.resumeToken, name: res.name };
+  session = { code: res.code, playerId: res.playerId, resumeToken: res.resumeToken, name: res.name, avatar: res.avatar };
   storage(sessionKey(res.code), session);
+  if (res.avatar) storage(AVATAR_KEY, res.avatar);
   if (params.get('room') !== res.code) history.replaceState(null, '', `?room=${res.code}`);
+  window.syncPlayRemote?.(res.code);
   render();
 }
 
@@ -81,6 +95,46 @@ function renderJoin({ code = '', name = '', error = '' } = {}) {
   lastScene = 'join';
   setTheme(null);
   document.getElementById('crown')?.remove();
+  window.syncPlayRemote?.(toLatinDigits(code).trim());
+
+  let pickedAvatar = savedAvatar();
+  const preview = h('div', { class: 'av-preview' });
+  const renderPreview = () => {
+    preview.replaceChildren(
+      avatarBadge(pickedAvatar, 'lg'),
+      h('span', { class: 'muted' }, 'أفاتارك ولونك على الشاشة'),
+    );
+  };
+  renderPreview();
+
+  const iconRow = h('div', { class: 'av-icons', role: 'radiogroup', 'aria-label': 'اختر رمزك' },
+    AVATAR_ICONS.map((ic) => h('button', {
+      type: 'button',
+      class: `av-icon-btn${pickedAvatar.icon === ic ? ' picked' : ''}`,
+      'data-icon': ic,
+      onclick: () => {
+        pickedAvatar = { ...pickedAvatar, icon: ic };
+        storage(AVATAR_KEY, pickedAvatar);
+        iconRow.querySelectorAll('.av-icon-btn').forEach((b) => b.classList.toggle('picked', b.dataset.icon === ic));
+        renderPreview();
+      },
+    }, icon(ic))));
+
+  const colorRow = h('div', { class: 'av-colors', role: 'radiogroup', 'aria-label': 'اختر لونك' },
+    AVATAR_COLORS.map((col) => h('button', {
+      type: 'button',
+      class: `av-color-btn${pickedAvatar.color === col ? ' picked' : ''}`,
+      style: `--av-color:${col}`,
+      'data-color': col,
+      'aria-label': col,
+      onclick: () => {
+        pickedAvatar = { ...pickedAvatar, color: col };
+        storage(AVATAR_KEY, pickedAvatar);
+        colorRow.querySelectorAll('.av-color-btn').forEach((b) => b.classList.toggle('picked', b.dataset.color === col));
+        renderPreview();
+      },
+    })));
+
   const codeInput = h('input', {
     id: 'code', inputmode: 'numeric', maxlength: 4, placeholder: '1234', autocomplete: 'off', value: code,
   });
@@ -102,7 +156,11 @@ function renderJoin({ code = '', name = '', error = '' } = {}) {
     }, n)));
     picks.hidden = false;
   };
-  codeInput.addEventListener('input', () => offerNames(toLatinDigits(codeInput.value).trim()));
+  codeInput.addEventListener('input', () => {
+    const c = toLatinDigits(codeInput.value).trim();
+    offerNames(c);
+    window.syncPlayRemote?.(c);
+  });
   const form = h('form', {
     class: 'card join-form',
     onsubmit: async (e) => {
@@ -114,7 +172,7 @@ function renderJoin({ code = '', name = '', error = '' } = {}) {
         return;
       }
       button.disabled = true;
-      await join(c, n, storage(sessionKey(c)));
+      await join(c, n, storage(sessionKey(c)), pickedAvatar);
       button.disabled = false;
     },
   },
@@ -123,6 +181,7 @@ function renderJoin({ code = '', name = '', error = '' } = {}) {
     h('label', { class: 'field' }, h('span', {}, 'رقم الغرفة'), codeInput),
     h('label', { class: 'field' }, h('span', {}, 'اسمك'), nameInput),
     picks,
+    h('div', { class: 'av-picker' }, preview, iconRow, colorRow),
     button,
   );
   app.replaceChildren(h('main', { class: 'narrow' }, form));
@@ -157,6 +216,8 @@ function drawGame() {
   document.title = game.name;
   setTheme(state.gameType);
   useTeamNames(state.settings?.teamNames);
+  useAvatars(state.avatars);
+  window.syncPlayRemote?.(state.code);
   ui.render();
   if (!leaveButton.isConnected) app.querySelector('.topbar').append(leaveButton);
   placeNightMe();

@@ -11,7 +11,8 @@ const socket = io({ autoConnect: false });
 document.addEventListener('DOMContentLoaded', () => socket.connect());
 const app = $('#app');
 const SESSION_KEY = 'herd:host';
-const REMOTE_KEY = 'host:remote'; // this device is the host's phone («📱 تحكم من جوالك»)
+const REMOTE_KEY = 'host:remote'; // this device is the host's phone («ريموت الهوست»)
+const PLAY_REMOTE_KEY = 'host:play-remote'; // saved remote token when host plays on /play with embedded remote bar
 const HOST_GAMES = {};
 const homeLink = h('a', { class: 'btn small', href: '/' }, 'الرئيسية');
 const cancelGameButton = h('button', {
@@ -46,7 +47,13 @@ const isRemote = () => Boolean(storage(REMOTE_KEY));
 function exitRemote() {
   storage(REMOTE_KEY, null);
   storage(SESSION_KEY, null);
+  storage(PLAY_REMOTE_KEY, null);
   location.href = '/';
+}
+function playWithRemote() {
+  if (!info?.code || !info?.hostToken) return;
+  storage(PLAY_REMOTE_KEY, { code: info.code, hostToken: info.hostToken });
+  location.href = `/play?room=${encodeURIComponent(info.code)}`;
 }
 function setRemoteFullView(on) {
   remoteFullView = Boolean(on);
@@ -117,6 +124,12 @@ function mountRemoteLobbyChrome() {
       h('span', { class: 'pill' }, 'غرفة ', h('b', { id: 'rm-lobby-code' })),
       h('button', {
         type: 'button',
+        class: 'btn small',
+        title: 'العب معهم بنفس الجوال مع شريط تحكم الهوست',
+        onclick: playWithRemote,
+      }, icon('gamepad-2'), ' العب معهم'),
+      h('button', {
+        type: 'button',
         class: 'btn small primary',
         id: 'rm-lobby-start',
         onclick: () => document.getElementById('start')?.click(),
@@ -147,10 +160,27 @@ function mountRemoteBackPill() {
     }, icon('smartphone'), ' رجوع لوضع الريموت'),
     h('button', {
       type: 'button',
+      class: 'btn small',
+      onclick: playWithRemote,
+    }, icon('gamepad-2'), ' العب معهم'),
+    h('button', {
+      type: 'button',
       class: 'btn small ghost',
       onclick: () => { if (confirm('تطلع من وضع الريموت؟')) exitRemote(); },
     }, icon('log-out'), ' إنهاء الريموت'),
   ));
+}
+
+function attachLobbyAvatars() {
+  const list = document.getElementById('players');
+  if (!list || !Array.isArray(state.players)) return;
+  const items = list.querySelectorAll(':scope > li.chip');
+  items.forEach((li, i) => {
+    if (li.querySelector('.av-badge')) return;
+    const player = state.players[i];
+    const badge = player && avatarBadge(player.avatar || player.id, 'xs');
+    if (badge) li.prepend(badge);
+  });
 }
 
 function drawRoom() {
@@ -173,6 +203,7 @@ function drawRoom() {
   document.title = remote ? `${game.name} · ريموت الهوست` : `${game.name} · المضيف`;
   setTheme(state.gameType);
   useTeamNames(state.settings?.teamNames);
+  useAvatars(state.avatars);
 
   // Remote pad mode during active gameplay & final (unless host switched to Full Screen view).
   if (remote && state.phase !== 'lobby' && !remoteFullView && typeof window.renderHostRemote === 'function') {
@@ -200,6 +231,7 @@ function drawRoom() {
     ui.render();
     if (state.phase === 'lobby') ui.updateLobby();
   }
+  if (state.phase === 'lobby') attachLobbyAvatars();
   const topbar = app.querySelector('.topbar');
   if (topbar) {
     if (!remote && info?.remoteQrSvg) {
@@ -357,7 +389,7 @@ function remoteButton() {
       const modal = h('div', { id: 'remote-modal', class: 'remote-modal', onclick: (e) => { if (e.target === modal) close(); } },
         h('div', { class: 'card remote-card' },
           h('h2', {}, icon('smartphone'), ' ريموت الهوست'),
-          h('p', { class: 'muted' }, 'امسحه بجوالك وتتحكم بكل الألعاب من مكانك (تبديل اللعبة، ابدأ، تخطي، كشف، تحكيم). لو تلعب معهم تقدر تخلي الأجوبة مخفية وتفتحها بضغطة وحدة وقت ما تحتاج.'),
+          h('p', { class: 'muted' }, 'امسحه بجوالك وتتحكم بكل الألعاب من مكانك. ولو تلعب معهم اضغط «العب معهم» داخل الريموت وبيطلع لك شريط تحكم صغير بأسفل شاشة اللعب بدون ما تبدّل صفحات!'),
           h('div', { class: 'qr', html: info.remoteQrSvg }),
           h('div', { class: 'actions' },
             h('button', { type: 'button', class: 'btn small', onclick: copyRemoteLink }, icon('copy'), ' نسخ رابط الريموت'),
@@ -532,7 +564,7 @@ function updateTeamsSection() {
         class: 'chip-btn',
         title: `انقل ${p.name} للفريق ${TEAM_INFO[otherTeam(team)].name}`,
         onclick: () => act('host:team', { playerId: p.id, team: otherTeam(team) }),
-      }, p.name),
+      }, avatarBadge(p.avatar || p.id, 'xs'), ' ', p.name),
       kickButton(p),
     )));
     if (!players.length) list.append(h('li', { class: 'empty' }, 'ما فيه أحد'));

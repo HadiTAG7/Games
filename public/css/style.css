@@ -2580,3 +2580,226 @@ body.is-remote .kbd-hint {
   margin-top: 8px;
   border-top: 1px solid var(--line);
 }
+
+/* ---------- Player Avatars ---------- */
+.av-badge {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--av-color, var(--accent));
+  color: #0b0d14;
+  flex: none;
+  vertical-align: middle;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--av-color, var(--accent)) 45%, transparent);
+}
+.av-badge .icon { width: 60%; height: 60%; stroke-width: 2.3; }
+.av-xs { width: 24px; height: 24px; }
+.av-sm { width: 30px; height: 30px; }
+.av-lg { width: 52px; height: 52px; }
+
+.standings .name,
+.my-answer-name,
+.fk-tally-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.crown-av {
+  display: flex;
+  justify-content: center;
+  margin: 8px 0 4px;
+}
+
+.av-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  margin: 6px 0 12px;
+  border-radius: 16px;
+  background: var(--card-strong);
+  border: 1px solid var(--line);
+}
+.av-preview {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.av-icons {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+.av-icon-btn {
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+.av-icon-btn.picked {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 22%, var(--card));
+  color: var(--accent);
+}
+.av-colors {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+}
+.av-color-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  background: var(--av-color);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+.av-color-btn.picked {
+  border-color: #fff;
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--av-color) 65%, transparent);
+}
+
+/* ---------- Integrated Play + Host Remote Dock (/play) ---------- */
+body.has-play-remote .app.player {
+  padding-bottom: 104px;
+}
+body.has-play-remote .sound-dock {
+  bottom: 74px;
+}
+
+.pr-bar {
+  position: fixed;
+  inset-inline: 10px;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 45;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 8px 10px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bg) 88%, var(--card-strong));
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  backdrop-filter: blur(12px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pr-bar-toggle {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: none;
+  border: 0;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  padding: 4px 2px;
+}
+.pr-bar-toggle[aria-expanded="true"] .icon:last-child {
+  transform: rotate(180deg);
+}
+.pr-bar-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pr-quick {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.pr-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  background: rgba(0, 0, 0, 0.64);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px 10px calc(76px + env(safe-area-inset-bottom));
+}
+.pr-sheet {
+  width: 100%;
+  max-width: 520px;
+  max-height: 70vh;
+  overflow-y: auto;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--bg) 92%, var(--card-strong));
+  border: 1px solid var(--line);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
+}
+.pr-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pr-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pr-sheet-body .btn.big {
+  margin-top: 0;
+  min-height: 52px;
+  font-size: 18px;
+}
+.pr-sub {
+  margin: 0;
+  font-size: 13px;
+}
+.pr-games {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.pr-game-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.pr-game-btn .game-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.pr-game-btn.picked {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--card));
+}
+.pr-sheet-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+

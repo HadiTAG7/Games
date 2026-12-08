@@ -322,3 +322,17 @@ test('HerdGame.skip replaces current question without advancing roundNumber', ()
   assert.equal(room.game.round.answers.size, 0);
 });
 
+test('player avatars are validated, auto-assigned, updatable, and exposed in common views', () => {
+  const { room } = setup();
+  const custom = room.join({ name: 'نورة', avatar: { icon: 'rocket', color: '#38bdf8' } });
+  assert.deepEqual(custom.avatar, { icon: 'rocket', color: '#38bdf8' });
+  const bad = room.join({ name: 'خالد', avatar: { icon: 'invalid', color: 'not-a-color' } });
+  assert.ok(bad.avatar.icon && bad.avatar.color);
+  assert.notEqual(bad.avatar.icon, 'invalid');
+  assert.deepEqual(room.hostView().avatars[custom.id], { icon: 'rocket', color: '#38bdf8' });
+  assert.deepEqual(room.playerView(bad.id).avatars[custom.id], { icon: 'rocket', color: '#38bdf8' });
+  room.setAvatar(bad.id, { icon: 'crown', color: '#facc15' });
+  assert.deepEqual(room.hostView().avatars[bad.id], { icon: 'crown', color: '#facc15' });
+});
+
+
