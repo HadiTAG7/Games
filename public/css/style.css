@@ -247,7 +247,10 @@ input, select, textarea {
   border-radius: 12px;
   padding: 12px 14px;
 }
-select option { color: #111; }
+select option, select optgroup {
+  color: var(--text);
+  background-color: var(--bg);
+}
 input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 #code { letter-spacing: 0.3em; text-align: center; font-size: 28px; font-weight: 800; direction: ltr; }
 

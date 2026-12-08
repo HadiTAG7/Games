@@ -58,7 +58,8 @@ function toggleCategory(id) {
 function renderLobby() {
   const s = state.settings;
   const rounds = h('select', { id: 'fk-rounds', onchange: (e) => act('host:settings', { rounds: Number(e.target.value) }) },
-    state.roundsOptions.map((n) => h('option', { value: n, selected: n === s.rounds }, `${n} ${n === 1 ? 'جولة' : n === 2 ? 'جولتين' : 'جولات'}`)));
+    state.roundsOptions.map((n) => h('option', { value: n, selected: n === s.rounds },
+      n === 1 ? 'جولة وحدة' : n === 2 ? 'جولتين' : `${n} جولات`)));
   const tasks = h('select', { id: 'fk-tasks', onchange: (e) => act('host:settings', { tasksPerRound: Number(e.target.value) }) },
     state.tasksOptions.map((n) => h('option', { value: n, selected: n === s.tasksPerRound },
       n === 1 ? 'مهمة وحدة لكل جولة' : n === 2 ? 'مهمتين لكل جولة' : '3 مهام لكل جولة (الأصلية)')));
