@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, Pill, StandingsList } from '../../components/UI';
@@ -17,7 +17,7 @@ export interface HostGameProps {
   isRemote: boolean;
 }
 
-export function HostLobby({ state, info, act }: HostGameProps) {
+export function HostLobby({ state, info, act, serverUrl }: HostGameProps) {
   const meta = GAME_BY_ID[state.gameType];
   const isTeam = Boolean(state.teams);
   const names = state.settings?.teamNames;
@@ -99,11 +99,19 @@ export function HostLobby({ state, info, act }: HostGameProps) {
                   picked ? { backgroundColor: m?.accent || COLORS.accent, borderColor: m?.accent || COLORS.accent } : null,
                 ]}
               >
-                <Ionicons
-                  name={(m?.icon as any) || 'game-controller-outline'}
-                  size={16}
-                  color={picked ? COLORS.accentInk : m?.accent || COLORS.text}
-                />
+                {m?.cover ? (
+                  <Image
+                    source={{ uri: `${serverUrl.replace(/\/+$/, '')}${m.cover}` }}
+                    style={styles.gameThumb}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <Ionicons
+                    name={(m?.icon as any) || 'game-controller-outline'}
+                    size={16}
+                    color={picked ? COLORS.accentInk : m?.accent || COLORS.text}
+                  />
+                )}
                 <Text style={[styles.gameChipText, picked ? { color: COLORS.accentInk } : null]}>{g.name}</Text>
               </Pressable>
             );
@@ -329,13 +337,19 @@ const styles = StyleSheet.create({
   gameChip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
+    gap: 8,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
     borderRadius: 12,
     backgroundColor: 'rgba(255,255,255,0.08)',
     borderWidth: 1,
     borderColor: COLORS.border,
+  },
+  gameThumb: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: '#150c2c',
   },
   gameChipText: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.text },
   teamsRow: { flexDirection: 'row', gap: 10 },
