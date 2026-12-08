@@ -1882,8 +1882,10 @@ button.ff-slot:hover { border-color: var(--accent); }
 .trophy .icon, .wave .icon, .big-emoji .icon, .mf-big .icon, .os-big .icon, .crown-emoji .icon, .logo .icon { width: 1em; height: 1em; stroke-width: 1.6; }
 .wave { display: block; }
 
-/* A game's logo: its icon in a rounded tile of the game's colour. */
-.game-logo { display: inline-grid; place-items: center; width: 2.2em; height: 2.2em; border-radius: 0.6em; background: var(--accent); color: var(--accent-ink); flex: none; }
+/* A game's logo: its 3D cover art (or fallback icon) in a rounded tile. */
+.game-logo { display: inline-grid; place-items: center; width: 2.35em; height: 2.35em; border-radius: 0.65em; background: var(--accent); color: var(--accent-ink); flex: none; overflow: hidden; }
+.game-logo.has-art { background: var(--bg); box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 255, 255, 0.16); }
+.game-logo-art { width: 100%; height: 100%; object-fit: cover; display: block; }
 .game-logo .icon { width: 1.3em; height: 1.3em; stroke-width: 2.2; }
 .game-logo.lg { font-size: 26px; }
 .game-logo.xl { font-size: 44px; }

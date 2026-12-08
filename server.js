@@ -51,7 +51,7 @@ app.set('trust proxy', 1); // Render sits in front, so req.ip is the visitor's a
 app.use(express.static(path.join(__dirname, 'public'), {
   extensions: ['html'],
   setHeaders(res, filePath) {
-    if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+    if (/\.(html|css|js)$/.test(filePath)) res.setHeader('Cache-Control', 'no-cache');
   },
 }));
 // Country flags for «تحدي الوقت» (flag-icons, MIT).

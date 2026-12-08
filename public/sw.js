@@ -4,7 +4,7 @@
 // Live game traffic (Socket.IO, API, OAuth, MCP) is never intercepted or cached;
 // only the offline fallback shell is precached so the app handles offline gracefully.
 
-const CACHE = 'alshilla-v1';
+const CACHE = 'alshilla-v2';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE = [OFFLINE_URL, '/css/style.css', '/icons.svg', '/favicon.svg'];
 

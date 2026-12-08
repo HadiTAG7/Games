@@ -54,7 +54,11 @@ const GAME_ICONS = {
   mystery: 'search',
 };
 function gameLogo(id, size = '') {
-  return h('span', { class: `game-logo${size ? ` ${size}` : ''}`, 'data-theme': id }, icon(GAME_ICONS[id] ?? 'dices'));
+  if (GAME_ICONS[id]) {
+    return h('span', { class: `game-logo has-art${size ? ` ${size}` : ''}`, 'data-theme': id },
+      h('img', { class: 'game-logo-art', src: `/covers/${id}.webp`, alt: '', loading: 'lazy' }));
+  }
+  return h('span', { class: `game-logo${size ? ` ${size}` : ''}`, 'data-theme': id }, icon('dices'));
 }
 
 /** 1, 2 and 3 in gold, silver and bronze; the rest as plain numbers. */
