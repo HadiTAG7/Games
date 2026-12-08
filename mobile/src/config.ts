@@ -24,6 +24,7 @@ export interface GameMeta {
   bg: string;
   card: string;
   teamGame?: boolean;
+  cover?: boolean;
 }
 
 export const DEFAULT_SERVER_URL = 'https://herd-game-hf2y.onrender.com';
@@ -39,6 +40,7 @@ export const GAME_CATALOG: GameMeta[] = [
     accent: '#2dd4bf',
     bg: '#08242a',
     card: '#103b45',
+    cover: true,
   },
   {
     id: 'faker',
@@ -72,6 +74,7 @@ export const GAME_CATALOG: GameMeta[] = [
     accent: '#4cd964',
     bg: '#0d1d14',
     card: '#163022',
+    cover: true,
   },
   {
     id: 'time',
@@ -84,6 +87,7 @@ export const GAME_CATALOG: GameMeta[] = [
     bg: '#231309',
     card: '#382011',
     teamGame: true,
+    cover: true,
   },
   {
     id: 'seen',
@@ -96,6 +100,7 @@ export const GAME_CATALOG: GameMeta[] = [
     bg: '#0b172c',
     card: '#142746',
     teamGame: true,
+    cover: true,
   },
   {
     id: 'letters',
@@ -108,6 +113,7 @@ export const GAME_CATALOG: GameMeta[] = [
     bg: '#201809',
     card: '#332711',
     teamGame: true,
+    cover: true,
   },
   {
     id: 'outsider',
@@ -119,6 +125,7 @@ export const GAME_CATALOG: GameMeta[] = [
     accent: '#ff4f8b',
     bg: '#240b18',
     card: '#3a1428',
+    cover: true,
   },
   {
     id: 'mafia',
@@ -130,6 +137,7 @@ export const GAME_CATALOG: GameMeta[] = [
     accent: '#ef4444',
     bg: '#1c0b0e',
     card: '#301419',
+    cover: true,
   },
   {
     id: 'feud',
@@ -142,6 +150,7 @@ export const GAME_CATALOG: GameMeta[] = [
     bg: '#12142b',
     card: '#1f2347',
     teamGame: true,
+    cover: true,
   },
   {
     id: 'who',
@@ -153,6 +162,7 @@ export const GAME_CATALOG: GameMeta[] = [
     accent: '#c084fc',
     bg: '#1a0e2e',
     card: '#2b194a',
+    cover: true,
   },
   {
     id: 'truth',
@@ -164,6 +174,7 @@ export const GAME_CATALOG: GameMeta[] = [
     accent: '#38bdf8',
     bg: '#0a1c28',
     card: '#133044',
+    cover: true,
   },
   {
     id: 'scam',

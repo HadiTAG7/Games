@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, Pill } from '../components/UI';
-import { GAME_CATALOG, GameId } from '../config';
+import { DEFAULT_SERVER_URL, GAME_CATALOG, GameId } from '../config';
 import { COLORS, FONTS } from '../theme';
 import { toLatinDigits } from '../lib/format';
 import { haptics } from '../lib/haptics';
@@ -102,7 +102,7 @@ export function HomeScreen({
         />
       </Card>
 
-      {/* 11 Games Grid */}
+      {/* Games Grid */}
       <Text style={styles.gridTitle}>أو اختر لعبة وافتح غرفتها مباشرة</Text>
       <View style={styles.grid}>
         {GAME_CATALOG.map((g) => (
@@ -117,13 +117,23 @@ export function HomeScreen({
               { backgroundColor: g.card, borderColor: `${g.accent}55`, opacity: pressed ? 0.85 : 1 },
             ]}
           >
-            <View style={[styles.tileIcon, { backgroundColor: `${g.accent}22` }]}>
-              <Ionicons name={(g.icon as any) || 'game-controller-outline'} size={24} color={g.accent} />
-            </View>
-            <Text style={styles.tileName}>{g.name}</Text>
-            <Text style={styles.tileTag} numberOfLines={2}>{g.tagline}</Text>
-            <View style={styles.tileMeta}>
-              <Pill text={g.modeLabel} color={g.accent} bg="rgba(0,0,0,0.28)" />
+            {g.cover ? (
+              <Image
+                source={{ uri: `${DEFAULT_SERVER_URL}/covers/${g.id}.webp` }}
+                style={styles.tileCover}
+                resizeMode="cover"
+              />
+            ) : (
+              <View style={[styles.tileIcon, { backgroundColor: `${g.accent}22` }]}>
+                <Ionicons name={(g.icon as any) || 'game-controller-outline'} size={28} color={g.accent} />
+              </View>
+            )}
+            <View style={styles.tileBody}>
+              <Text style={styles.tileName}>{g.name}</Text>
+              <Text style={styles.tileTag} numberOfLines={2}>{g.tagline}</Text>
+              <View style={styles.tileMeta}>
+                <Pill text={g.modeLabel} color={g.accent} bg="rgba(0,0,0,0.34)" />
+              </View>
             </View>
           </Pressable>
         ))}
@@ -181,14 +191,19 @@ const styles = StyleSheet.create({
   tile: {
     width: '48.4%',
     borderRadius: 18,
-    padding: 14,
+    overflow: 'hidden',
     borderWidth: 1,
-    gap: 6,
+  },
+  tileCover: {
+    width: '100%',
+    height: 112,
+  },
+  tileBody: {
+    padding: 12,
+    gap: 5,
   },
   tileIcon: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
+    height: 112,
     alignItems: 'center',
     justifyContent: 'center',
   },
