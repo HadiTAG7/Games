@@ -14,12 +14,14 @@ const { MAX_CHOICES, MAX_CHOICE_LENGTH } = require('./herd-choices');
 const { MAX_NARRATION, MAX_SOURCE } = require('./herd-prompts');
 const { createLink, findLink, linkedAccount, WAIT_MS } = require('./links');
 const { SEEN_CRAFT_RULE, SEEN_GUIDE_SECTION, seenPromptText, analyzeSeenQuality } = require('./seen-craft');
+const { LETTERS_CRAFT_RULE, LETTERS_GUIDE_SECTION, lettersPromptText, analyzeLettersQuality } = require('./letters-craft');
 const { searchMedia } = require('./media');
 
 const NARRATION_RULE = 'When a question depends on a religious narration (رواية or حديث), verify a named source and show the complete Arabic wording of the narration to players before they answer, with its citation. A title, excerpt, paraphrase or list of extracted answers is insufficient. If the complete wording cannot be verified or fit, choose another verified narration that fits in full.';
 const CHOICE_RULE = 'For every Herd question in either mode with a known set of valid answers, send the complete set in choices. Use short selectable labels from the question or passage when possible, respect all exclusions in the prompt, and omit choices for open-ended questions.';
 const INSTRUCTIONS = [
   SEEN_CRAFT_RULE,
+  LETTERS_CRAFT_RULE,
   CHOICE_RULE,
   NARRATION_RULE,
   'This server adds question banks to the user\'s account on «ألعاب الشلة» (Alab Al-Shilla), a party-games site for Saudi friend groups.',
@@ -36,10 +38,13 @@ ${games}
 
 ${SEEN_GUIDE_SECTION}
 
+${LETTERS_GUIDE_SECTION}
+
 في «مع القطيع» و«عكس القطيع»، إذا اعتمد السؤال على رواية، انقل متنها العربي كاملًا كما ورد في المصدر، ثم اسأل سؤالًا له أكثر من اختيار واضح من النص نفسه. مثال للسؤال بعد عرض رواية أخلاق الأنبياء: «أيّ خُلُق من الأخلاق المذكورة في الرواية تختار؟».
 
 ## Rules for every game
 - ${SEEN_CRAFT_RULE}
+- ${LETTERS_CRAFT_RULE}
 - ${CHOICE_RULE}
 - ${NARRATION_RULE} In Herd use narration and source. In other games include the text and citation in the player-visible prompt when applicable.
 - Arabic, simple Saudi dialect where natural; facts must be correct and answers short (a word or a name).
@@ -122,6 +127,20 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
       messages: [{
         role: 'user',
         content: { type: 'text', text: seenPromptText(topic, per_tier) },
+      }],
+    }));
+
+    server.registerPrompt('letters_bank', {
+      title: 'إنشاء بنك «حروف» ذكي وسريع',
+      description: 'Generates punchy, witty, buzzer-ready «حروف» questions spread across 25–28 Arabic letters on any topic.',
+      argsSchema: {
+        topic: z.string().min(1).max(100).describe('موضوع البنك (مثل: ثقافة عامة ذكية، كرة القدم، الأنمي، الثقافة الخليجية، التقنية)'),
+        per_letter: z.string().optional().describe('عدد الأسئلة لكل حرف عربي (1 إلى 5)، الافتراضي 1'),
+      },
+    }, ({ topic, per_letter }) => ({
+      messages: [{
+        role: 'user',
+        content: { type: 'text', text: lettersPromptText(topic, per_letter) },
       }],
     }));
   }
@@ -217,13 +236,25 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
 
   server.registerTool('add_letters_questions', {
     title: 'أضف أسئلة «حروف»',
-    description: 'Add questions to a «حروف» bank. The answer must start with an Arabic letter (a leading «ال» is skipped); that letter is where the question goes. Spread the questions over many letters.',
+    description: `Add crisp, buzzer-ready questions to a «حروف» bank. ${LETTERS_CRAFT_RULE} Returns covered_letters (out of 28), missing_letters (so you can fill the remaining letters for a full 5×5 board), and quality_warnings if any question leaks its answer, feels too trivial/basic, or has an overly long question/answer.`,
     inputSchema: {
       ...target,
-      questions: z.array(z.object({ q: z.string().max(200), a: z.string().max(80) })).min(1).max(banks.LIMITS.perCall),
+      questions: z.array(z.object({
+        q: z.string().max(200).describe('Short, punchy, witty Arabic question readable in ~3s for a buzzer race. Never leak the answer word or write childish prompts («عكس فوق», «العدد اللي بعد»).'),
+        a: z.string().max(80).describe('1–2 word indisputable Arabic answer starting with the target letter (leading «ال» is skipped; optional alias in parentheses like «بطاطس (بطاطا)»).'),
+      })).min(1).max(banks.LIMITS.perCall),
     },
     annotations: write,
-  }, add('letters', 'questions'));
+  }, add('letters', 'questions', (x) => x, async ({ out, items }) => {
+    const fullBank = await store.getBank(out.bank.id);
+    const report = analyzeLettersQuality(items, fullBank?.items ?? []);
+    return {
+      covered_letters: report.covered_letters,
+      total_letters: report.total_letters,
+      missing_letters: report.missing_letters,
+      ...(report.warnings.length ? { quality_warnings: report.warnings } : {}),
+    };
+  }));
 
   server.registerTool('add_herd_questions', {
     title: 'أضف أسئلة «عقلية القطيع»',

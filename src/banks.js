@@ -14,6 +14,7 @@ const { preparePicture, pictureUrl } = require('./images');
 const { parseYouTube, clampAudioTiming, verifyYouTube, prepareAudio, audioUrl } = require('./media');
 const { limiter } = require('./limits');
 const { SEEN_CRAFT_RULE } = require('./seen-craft');
+const { LETTERS_CRAFT_RULE } = require('./letters-craft');
 
 const LIMITS = { banks: 100, items: 1000, perCall: 200, perDay: 3000, images: 300, imagesPerCall: 30, audio: 150, audioPerCall: 15 };
 const VALUES = [200, 400, 600];
@@ -110,8 +111,8 @@ const GAMES = {
     name: 'حروف',
     emoji: '🔤',
     unit: 'سؤال',
-    describe: 'Each question: { q: the question, a: the answer }. The letter is taken from the first letter of the answer (a leading «ال» is skipped), so the answer must start with an Arabic letter. Cover many different letters; the board uses 25 of the 28.',
-    paste: 'كل سطر: السؤال | الجواب (الحرف ينحسب من أول حرف في الجواب)\nحيوان يلقبونه سفينة الصحراء؟ | جمل',
+    describe: `Each question: { q: the punchy buzzer-ready question, a: the 1–2 word answer }. The letter is taken from the first letter of the answer (a leading «ال» is skipped), so the answer must start with an Arabic letter. ${LETTERS_CRAFT_RULE}`,
+    paste: 'كل سطر: السؤال | الجواب (الحرف ينحسب من أول حرف في الجواب بعد «ال»)\nالقطعة الوحيدة في الشطرنج اللي تقفز فوق باقي القطع | حصان',
     check(input) {
       const q = need(custom.clean(input.q, custom.MAX_QUESTION), 'السؤال ناقص');
       const a = need(custom.clean(input.a, custom.MAX_ANSWER), 'الجواب ناقص');
@@ -225,6 +226,9 @@ function summary(bank) {
   const tierCounts = bank.game === 'seen'
     ? Object.fromEntries(VALUES.map((v) => [v, bank.items.filter((i) => i.value === v).length]))
     : undefined;
+  const lettersCount = bank.game === 'letters'
+    ? new Set(bank.items.map((i) => i.letter || custom.letterOf(i.a)).filter(Boolean)).size
+    : undefined;
   const audioCount = bank.items.filter((i) => i.audio || i.yt).length;
   return {
     id: bank.id,
@@ -237,6 +241,7 @@ function summary(bank) {
     ...(audioCount ? { audio: audioCount } : {}),
     playable: spec.playable(bank.items),
     ...(tierCounts ? { tierCounts } : {}),
+    ...(lettersCount !== undefined ? { lettersCount } : {}),
     updatedAt: bank.updatedAt,
   };
 }
@@ -423,15 +428,23 @@ async function playableContent(store, accountId, game, ids) {
 /** Instructions an AI chat can follow to write a bank someone pastes on the account page. */
 function pastePrompt(game) {
   const spec = GAMES[game];
-  const extra = game === 'seen'
-    ? [
+  let extra = null;
+  if (game === 'seen') {
+    extra = [
       'اكتب 4 أسئلة لكل قيمة (200 و400 و600) بتدرّج ذكي حقيقي:',
       '- 200: تسخين ذكي بزاوية ممتعة (مو تعريف مدرسي ممل).',
       '- 400: يحتاج ربط معلومتين أو نقاش الفريق أو استثناء واضح.',
       '- 600: معلومة مفاجئة أو استنتاج عميق ينحل بالذكاء (تجنّب السنوات أو الأرقام الجافة العشوائية).',
       'نوّع الأساليب (رابط مشترك، الاستثناء الوحيد، أصل تسمية، وصف عكسي، ومقاطع صوتية يوتيوب إن وجدت)، بدون أسئلة نعم/لا أو اختيارات، ولا تسرّب الجواب داخل السؤال.',
-    ].join('\n')
-    : null;
+    ].join('\n');
+  } else if (game === 'letters') {
+    extra = [
+      'اكتب 28 إلى 40 سؤالاً تغطي كل الحروف العربية (على الأقل 25 حرفاً لتعبئة لوحة 5×5 كاملة):',
+      '- كل سؤال جملة وحدة سريعة ورشيقة (6–15 كلمة) تناسب سرعة البازر.',
+      '- تجنّب الأسئلة البدائية المملة (مثل «عكس فوق» أو «العدد اللي بعد الاثنين» أو «عاصمة فرنسا» المباشرة).',
+      '- الجواب كلمة واحدة أو كلمتين واضحة وتبدأ بالحرف المطلوب (بعد حذف «ال» التعريف)، ولا تسرّب الجواب داخل السؤال.',
+    ].join('\n');
+  }
   return [
     `اكتب لي بنك أسئلة للعبة «${spec.name}» في موقع ألعاب الشلة (لعبة جماعية لشلة سعودية).`,
     'الموضوع: [اكتب الموضوع هنا].',
