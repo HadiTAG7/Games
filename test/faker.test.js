@@ -133,3 +133,25 @@ test('faker surviving all 3 tasks collects full survival points across 3 tasks',
   assert.equal(room.game.scores.get(i1), SLEUTH_POINTS[0] + SLEUTH_POINTS[1] + SLEUTH_POINTS[2]);
   assert.equal(room.game.scores.get(i2), 0);
 });
+
+test('FakerGame.skipTask draws a fresh task without changing roundNumber or fakerId', () => {
+  const mgr = new RoomManager({ fakerCategories: fakerData.categories, random: () => 0 });
+  const room = mgr.create();
+  room.setGameType('faker');
+  ['أحمد', 'بدر', 'سعد'].forEach((name) => {
+    const p = room.join({ name });
+    room.connect(p.id, `s-${p.id}`);
+  });
+  room.game.start();
+  const firstText = room.game.round.task.text;
+  const fakerId = room.game.round.fakerId;
+  room.game.revealPrompt(room.game.step);
+  assert.equal(room.game.phase, 'discuss');
+  room.game.skipTask(room.game.step);
+  assert.equal(room.game.phase, 'prompt');
+  assert.equal(room.game.roundNumber, 1);
+  assert.equal(room.game.round.taskNumber, 1);
+  assert.equal(room.game.round.fakerId, fakerId);
+  assert.notEqual(room.game.round.task.text, firstText);
+});
+

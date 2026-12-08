@@ -7,8 +7,8 @@ import { MAFIA_ROLES, mafiaWinnerText, T10_LIFELINES } from '../../lib/format';
 import { HostGameProps } from './HostLobby';
 
 /* ---------- 1. «عدّدها» Host ---------- */
-export function Top10Host({ state, act, isRemote }: HostGameProps) {
-  const [peek, setPeek] = useState(isRemote);
+export function Top10Host({ state, act }: HostGameProps) {
+  const [peek, setPeek] = useState(false);
   const { round, phase } = state;
   const hostMode = state.settings?.judge === 'host';
   const showAnswers = hostMode && peek;

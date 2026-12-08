@@ -231,3 +231,17 @@ test('disconnect auto-advances answer & vote, and finishing all rounds reaches f
   room.game.restart();
   assert.equal(room.game.phase, 'lobby');
 });
+
+test('MysteryGame.skipRound draws a fresh question pair without changing roundNumber or scores', () => {
+  const { room, players } = makeRoom();
+  room.game.updateSettings({ rounds: 3, answerSeconds: 0 });
+  room.game.start();
+  const firstMain = room.game.round.pair.main;
+  room.mysteryAnswer(players[0].id, 'جواب تجريبي');
+  room.game.skipRound(room.game.step);
+  assert.equal(room.game.phase, 'answer');
+  assert.equal(room.game.roundNumber, 1);
+  assert.equal(room.game.round.answers.size, 0);
+  assert.notEqual(room.game.round.pair.main, firstMain);
+});
+

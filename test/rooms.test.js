@@ -290,3 +290,35 @@ test('«أسئلتكم الخاصة»: the host\'s own category, letter question
   outsider.updateSettings({ custom: { name: 'شلتنا', text: 'وحدة' } });
   assert.ok(!outsider.settings.categories.includes('custom'));
 });
+
+test('remote host tracking exposes remoteConnected and remoteCount in hostView', () => {
+  const { room } = setup();
+  assert.equal(room.hostView().remoteConnected, false);
+  assert.equal(room.hostView().remoteCount, 0);
+  room.connectRemote('rem-1');
+  assert.equal(room.hostView().remoteConnected, true);
+  assert.equal(room.hostView().remoteCount, 1);
+  room.connectRemote('rem-2');
+  assert.equal(room.hostView().remoteCount, 2);
+  room.disconnectRemote('rem-1');
+  assert.equal(room.hostView().remoteConnected, true);
+  assert.equal(room.hostView().remoteCount, 1);
+  room.disconnectRemote('rem-2');
+  assert.equal(room.hostView().remoteConnected, false);
+  assert.equal(room.hostView().remoteCount, 0);
+});
+
+test('HerdGame.skip replaces current question without advancing roundNumber', () => {
+  const { room, players: [a] } = setup();
+  room.game.updateSettings({ rounds: 3 });
+  room.game.start();
+  const firstQuestion = room.game.round.question;
+  assert.equal(room.hostView().roundNumber, 1);
+  room.submitAnswer(a.id, { text: 'أحمر', value: 5 });
+  room.game.skip();
+  assert.equal(room.game.phase, 'question');
+  assert.equal(room.hostView().roundNumber, 1);
+  assert.notEqual(room.game.round.question, firstQuestion);
+  assert.equal(room.game.round.answers.size, 0);
+});
+

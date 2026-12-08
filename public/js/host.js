@@ -22,33 +22,57 @@ const cancelGameButton = h('button', {
 }, 'إلغاء القيم');
 
 let state = null;
-let info = null; // { code, hostToken, joinUrl, qrSvg }
+let info = null; // { code, hostToken, joinUrl, qrSvg, remoteUrl, remoteQrSvg }
 let renderedKey = null;
 let lastScreenKey = '';
 let lastScene = null; // "game:phase:round": a new one slides in
+let remoteFullView = false;
 const params = new URLSearchParams(location.search);
 let forceNew = params.has('new');
 let initialGame = forceNew ? params.get('game') : null;
-if (forceNew) history.replaceState(null, '', location.pathname);
-// «📱 تحكم من جوالك»: this device joins the host's room as a second host screen, answers showing.
+if (forceNew) {
+  storage(REMOTE_KEY, null);
+  history.replaceState(null, '', location.pathname);
+}
+// «ريموت الهوست»: this device joins the host's room as a remote control pad.
 const remoteLink = params.get('code') && params.get('token') ? { code: params.get('code'), hostToken: params.get('token') } : null;
 if (remoteLink) {
   storage(SESSION_KEY, remoteLink);
   if (params.has('remote')) storage(REMOTE_KEY, true);
   history.replaceState(null, '', location.pathname); // don't leave the host key in the address bar
 }
-/** Is this the host's own phone (answers can show), rather than the screen everyone watches? */
+/** Is this device acting as the host's remote control rather than the big TV screen? */
 const isRemote = () => Boolean(storage(REMOTE_KEY));
+function exitRemote() {
+  storage(REMOTE_KEY, null);
+  storage(SESSION_KEY, null);
+  location.href = '/';
+}
+function setRemoteFullView(on) {
+  remoteFullView = Boolean(on);
+  renderedKey = null;
+  render();
+}
+document.body.classList.toggle('is-remote', isRemote());
 if (initialGame) setTheme(initialGame); // the game page's colours carry on while the room opens
 
 connectionBanner(socket);
-sfx.dock({ withMusic: true });
-sfx.timerTicks = true; // the big screen ticks through the last seconds
+if (!isRemote()) {
+  sfx.dock({ withMusic: true });
+  sfx.timerTicks = true; // the big screen ticks through the last seconds
+}
 
 socket.on('connect', async () => {
   const saved = forceNew ? null : storage(SESSION_KEY);
   let res = saved ? await emit(socket, 'host:resume', saved) : null;
-  if (!res || !res.ok) res = await emit(socket, 'host:create', { gameType: initialGame });
+  if (!res || !res.ok) {
+    if (isRemote()) {
+      storage(REMOTE_KEY, null);
+      document.body.classList.remove('is-remote');
+      toast('انتهت جلسة الريموت أو الغرفة مغلقة');
+    }
+    res = await emit(socket, 'host:create', { gameType: initialGame });
+  }
   forceNew = false;
   initialGame = null;
   if (!res.ok) {
@@ -85,6 +109,50 @@ function render() {
   showScreen(drawRoom, !lobbySwitch && prev && prev !== scene ? motionKind(prev, state.phase) : null);
 }
 
+function mountRemoteLobbyChrome() {
+  let bar = app.querySelector('.rm-lobby-bar');
+  if (!bar) {
+    bar = h('div', { class: 'rm-lobby-bar' },
+      h('span', { class: 'rm-badge' }, icon('smartphone'), ' ريموت الهوست'),
+      h('span', { class: 'pill' }, 'غرفة ', h('b', { id: 'rm-lobby-code' })),
+      h('button', {
+        type: 'button',
+        class: 'btn small primary',
+        id: 'rm-lobby-start',
+        onclick: () => document.getElementById('start')?.click(),
+      }, icon('play'), ' ابدأ'),
+      h('button', {
+        type: 'button',
+        class: 'btn small ghost',
+        title: 'إنهاء وضع الريموت',
+        onclick: () => { if (confirm('تطلع من وضع الريموت؟')) exitRemote(); },
+      }, icon('log-out')),
+    );
+    app.prepend(bar);
+  }
+  const codeEl = bar.querySelector('#rm-lobby-code');
+  if (codeEl) codeEl.textContent = state.code;
+  const startBtn = document.getElementById('start');
+  const quickStart = bar.querySelector('#rm-lobby-start');
+  if (quickStart && startBtn) quickStart.disabled = Boolean(startBtn.disabled);
+}
+
+function mountRemoteBackPill() {
+  if (app.querySelector('.rm-back-bar')) return;
+  app.prepend(h('div', { class: 'rm-back-bar' },
+    h('button', {
+      type: 'button',
+      class: 'btn small primary',
+      onclick: () => setRemoteFullView(false),
+    }, icon('smartphone'), ' رجوع لوضع الريموت'),
+    h('button', {
+      type: 'button',
+      class: 'btn small ghost',
+      onclick: () => { if (confirm('تطلع من وضع الريموت؟')) exitRemote(); },
+    }, icon('log-out'), ' إنهاء الريموت'),
+  ));
+}
+
 function drawRoom() {
   if (!state || !info || state.code !== info.code) return;
   const ui = HOST_GAMES[state.gameType];
@@ -100,9 +168,21 @@ function drawRoom() {
     return;
   }
   const game = state.games.find((g) => g.id === state.gameType);
-  document.title = `${game.name} · المضيف`;
+  const remote = isRemote();
+  document.body.classList.toggle('is-remote', remote);
+  document.title = remote ? `${game.name} · ريموت الهوست` : `${game.name} · المضيف`;
   setTheme(state.gameType);
   useTeamNames(state.settings?.teamNames);
+
+  // Remote pad mode during active gameplay & final (unless host switched to Full Screen view).
+  if (remote && state.phase !== 'lobby' && !remoteFullView && typeof window.renderHostRemote === 'function') {
+    renderedKey = null;
+    app.classList.add('calm');
+    window.renderHostRemote();
+    syncCrown(state.night, { onClose: () => act('host:night-crown', { on: false }) });
+    return;
+  }
+
   // Switching a bank on or off redraws the lobby, since it changes the categories; so does picking the group.
   const banks = state.myBanks ? `${state.myBanks.loggedIn}:${state.myBanks.list.map((b) => `${b.id}${b.on ? '+' : ''}`).join('.')}` : '';
   const group = state.myGroup ? `${state.myGroup.loggedIn}:${state.myGroup.current?.id ?? ''}:${state.myGroup.list.map((g) => g.id).join('.')}` : '';
@@ -120,16 +200,33 @@ function drawRoom() {
     ui.render();
     if (state.phase === 'lobby') ui.updateLobby();
   }
-  const roomAction = ['lobby', 'final'].includes(state.phase) ? homeLink : cancelGameButton;
-  if (!roomAction.isConnected) app.querySelector('.topbar').append(roomAction);
+  const topbar = app.querySelector('.topbar');
+  if (topbar) {
+    if (!remote && info?.remoteQrSvg) {
+      let rbtn = topbar.querySelector('.remote-btn');
+      const live = Boolean(state.remoteConnected);
+      if (!rbtn) {
+        rbtn = remoteButton();
+        topbar.append(rbtn);
+      }
+      rbtn.classList.toggle('connected', live);
+      const labelEl = rbtn.querySelector('.rm-btn-label');
+      if (labelEl) labelEl.textContent = live ? ' ريموت متصل' : ' ريموت الهوست';
+    }
+    const roomAction = ['lobby', 'final'].includes(state.phase) ? homeLink : cancelGameButton;
+    if (!roomAction.isConnected) topbar.append(roomAction);
+  }
+  if (remote && state.phase === 'lobby') mountRemoteLobbyChrome();
+  else if (remote && remoteFullView) mountRemoteBackPill();
   placeNightCard();
   bumpChanges(app);
   syncCrown(state.night, { onClose: () => act('host:night-crown', { on: false }) });
-  sfx.music(state.phase === 'lobby' && !state.night.crowned);
+  if (!remote) sfx.music(state.phase === 'lobby' && !state.night.crowned);
 }
 
 /** Sounds for what just changed; each game adds its own through HOST_GAMES[id].sounds. */
 function playSounds(prev, next) {
+  if (isRemote()) return;
   if (!prev || prev.code !== next.code) return;
   if (!prev.night.crowned && next.night.crowned) {
     sfx.play('crown');
@@ -236,10 +333,20 @@ function noPhonesCard(text) {
 }
 
 /**
- * «📱 تحكم من جوالك»: a QR code that opens this host screen on the host's
- * own phone, where the answers can show while the big screen hides them. It
- * carries the host key, so it hides itself after a minute.
+ * «ريموت الهوست»: a QR code that opens a dedicated thumb-friendly remote control
+ * on the host's own phone. Works across all 13 games and lets the host toggle
+ * answer visibility freely (safe even if the host is playing too).
  */
+async function copyRemoteLink() {
+  if (!info?.remoteUrl) return;
+  try {
+    await navigator.clipboard.writeText(info.remoteUrl);
+    toast('انتسخ رابط الريموت', 'ok');
+  } catch {
+    toast(info.remoteUrl, 'ok');
+  }
+}
+
 function remoteButton() {
   return h('button', {
     type: 'button',
@@ -249,15 +356,21 @@ function remoteButton() {
       const close = () => modal.remove();
       const modal = h('div', { id: 'remote-modal', class: 'remote-modal', onclick: (e) => { if (e.target === modal) close(); } },
         h('div', { class: 'card remote-card' },
-          h('h2', {}, icon('smartphone'), ' تحكم من جوالك'),
-          h('p', { class: 'muted' }, 'امسحه بجوالك أنت بس: تشوف الأجوبة وتتحكم باللعبة، والشاشة الكبيرة تبقى مخفية.'),
+          h('h2', {}, icon('smartphone'), ' ريموت الهوست'),
+          h('p', { class: 'muted' }, 'امسحه بجوالك وتتحكم بكل الألعاب من مكانك (تبديل اللعبة، ابدأ، تخطي، كشف، تحكيم). لو تلعب معهم تقدر تخلي الأجوبة مخفية وتفتحها بضغطة وحدة وقت ما تحتاج.'),
           h('div', { class: 'qr', html: info.remoteQrSvg }),
-          h('p', { class: 'hint' }, icon('triangle-alert'), ' اللي يمسحه يصير يتحكم بالغرفة، فخلّه لك. يختفي بعد دقيقة.'),
-          h('button', { type: 'button', class: 'btn', onclick: close }, 'تم')));
+          h('div', { class: 'actions' },
+            h('button', { type: 'button', class: 'btn small', onclick: copyRemoteLink }, icon('copy'), ' نسخ رابط الريموت'),
+            h('button', { type: 'button', class: 'btn small primary', onclick: close }, 'تم'),
+          ),
+          h('p', { class: 'hint' }, icon('triangle-alert'), ' اللي يمسحه يتحكم بالغرفة، فخلّه لك. يختفي بعد دقيقة ونص.')));
       document.body.append(modal);
-      setTimeout(close, 60 * 1000);
+      setTimeout(close, 90 * 1000);
     },
-  }, icon('smartphone'), ' تحكم من جوالك');
+  },
+  h('span', { class: 'rm-dot', 'aria-hidden': 'true' }),
+  icon('smartphone'),
+  h('span', { class: 'rm-btn-label' }, ' ريموت الهوست'));
 }
 
 async function copyLink() {

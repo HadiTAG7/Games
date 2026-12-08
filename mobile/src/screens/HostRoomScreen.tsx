@@ -143,10 +143,18 @@ export function HostRoomScreen({
           title={state && !['lobby', 'final'].includes(state.phase) ? 'إلغاء' : 'الرئيسية'}
           onPress={cancelOrExit}
         />
-        <Text style={styles.brand}>{meta ? `${meta.name} · مضيف` : 'غرفة المضيف'}</Text>
+        <Text style={styles.brand}>
+          {meta ? `${meta.name} · ${isRemote ? 'ريموت' : 'مضيف'}` : isRemote ? 'ريموت الهوست' : 'غرفة المضيف'}
+        </Text>
         <View style={styles.topRight}>
           {info?.remoteUrl && !isRemote ? (
-            <Button size="sm" variant="ghost" icon="phone-portrait-outline" title="تحكم" onPress={() => setRemoteModal(true)} />
+            <Button
+              size="sm"
+              variant="ghost"
+              icon="phone-portrait-outline"
+              title={state?.remoteConnected ? 'ريموت متصل' : 'ريموت'}
+              onPress={() => setRemoteModal(true)}
+            />
           ) : null}
           <Pill text={state?.code || info?.code || '…'} color={COLORS.accent} />
         </View>
@@ -170,8 +178,8 @@ export function HostRoomScreen({
       <Modal visible={remoteModal} transparent animationType="fade" onRequestClose={() => setRemoteModal(false)}>
         <View style={styles.modalBackdrop}>
           <Card style={styles.modalCard}>
-            <Text style={styles.h2}>تحكم من جوال ثاني</Text>
-            <Text style={styles.muted}>امسح الباركود بجوالك كمضيف عشان تشوف الأجوبة وتتحكم باللعبة:</Text>
+            <Text style={styles.h2}>ريموت الهوست</Text>
+            <Text style={styles.muted}>امسح الباركود بجوالك وتتحكم بكل الألعاب من مكانك، ومعك خيار إظهار أو إخفاء الأجوبة لو تلعب معهم:</Text>
             {info?.remoteUrl ? (
               <View style={styles.qrBox}>
                 <QRCode value={info.remoteUrl} size={180} backgroundColor="#fff" color="#150c2c" />

@@ -137,6 +137,7 @@ function renderPrompt() {
     h('div', { class: 'actions' },
       h('button', { class: 'btn primary big', onclick: () => send('host:fk-go') }, 'عدّ تنازلي 3… 2… 1… نفّذ! ', icon('play')),
       h('button', { class: 'btn ghost', onclick: () => send('host:fk-reveal') }, 'اكشف السؤال على طول ', icon('eye')),
+      h('button', { class: 'btn ghost', onclick: () => send('host:fk-skip') }, icon('skip-forward'), ' تخطي المهمة'),
     ),
   );
 }
@@ -165,6 +166,7 @@ function renderDiscuss() {
     h('p', { class: 'center muted' }, 'شوفوا حركات بعض وحقّقوا! مين اللي كان يمثّل وما يدري وش السالفة؟'),
     h('div', { class: 'actions' },
       h('button', { class: 'btn primary big', onclick: () => send('host:fk-vote') }, 'يلا نصوّت: مين الممثل؟ ', icon('vote')),
+      h('button', { class: 'btn ghost', onclick: () => send('host:fk-skip') }, icon('skip-forward'), ' تخطي المهمة'),
       h('button', { class: 'btn ghost', onclick: endGame }, 'إنهاء اللعبة'),
     ),
   );

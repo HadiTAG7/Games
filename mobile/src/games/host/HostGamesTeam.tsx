@@ -118,8 +118,8 @@ export function LettersHost({ state, act }: HostGameProps) {
 }
 
 /* ---------- 9. «فاميلي فيود» Host ---------- */
-export function FeudHost({ state, act, isRemote }: HostGameProps) {
-  const [peek, setPeek] = useState(isRemote);
+export function FeudHost({ state, act }: HostGameProps) {
+  const [peek, setPeek] = useState(false);
   const { phase, round, fast } = state;
   const names = state.settings?.teamNames;
   const send = (ev: string, p: Record<string, any> = {}) => act(ev, { ...p, step: state.step });

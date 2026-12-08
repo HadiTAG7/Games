@@ -139,6 +139,7 @@ function renderAnswer() {
     h('p', { class: 'center' }, h('b', {}, `${done.size} من ${round.players.length}`), ' جاوبوا'),
     h('div', { class: 'actions' },
       h('button', { class: 'btn primary', onclick: () => send('host:my-close-answers') }, 'اكشف الإجابات الحين ', icon('eye')),
+      h('button', { class: 'btn ghost', onclick: () => send('host:my-skip') }, icon('skip-forward'), ' تخطي السؤال'),
       h('button', { class: 'btn ghost', onclick: endGame }, 'إنهاء اللعبة'),
     ),
   );
@@ -156,6 +157,7 @@ function renderDiscuss() {
     myAnswersGrid(round.answers),
     h('div', { class: 'actions' },
       h('button', { class: 'btn primary big', onclick: () => send('host:my-vote') }, 'افتح التصويت: مين المجهول؟ ', icon('vote')),
+      h('button', { class: 'btn ghost', onclick: () => send('host:my-skip') }, icon('skip-forward'), ' تخطي السؤال'),
       h('button', { class: 'btn ghost', onclick: endGame }, 'إنهاء اللعبة'),
     ),
   );

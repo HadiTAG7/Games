@@ -10,8 +10,8 @@
 const PEEK_KEY = 'ff:peek';
 let busy = false;
 
-/** Does this screen show the closed answers? The host's phone does by default; the big screen doesn't. */
-const peeking = () => storage(PEEK_KEY) ?? isRemote();
+/** Does this screen show the closed answers? Hidden by default so a playing host never gets spoiled; toggle freely. */
+const peeking = () => Boolean(storage(PEEK_KEY));
 function setPeek(on) {
   storage(PEEK_KEY, on);
   render(true);
@@ -33,10 +33,8 @@ async function send(event, payload = {}) {
 }
 
 function topbar() {
-  const inGame = !['lobby', 'final'].includes(state.phase);
   return h('header', { class: 'topbar' },
     h('div', { class: 'brand' }, 'فاميلي فيود ', icon('chart-bar-big')),
-    inGame && !isRemote() ? remoteButton() : null,
     h('div', { class: 'pill' }, 'الغرفة ', h('b', {}, state.code)),
   );
 }
@@ -60,7 +58,7 @@ function renderLobby() {
           [['on', 'بالنهاية للفريق الفايز'], ['off', 'بدون']].map(([v, label]) => h('option', { value: v, selected: (v === 'on') === s.fastMoney }, label)))),
       ),
       groupBox(),
-      h('p', { class: 'hint' }, icon('smartphone'), ` الأجوبة تطلع للمضيف بس: افتح اللعبة على الشاشة الكبيرة، وتحكم من جوالك بزر «`, icon('smartphone'), ` تحكم من جوالك» (يطلع أول ما تبدأ). ${state.questionCount} سؤال.`),
+      h('p', { class: 'hint' }, icon('smartphone'), ` الأجوبة مخفية على الشاشة الكبيرة، وتقدر تتحكم من جوالك بزر «`, icon('smartphone'), ` ريموت الهوست» في الأعلى. ${state.questionCount} سؤال.`),
       h('details', { class: 'rules' }, h('summary', {}, 'طريقة اللعب'), h('div', { id: 'rules-body' })),
       h('button', { id: 'start', class: 'btn primary big', onclick: () => send('host:start') }, 'ابدأ اللعبة ', icon('chart-bar-big')),
       h('p', { id: 'start-hint', class: 'hint center' }),

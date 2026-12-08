@@ -388,11 +388,17 @@ io.on('connection', (socket) => {
   };
 
   function leaveCurrent() {
-    const { role, code, playerId } = socket.data;
+    const { role, code, playerId, canBindOwner } = socket.data;
     socket.data = {};
     if (!code) return;
     const room = rooms.get(code);
-    if (role === 'host') socket.leave(hostChannel(code));
+    if (role === 'host') {
+      socket.leave(hostChannel(code));
+      if (room && canBindOwner === false) {
+        room.disconnectRemote(socket.id);
+        io.to(hostChannel(code)).emit('host:state', room.hostView());
+      }
+    }
     if (role === 'player') {
       socket.leave(playerChannel(code, playerId));
       if (room?.players.has(playerId)) {
@@ -424,6 +430,7 @@ io.on('connection', (socket) => {
     leaveCurrent();
     socket.data = { role: 'host', code: room.code, canBindOwner };
     socket.join(hostChannel(room.code));
+    if (!canBindOwner) room.connectRemote(socket.id);
     const info = await joinInfo(room, socket.handshake);
     // «📱 تحكم من جوالك»: the phone can control the room; only the original screen can bind its owner.
     const remoteUrl = `${publicBaseUrl(socket.handshake)}/host?code=${room.code}&token=${room.remoteToken}&remote=1`;
@@ -498,6 +505,7 @@ io.on('connection', (socket) => {
 
   // «عقلية القطيع»
   const herd = (room) => room.gameOf('herd');
+  hostAction('host:herd-skip', (room) => herd(room).skip());
   hostAction('host:reveal', (room) => herd(room).reveal());
   hostAction('host:merge', (room, { from, to }) => herd(room).merge(from, to));
   hostAction('host:reject', (room, { groupId }) => herd(room).toggleReject(groupId));
@@ -646,6 +654,7 @@ io.on('connection', (socket) => {
   const fk = (room) => room.gameOf('faker');
   hostAction('host:fk-go', (room, { step }) => fk(room).startCountdown(step));
   hostAction('host:fk-reveal', (room, { step }) => fk(room).revealPrompt(step));
+  hostAction('host:fk-skip', (room, { step }) => fk(room).skipTask(step));
   hostAction('host:fk-vote', (room, { step }) => fk(room).openVote(step));
   hostAction('host:fk-close', (room, { step }) => fk(room).closeVote(step));
   hostAction('host:fk-next-task', (room, { step }) => fk(room).nextTask(step));
@@ -653,6 +662,7 @@ io.on('connection', (socket) => {
   // «خمن المجهول»
   const my = (room) => room.gameOf('mystery');
   hostAction('host:my-close-answers', (room, { step }) => my(room).closeAnswers(step));
+  hostAction('host:my-skip', (room, { step }) => my(room).skipRound(step));
   hostAction('host:my-vote', (room, { step }) => my(room).openVote(step));
   hostAction('host:my-close-vote', (room, { step }) => my(room).closeVote(step));
 

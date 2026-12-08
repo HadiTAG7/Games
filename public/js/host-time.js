@@ -58,6 +58,7 @@ let lastTick = null;
 let lastSpin = null;
 /** The running clock ticks every second, twice a second near the end; the wheel clicks as it turns. */
 function tickSounds(s) {
+  if (typeof isRemote === 'function' && isRemote()) return;
   const { round } = s;
   if (s.phase === 'ready' && round.spinId) {
     const left = spinRemaining(round.spinId);

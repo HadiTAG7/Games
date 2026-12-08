@@ -74,6 +74,7 @@ class Room {
     this.onGroupScore = onGroupScore;
     this.hostToken = crypto.randomBytes(16).toString('hex');
     this.remoteToken = crypto.randomBytes(16).toString('hex');
+    this.remoteSockets = new Set();
     this.players = new Map(); // Only playerList() goes into shared views.
     this.onChange = () => {};
     this.night = new NightBoard(); // «بطل السهرة» across every game played here
@@ -254,6 +255,18 @@ class Room {
 
   connect(playerId, socketId) {
     this.players.get(playerId)?.sockets.add(socketId);
+  }
+
+  connectRemote(socketId) {
+    this.remoteSockets.add(socketId);
+  }
+
+  disconnectRemote(socketId) {
+    this.remoteSockets.delete(socketId);
+  }
+
+  remoteCount() {
+    return this.remoteSockets.size;
   }
 
   disconnect(playerId, socketId) {
@@ -459,7 +472,14 @@ class Room {
 
   // The room's own fields come last, so a game's view can't shadow them (say, «night»).
   hostView() {
-    return { ...GAMES[this.gameType].views.hostView(this), ...this.commonView('host'), myBanks: this.banksView(), myGroup: this.groupView() };
+    return {
+      ...GAMES[this.gameType].views.hostView(this),
+      ...this.commonView('host'),
+      myBanks: this.banksView(),
+      myGroup: this.groupView(),
+      remoteConnected: this.remoteCount() > 0,
+      remoteCount: this.remoteCount(),
+    };
   }
 
   playerView(playerId) {

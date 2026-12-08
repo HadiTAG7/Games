@@ -8,8 +8,8 @@
 // In «host» mode: answers & traps stay hidden on the TV unless peeking (or on «تحكم من جوالك»).
 (() => {
 let busy = false;
-let peek = null; // null = remote phone shows answers, TV hides them
-const peeking = () => (state.settings?.judge === 'host' ? (peek ?? isRemote()) : false);
+let peek = false; // hidden by default so a playing host never gets spoiled; toggle freely
+const peeking = () => (state.settings?.judge === 'host' ? Boolean(peek) : false);
 
 function setPeek(on) {
   peek = on;
@@ -37,7 +37,6 @@ function topbar() {
   return h('header', { class: 'topbar' },
     h('div', { class: 'brand' }, 'عدّدها ', icon('list-ordered')),
     playing ? h('div', { class: 'pill' }, `جولة ${state.roundNumber} من ${state.totalRounds}`) : null,
-    playing && state.settings.judge === 'host' && !isRemote() ? remoteButton() : null,
     h('div', { class: 'pill' }, 'الغرفة ', h('b', {}, state.code)),
   );
 }

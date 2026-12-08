@@ -257,6 +257,7 @@ function renderQuestion() {
     }, p.answered ? '✓ ' : '… ', p.name))),
     h('div', { class: 'actions' },
       h('button', { class: 'btn primary', onclick: () => act('host:reveal') }, 'اكشف الأجوبة ', icon('eye')),
+      !state.practice ? h('button', { class: 'btn', onclick: () => act('host:herd-skip') }, icon('skip-forward'), ' تخطي السؤال') : null,
       h('button', { class: 'btn ghost', onclick: state.practice ? () => act('host:end') : endGame }, state.practice ? 'ارجع للإعدادات' : 'إنهاء اللعبة'),
     ),
   );

@@ -424,6 +424,27 @@ class HerdGame {
     this.round.drafts.clear();
   }
 
+  /** Replaces the current question with a fresh one without advancing the round number. */
+  skip() {
+    if (this.phase !== 'question') throw new GameError('التخطي بس وقت السؤال');
+    if (this.round.practice) throw new GameError('ما تقدر تتخطى السؤال التجريبي');
+    let replacement = null;
+    if (this.settings.source === 'custom') {
+      const used = new Set(this.questions.map((q) => q.text));
+      const nextText = this.settings.customQuestions.find((text) => !used.has(text));
+      if (!nextText) throw new GameError('ما فيه أسئلة ثانية في قائمتك');
+      replacement = { text: nextText, category: null, subcategory: null };
+    } else {
+      const [pick] = this.pickFromBank(1);
+      if (!pick) throw new GameError('ما فيه أسئلة ثانية متاحة');
+      replacement = pick;
+    }
+    this.clearTimer();
+    this.questions[this.roundIndex] = replacement;
+    this.roundIndex -= 1;
+    this.startNextRound();
+  }
+
   reveal() {
     if (this.phase !== 'question') throw new GameError('مو وقت الكشف');
     this.clearTimer();

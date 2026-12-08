@@ -233,6 +233,24 @@ class FakerGame {
     this.step += 1;
   }
 
+  /** Draws a fresh task for the current round/taskNumber without ending the round. */
+  skipTask(step) {
+    this.checkStep(step);
+    if (!['prompt', 'countdown', 'discuss'].includes(this.phase)) {
+      throw new GameError('ما تقدر تتخطى المهمة الحين');
+    }
+    this.clearTimer();
+    const r = this.round;
+    const prevCats = r.usedCatIds.slice(0, -1);
+    const nextTask = this.pickTask(prevCats);
+    r.task = nextTask;
+    r.usedCatIds = [...prevCats, nextTask.categoryId];
+    r.votes = new Map();
+    r.endsAt = null;
+    this.phase = 'prompt';
+    this.step += 1;
+  }
+
   openVote(step) {
     this.checkStep(step);
     if (this.phase !== 'discuss') throw new GameError('اكشف المهمة أول');

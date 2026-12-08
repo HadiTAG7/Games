@@ -246,6 +246,48 @@ class MysteryGame {
     this.step += 1;
   }
 
+  /** Draws a fresh question pair for the same roundNumber without changing scores. */
+  skipRound(step) {
+    this.checkStep(step);
+    if (!['answer', 'discuss'].includes(this.phase)) {
+      throw new GameError('ما تقدر تتخطى السؤال الحين');
+    }
+    this.clearTimer();
+    const playerIds = [...this.round.players];
+    const mysteryId = this.pickMystery(playerIds);
+    const pair = this.pickPair();
+    const order = shuffled(playerIds, this.random);
+    const seconds = this.settings.answerSeconds;
+    this.round = {
+      players: playerIds,
+      order,
+      mysteryId,
+      pair,
+      answers: new Map(),
+      votes: new Map(),
+      endsAt: seconds > 0 ? Date.now() + seconds * 1000 : null,
+      result: null,
+      aborted: false,
+      gains: new Map(playerIds.map((id) => [id, 0])),
+    };
+    this.phase = 'answer';
+    this.step += 1;
+
+    if (seconds > 0) {
+      const expectedStep = this.step;
+      this.answerTimer = setTimeout(() => {
+        this.answerTimer = null;
+        if (this.phase === 'answer' && this.step === expectedStep) {
+          this.round.endsAt = null;
+          this.phase = 'discuss';
+          this.step += 1;
+          this.onTimeout();
+        }
+      }, seconds * 1000);
+      this.answerTimer.unref?.();
+    }
+  }
+
   openVote(step) {
     this.checkStep(step);
     if (this.phase !== 'discuss') throw new GameError('اكشف الإجابات أول');
