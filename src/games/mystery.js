@@ -57,6 +57,10 @@ class MysteryGame {
     this.history = history ?? NO_HISTORY;
   }
 
+  unitCount() {
+    return this.categories.reduce((n, c) => n + (c.pairs?.length ?? 0), 0);
+  }
+
   resetMatch() {
     this.clearTimer();
     this.phase = 'lobby';

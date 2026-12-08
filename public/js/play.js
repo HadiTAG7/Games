@@ -132,20 +132,32 @@ function renderJoin({ code = '', name = '', error = '' } = {}) {
 
 function render() {
   if (!state || !session) return;
-  // A new phase or round slides in; updates within one just redraw.
+  // A new phase or round slides in; updates within one or lobby game switches just redraw.
   const scene = `${state.gameType}:${state.phase}:${state.roundNumber ?? ''}`;
   const prev = lastScene;
   lastScene = scene;
-  showScreen(drawGame, prev && prev !== scene ? motionKind(prev, state.phase) : null);
+  const lobbySwitch = prev && prev.split(':')[1] === 'lobby' && state.phase === 'lobby';
+  showScreen(drawGame, !lobbySwitch && prev && prev !== scene ? motionKind(prev, state.phase) : null);
 }
 
 function drawGame() {
   if (!state || !session) return;
+  const ui = PLAY_GAMES[state.gameType];
+  if (!ui) {
+    const reloadKey = `alshilla:reload:${state.gameType}`;
+    if (!sessionStorage.getItem(reloadKey)) {
+      sessionStorage.setItem(reloadKey, '1');
+      location.reload();
+    } else {
+      toast('حدّث الصفحة عشان تشتغل اللعبة الجديدة');
+    }
+    return;
+  }
   const game = state.games.find((g) => g.id === state.gameType);
   document.title = game.name;
   setTheme(state.gameType);
   useTeamNames(state.settings?.teamNames);
-  PLAY_GAMES[state.gameType].render();
+  ui.render();
   if (!leaveButton.isConnected) app.querySelector('.topbar').append(leaveButton);
   placeNightMe();
   placeGroupLine();
@@ -164,11 +176,11 @@ function playSounds(prev, next) {
   if (prev.phase !== 'final' && next.phase === 'final') {
     const team = next.me?.team;
     const winner = next.matchWinner ?? next.winner;
-    const won = PLAY_GAMES[next.gameType].won?.(next) ?? next.isWinner ?? (team && winner === team);
+    const won = PLAY_GAMES[next.gameType]?.won?.(next) ?? next.isWinner ?? (team && winner === team);
     sfx.play(won ? 'win' : 'lose');
     return;
   }
-  PLAY_GAMES[next.gameType].sounds?.(prev, next);
+  PLAY_GAMES[next.gameType]?.sounds?.(prev, next);
 }
 
 /** «👥 الشلة» playing tonight, at the top of the lobby. */

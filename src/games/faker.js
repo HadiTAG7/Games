@@ -54,6 +54,10 @@ class FakerGame {
     this.history = history ?? NO_HISTORY;
   }
 
+  unitCount() {
+    return this.categories.reduce((n, c) => n + (c.prompts?.length ?? 0), 0);
+  }
+
   resetMatch() {
     this.clearTimer();
     this.phase = 'lobby';

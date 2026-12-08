@@ -77,16 +77,28 @@ async function act(event, payload) {
 
 function render() {
   if (!state || !info || state.code !== info.code) return;
-  // A new phase or round slides in; updates within one just redraw.
+  // A new phase or round slides in; switching games inside the lobby swaps instantly with no freeze.
   const scene = `${state.gameType}:${state.phase}:${state.roundNumber ?? ''}`;
   const prev = lastScene;
   lastScene = scene;
-  showScreen(drawRoom, prev && prev !== scene ? motionKind(prev, state.phase) : null);
+  const lobbySwitch = prev && prev.split(':')[1] === 'lobby' && state.phase === 'lobby';
+  showScreen(drawRoom, !lobbySwitch && prev && prev !== scene ? motionKind(prev, state.phase) : null);
 }
 
 function drawRoom() {
   if (!state || !info || state.code !== info.code) return;
   const ui = HOST_GAMES[state.gameType];
+  if (!ui) {
+    // A new game was deployed while this tab had an older host.html open; reload once to fetch its script.
+    const reloadKey = `alshilla:reload:${state.gameType}`;
+    if (!sessionStorage.getItem(reloadKey)) {
+      sessionStorage.setItem(reloadKey, '1');
+      location.reload();
+    } else {
+      toast('حدّث الصفحة عشان تشتغل اللعبة الجديدة');
+    }
+    return;
+  }
   const game = state.games.find((g) => g.id === state.gameType);
   document.title = `${game.name} · المضيف`;
   setTheme(state.gameType);
@@ -129,7 +141,7 @@ function playSounds(prev, next) {
     sfx.play('win');
     return;
   }
-  HOST_GAMES[next.gameType].sounds?.(prev, next);
+  HOST_GAMES[next.gameType]?.sounds?.(prev, next);
 }
 
 /* ---------- «بطل السهرة» ---------- */

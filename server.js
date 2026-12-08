@@ -48,7 +48,12 @@ const rooms = new RoomManager({
 
 const app = express();
 app.set('trust proxy', 1); // Render sits in front, so req.ip is the visitor's address
-app.use(express.static(path.join(__dirname, 'public'), { extensions: ['html'] }));
+app.use(express.static(path.join(__dirname, 'public'), {
+  extensions: ['html'],
+  setHeaders(res, filePath) {
+    if (filePath.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+  },
+}));
 // Country flags for «تحدي الوقت» (flag-icons, MIT).
 app.use('/flags', express.static(path.join(path.dirname(require.resolve('flag-icons/package.json')), 'flags'), { maxAge: '7d' }));
 // Card data for the preview page.
