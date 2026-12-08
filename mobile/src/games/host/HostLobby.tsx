@@ -1,0 +1,366 @@
+import React from 'react';
+import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import QRCode from 'react-native-qrcode-svg';
+import { Ionicons } from '@expo/vector-icons';
+import { Button, Card, Pill, StandingsList } from '../../components/UI';
+import { GAME_BY_ID, GAME_CATALOG } from '../../config';
+import { COLORS, FONTS } from '../../theme';
+import { haptics } from '../../lib/haptics';
+import { teamLabel } from '../../lib/format';
+import { EmitFn, HostJoinInfo } from '../../types';
+
+export interface HostGameProps {
+  state: any;
+  info: HostJoinInfo;
+  act: EmitFn;
+  serverUrl: string;
+  isRemote: boolean;
+}
+
+export function HostLobby({ state, info, act }: HostGameProps) {
+  const meta = GAME_BY_ID[state.gameType];
+  const isTeam = Boolean(state.teams);
+  const names = state.settings?.teamNames;
+
+  const shareRoom = async () => {
+    try {
+      await Share.share({
+        message: `ادخل غرفتنا في «ألعاب الشلة»!\nرقم الغرفة: ${state.code}\n${info.joinUrl}`,
+      });
+    } catch {
+      // ignore cancel
+    }
+  };
+
+  const kickPlayer = (p: any) => {
+    Alert.alert('طرد لاعب', `تطرد ${p.name} من الغرفة؟`, [
+      { text: 'إلغاء', style: 'cancel' },
+      { text: 'طرد', style: 'destructive', onPress: () => act('host:kick', { playerId: p.id }) },
+    ]);
+  };
+
+  const toggleCategory = (id: string) => {
+    const current: string[] = state.settings?.categories ?? [];
+    const maxSeen = state.gameType === 'seen' ? 6 : 999;
+    const next = current.includes(id)
+      ? current.filter((c) => c !== id)
+      : current.length >= maxSeen
+        ? current
+        : [...current, id];
+    act('host:settings', { categories: next });
+  };
+
+  const canStart = (() => {
+    const count = state.players?.length ?? 0;
+    if (state.gameType === 'seen' && state.settings?.phones === false) {
+      return (state.settings?.categories?.length ?? 0) === 6;
+    }
+    if (state.gameType === 'feud' && state.settings?.phones === false) return true;
+    if (isTeam) {
+      const okTeams = (state.teams.red?.length ?? 0) > 0 && (state.teams.blue?.length ?? 0) > 0;
+      if (state.gameType === 'seen') return okTeams && (state.settings?.categories?.length ?? 0) === 6;
+      return okTeams;
+    }
+    const min = state.rules?.minPlayers ?? 2;
+    return count >= min;
+  })();
+
+  return (
+    <View style={styles.wrap}>
+      {/* QR & Join Card */}
+      <Card style={styles.centerCard}>
+        <Text style={styles.h2}>امسحوا الباركود وادخلوا</Text>
+        <View style={styles.qrBox}>
+          <QRCode value={info.joinUrl} size={170} backgroundColor="#fff" color="#150c2c" />
+        </View>
+        <Text style={styles.codeLabel}>أو ادخلوا برقم الغرفة</Text>
+        <Text style={styles.bigCode}>{state.code}</Text>
+        <Button title="مشاركة رابط الغرفة" size="sm" icon="share-social-outline" onPress={shareRoom} />
+      </Card>
+
+      {/* Game Switcher */}
+      <Card>
+        <Text style={styles.h2}>اختر اللعبة (الكل يتنقل معك)</Text>
+        <View style={styles.gameGrid}>
+          {(state.games ?? GAME_CATALOG).map((g: any) => {
+            const m = GAME_BY_ID[g.id];
+            const picked = g.id === state.gameType;
+            return (
+              <Pressable
+                key={g.id}
+                onPress={() => {
+                  if (!picked) {
+                    haptics.light();
+                    act('host:game-type', { gameType: g.id });
+                  }
+                }}
+                style={[
+                  styles.gameChip,
+                  picked ? { backgroundColor: m?.accent || COLORS.accent, borderColor: m?.accent || COLORS.accent } : null,
+                ]}
+              >
+                <Ionicons
+                  name={(m?.icon as any) || 'game-controller-outline'}
+                  size={16}
+                  color={picked ? COLORS.accentInk : m?.accent || COLORS.text}
+                />
+                <Text style={[styles.gameChipText, picked ? { color: COLORS.accentInk } : null]}>{g.name}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </Card>
+
+      {/* Players or Teams */}
+      <Card>
+        <View style={styles.rowBetween}>
+          <Text style={styles.h2}>اللاعبين ({state.players?.length ?? 0})</Text>
+          {isTeam ? (
+            <Button title="خلط الفرق" size="sm" icon="shuffle" onPress={() => act('host:shuffle', {})} />
+          ) : null}
+        </View>
+
+        {isTeam ? (
+          <View style={styles.teamsRow}>
+            {(['red', 'blue'] as const).map((t) => (
+              <View
+                key={t}
+                style={[styles.teamCol, { backgroundColor: t === 'red' ? COLORS.redBg : COLORS.blueBg }]}
+              >
+                <Text style={styles.teamTitle}>{teamLabel(t, names)}</Text>
+                {(state.teams[t] ?? []).map((p: any) => (
+                  <Pressable
+                    key={p.id}
+                    onPress={() => act('host:team', { playerId: p.id, team: t === 'red' ? 'blue' : 'red' })}
+                    onLongPress={() => kickPlayer(p)}
+                    style={styles.playerChip}
+                  >
+                    <Text style={styles.playerName}>{p.name}</Text>
+                    <Ionicons name="swap-horizontal-outline" size={14} color={COLORS.muted} />
+                  </Pressable>
+                ))}
+                {!state.teams[t]?.length ? <Text style={styles.empty}>—</Text> : null}
+              </View>
+            ))}
+          </View>
+        ) : (
+          <View style={styles.chipsWrap}>
+            {(state.players ?? []).map((p: any) => (
+              <Pressable key={p.id} onLongPress={() => kickPlayer(p)} style={styles.playerChip}>
+                <Text style={[styles.playerName, !p.connected ? { opacity: 0.5 } : null]}>{p.name}</Text>
+                <Pressable onPress={() => kickPlayer(p)} hitSlop={8}>
+                  <Ionicons name="close-circle" size={16} color={COLORS.muted} />
+                </Pressable>
+              </Pressable>
+            ))}
+            {!state.players?.length ? (
+              <Text style={styles.empty}>لسا ما أحد دخل… امسحوا الباركود من جوالاتكم</Text>
+            ) : null}
+          </View>
+        )}
+      </Card>
+
+      {/* Quick Per-Game Settings */}
+      <Card>
+        <Text style={styles.h2}>إعدادات {meta?.name ?? ''}</Text>
+
+        {state.gameType === 'top10' ? (
+          <View style={styles.settingBlock}>
+            <Text style={styles.label}>نظام التحكيم</Text>
+            <View style={styles.rowGap}>
+              <Button
+                size="sm"
+                title="تلقائي بالجوال"
+                variant={state.settings?.judge === 'auto' ? 'primary' : 'default'}
+                accent={meta?.accent}
+                onPress={() => act('host:settings', { judge: 'auto' })}
+                style={{ flex: 1 }}
+              />
+              <Button
+                size="sm"
+                title="تحكيم المضيف"
+                variant={state.settings?.judge === 'host' ? 'primary' : 'default'}
+                accent={meta?.accent}
+                onPress={() => act('host:settings', { judge: 'host' })}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        ) : null}
+
+        {state.gameType === 'herd' ? (
+          <View style={styles.settingBlock}>
+            <Text style={styles.label}>طور اللعبة</Text>
+            <View style={styles.rowGap}>
+              <Button
+                size="sm"
+                title="مع القطيع"
+                variant={state.settings?.mode === 'same' ? 'primary' : 'default'}
+                accent={meta?.accent}
+                onPress={() => act('host:settings', { mode: 'same' })}
+                style={{ flex: 1 }}
+              />
+              <Button
+                size="sm"
+                title="عكس القطيع"
+                variant={state.settings?.mode === 'different' ? 'primary' : 'default'}
+                accent={meta?.accent}
+                onPress={() => act('host:settings', { mode: 'different' })}
+                style={{ flex: 1 }}
+              />
+            </View>
+          </View>
+        ) : null}
+
+        {['seen', 'feud'].includes(state.gameType) ? (
+          <View style={styles.rowGap}>
+            <Button
+              size="sm"
+              title={state.settings?.phones ? 'اللعب بدون جوالات' : 'اللعب بالجوالات'}
+              variant="ghost"
+              icon={state.settings?.phones ? 'tv-outline' : 'phone-portrait-outline'}
+              onPress={() => act('host:settings', { phones: !state.settings?.phones })}
+              style={{ flex: 1 }}
+            />
+            {state.gameType === 'seen' ? (
+              <Button
+                size="sm"
+                title="6 فئات عشوائية"
+                icon="dice-outline"
+                onPress={() => act('host:settings', { randomCategories: true })}
+                style={{ flex: 1 }}
+              />
+            ) : null}
+          </View>
+        ) : null}
+
+        {Array.isArray(state.categories) && state.gameType !== 'herd' ? (
+          <View style={styles.settingBlock}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.label}>
+                الفئات ({state.settings?.categories?.length ?? 0}
+                {state.gameType === 'seen' ? ' / 6' : ` من ${state.categories.length}`})
+              </Text>
+              {state.gameType !== 'seen' ? (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  title="الكل"
+                  onPress={() => act('host:settings', { categories: state.categories.map((c: any) => c.id) })}
+                />
+              ) : null}
+            </View>
+            <View style={styles.chipsWrap}>
+              {state.categories.slice(0, 20).map((c: any) => {
+                const on = (state.settings?.categories ?? []).includes(c.id);
+                return (
+                  <Pressable
+                    key={c.id}
+                    onPress={() => toggleCategory(c.id)}
+                    style={[styles.catChip, on ? { backgroundColor: meta?.accent || COLORS.accent } : null]}
+                  >
+                    <Text style={[styles.catText, on ? { color: COLORS.accentInk } : null]}>{c.name}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+
+        <Button
+          title={`ابدأ ${meta?.name ?? 'اللعبة'}`}
+          variant="primary"
+          size="lg"
+          accent={meta?.accent}
+          icon="play"
+          disabled={!canStart}
+          onPress={() => act('host:start', {})}
+        />
+        {!canStart ? (
+          <Text style={styles.hint}>
+            {state.gameType === 'seen' && (state.settings?.categories?.length ?? 0) !== 6
+              ? 'اختر 6 فئات بالضبط (أو اضغط «6 فئات عشوائية»)'
+              : isTeam
+                ? 'كل فريق يحتاج لاعب واحد على الأقل'
+                : `تحتاجون ${state.rules?.minPlayers ?? 2} لاعبين على الأقل`}
+          </Text>
+        ) : null}
+      </Card>
+
+      {/* Night Champion */}
+      {state.night?.standings?.length ? (
+        <Card>
+          <View style={styles.rowBetween}>
+            <Text style={styles.h2}>بطل السهرة</Text>
+            <Button size="sm" variant="ghost" title="صفّر" onPress={() => act('host:night-reset', {})} />
+          </View>
+          <StandingsList
+            rows={state.night.standings.slice(0, 6).map((r: any) => ({
+              id: r.id,
+              name: r.name,
+              score: r.points,
+              rank: r.rank,
+            }))}
+            showGain={false}
+          />
+          <Button
+            title="أعلن بطل السهرة"
+            variant="primary"
+            icon="trophy"
+            onPress={() => act('host:night-crown', { on: true })}
+          />
+        </Card>
+      ) : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { gap: 12 },
+  centerCard: { alignItems: 'center', gap: 10 },
+  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  rowGap: { flexDirection: 'row', gap: 8 },
+  h2: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.text },
+  label: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.muted },
+  qrBox: { padding: 12, backgroundColor: '#fff', borderRadius: 16 },
+  codeLabel: { fontFamily: FONTS.medium, fontSize: 13, color: COLORS.muted },
+  bigCode: { fontFamily: FONTS.extraBold, fontSize: 40, color: COLORS.accent, letterSpacing: 6 },
+  gameGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  gameChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  gameChipText: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.text },
+  teamsRow: { flexDirection: 'row', gap: 10 },
+  teamCol: { flex: 1, borderRadius: 14, padding: 10, gap: 6 },
+  teamTitle: { fontFamily: FONTS.bold, fontSize: 14, color: '#fff', textAlign: 'center', marginBottom: 4 },
+  chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  playerChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+    backgroundColor: 'rgba(255,255,255,0.1)',
+    paddingVertical: 7,
+    paddingHorizontal: 11,
+    borderRadius: 10,
+  },
+  playerName: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.text },
+  empty: { fontFamily: FONTS.regular, fontSize: 13, color: COLORS.muted, textAlign: 'center' },
+  settingBlock: { gap: 8 },
+  catChip: {
+    paddingVertical: 6,
+    paddingHorizontal: 11,
+    borderRadius: 10,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+  },
+  catText: { fontFamily: FONTS.bold, fontSize: 13, color: COLORS.text },
+  hint: { fontFamily: FONTS.medium, fontSize: 13, color: COLORS.muted, textAlign: 'center' },
+});
