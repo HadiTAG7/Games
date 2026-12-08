@@ -23,6 +23,7 @@ const COUNTS = {
   scam: () => require('../data/outsider.json').categories.reduce((n, c) => n + c.words.length, 0),
   top10: () => require('../data/top10.json').lists.length,
   faker: () => require('../data/faker.json').categories.reduce((n, c) => n + c.prompts.length, 0),
+  mystery: () => require('../data/mystery.json').categories.reduce((n, c) => n + c.pairs.length, 0),
 };
 
 test('every game has its own themed page with a create-room button', () => {

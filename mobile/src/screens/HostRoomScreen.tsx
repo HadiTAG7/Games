@@ -15,6 +15,7 @@ import {
   FakerHost,
   HerdHost,
   MafiaHost,
+  MysteryHost,
   OutsiderHost,
   ScamHost,
   Top10Host,
@@ -24,6 +25,7 @@ import {
 import { FeudHost, LettersHost, SeenHost, TimeHost } from '../games/host/HostGamesTeam';
 
 const HOST_COMPONENTS: Record<string, React.ComponentType<any>> = {
+  mystery: MysteryHost,
   faker: FakerHost,
   top10: Top10Host,
   herd: HerdHost,

@@ -35,6 +35,7 @@ const whoQuestions = optional('data/who.json', 'questions');
 const truthStatements = optional('data/truth.json', 'questions');
 const top10Lists = optional('data/top10.json', 'lists');
 const fakerCategories = optional('data/faker.json', 'categories');
+const mysteryCategories = optional('data/mystery.json', 'categories');
 
 const PORT = Number(process.env.PORT) || 3000;
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '0.0.0.0']);
@@ -42,7 +43,7 @@ const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '0.0.0.0']);
 const rooms = new RoomManager({
   categories, timeCategories, seenCategories, letters, outsiderCategories, feudQuestions,
   whoCategories: whoCategories(whoQuestions), truthCategories: truthCategories(truthStatements),
-  top10Categories: top10Categories(top10Lists), fakerCategories,
+  top10Categories: top10Categories(top10Lists), fakerCategories, mysteryCategories,
 });
 
 const app = express();
@@ -644,6 +645,12 @@ io.on('connection', (socket) => {
   hostAction('host:fk-close', (room, { step }) => fk(room).closeVote(step));
   hostAction('host:fk-next-task', (room, { step }) => fk(room).nextTask(step));
 
+  // «خمن المجهول»
+  const my = (room) => room.gameOf('mystery');
+  hostAction('host:my-close-answers', (room, { step }) => my(room).closeAnswers(step));
+  hostAction('host:my-vote', (room, { step }) => my(room).openVote(step));
+  hostAction('host:my-close-vote', (room, { step }) => my(room).closeVote(step));
+
   on('player:join', ({ code, name, playerId, resumeToken }) => {
     const room = rooms.get(code);
     if (!room) throw new GameError('ما لقينا الغرفة، تأكد من الرقم');
@@ -768,6 +775,18 @@ io.on('connection', (socket) => {
   on('player:fk-vote', ({ target }) => {
     const room = currentRoom('player');
     room.fakerVote(socket.data.playerId, target);
+    broadcast(room);
+  });
+
+  on('player:my-answer', ({ text }) => {
+    const room = currentRoom('player');
+    room.mysteryAnswer(socket.data.playerId, text);
+    broadcast(room);
+  });
+
+  on('player:my-vote', ({ target }) => {
+    const room = currentRoom('player');
+    room.mysteryVote(socket.data.playerId, target);
     broadcast(room);
   });
 

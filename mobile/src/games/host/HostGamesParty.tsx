@@ -706,6 +706,94 @@ export function FakerHost({ state, act }: HostGameProps) {
   );
 }
 
+/* ---------- 9. «خمن المجهول» Host ---------- */
+export function MysteryHost({ state, act }: HostGameProps) {
+  const { round, phase } = state;
+  const send = (ev: string) => act(ev, { step: state.step });
+  const accent = '#2dd4bf';
+
+  if (phase === 'answer') {
+    return (
+      <View style={styles.wrap}>
+        <Card style={styles.centerCard}>
+          <Pill text={round.categoryName} color={accent} />
+          <Text style={styles.h1}>كل واحد يجاوب من جواله!</Text>
+          {round.endsAt ? <TimerBadge endsAt={round.endsAt} /> : null}
+          <Pill text={`جاوب ${round.answeredCount} من ${round.players.length}`} />
+        </Card>
+        <Button title="اكشف الإجابات الحين" variant="primary" accent={accent} size="lg" onPress={() => send('host:my-close-answers')} />
+      </View>
+    );
+  }
+  if (phase === 'discuss') {
+    return (
+      <View style={styles.wrap}>
+        <Card style={[styles.centerCard, { borderColor: accent, borderWidth: 1.5 }]}>
+          <Pill text={round.categoryName} color={accent} />
+          <Text style={styles.muted}>السؤال الحقيقي للجميع</Text>
+          <Text style={styles.question}>{round.mainQuestion}</Text>
+        </Card>
+        {(round.answers ?? []).map((a: any) => (
+          <Card key={a.id}>
+            <Text style={styles.muted}>{a.name}</Text>
+            <Text style={styles.h2}>{a.text || 'ما جاوب بالوقت'}</Text>
+          </Card>
+        ))}
+        <Button title="افتح التصويت: مين المجهول؟" variant="primary" accent={accent} size="lg" onPress={() => send('host:my-vote')} />
+      </View>
+    );
+  }
+  if (phase === 'vote') {
+    return (
+      <View style={styles.wrap}>
+        <Card style={styles.centerCard}>
+          <Text style={styles.muted}>{round.mainQuestion}</Text>
+          <Text style={styles.h1}>صوّتوا من جوالاتكم: مين المجهول؟</Text>
+          <Pill text={`صوّت ${round.votedCount} من ${round.players.length}`} />
+        </Card>
+        <Button title="اقفل التصويت واكشف المجهول" variant="primary" accent={accent} size="lg" onPress={() => send('host:my-close-vote')} />
+      </View>
+    );
+  }
+  if (phase === 'reveal') {
+    const caught = round.result?.caught;
+    return (
+      <View style={styles.wrap}>
+        <Banner
+          kind={caught ? 'good' : 'bad'}
+          text={
+            round.aborted
+              ? 'المجهول طلع من الغرفة'
+              : caught
+                ? `كشفتوه! المجهول هو ${round.mystery?.name}`
+                : `نجا المجهول! كان ${round.mystery?.name}`
+          }
+        />
+        {!round.aborted ? (
+          <Card style={[styles.centerCard, { borderColor: '#f43f5e', borderWidth: 1.5 }]}>
+            <Text style={styles.muted}>سؤال المجهول ({round.mystery?.name}) كان</Text>
+            <Text style={styles.question}>{round.oddQuestion}</Text>
+          </Card>
+        ) : null}
+        <StandingsList rows={state.standings} />
+        <Button
+          title={state.roundNumber >= state.totalRounds ? 'النتيجة النهائية' : 'الجولة الجاية'}
+          variant="primary"
+          accent={accent}
+          size="lg"
+          onPress={() => send('host:next')}
+        />
+      </View>
+    );
+  }
+  return (
+    <View style={styles.wrap}>
+      <StandingsList rows={state.standings} showGain={false} />
+      <Button title="لعبة جديدة" variant="primary" size="lg" onPress={() => act('host:restart', {})} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   wrap: { gap: 12 },
   centerCard: { alignItems: 'center', gap: 10 },

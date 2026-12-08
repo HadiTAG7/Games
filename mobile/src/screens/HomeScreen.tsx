@@ -48,7 +48,7 @@ export function HomeScreen({
           <Ionicons name="dice" size={42} color={COLORS.accentInk} />
         </View>
         <Text style={styles.title}>ألعاب الشلة</Text>
-        <Text style={styles.subtitle}>12 لعبة جماعية للشلة — ادخل من جوالك أو افتح غرفة كمضيف</Text>
+        <Text style={styles.subtitle}>13 لعبة جماعية للشلة — ادخل من جوالك أو افتح غرفة كمضيف</Text>
       </View>
 
       {/* Primary Action: Player Join + QR Scan */}

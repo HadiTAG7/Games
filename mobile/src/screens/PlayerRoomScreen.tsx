@@ -24,8 +24,10 @@ import { FeudPlayer } from '../games/player/FeudPlayer';
 import { SeenPlayer } from '../games/player/SeenPlayer';
 import { TimePlayer } from '../games/player/TimePlayer';
 import { FakerPlayer } from '../games/player/FakerPlayer';
+import { MysteryPlayer } from '../games/player/MysteryPlayer';
 
 const PLAYER_COMPONENTS: Record<string, React.ComponentType<any>> = {
+  mystery: MysteryPlayer,
   faker: FakerPlayer,
   top10: Top10Player,
   herd: HerdPlayer,

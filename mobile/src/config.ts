@@ -1,4 +1,5 @@
 export type GameId =
+  | 'mystery'
   | 'faker'
   | 'top10'
   | 'herd'
@@ -28,6 +29,17 @@ export interface GameMeta {
 export const DEFAULT_SERVER_URL = 'https://herd-game-hf2y.onrender.com';
 
 export const GAME_CATALOG: GameMeta[] = [
+  {
+    id: 'mystery',
+    name: 'خمن المجهول',
+    tagline: 'نفس السؤال للكل إلا واحد… مين المختلف؟',
+    modeLabel: 'كل واحد لحاله',
+    countLabel: '150 سؤال',
+    icon: 'search-outline',
+    accent: '#2dd4bf',
+    bg: '#08242a',
+    card: '#103b45',
+  },
   {
     id: 'faker',
     name: 'الممثل',
