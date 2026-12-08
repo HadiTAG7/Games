@@ -52,6 +52,7 @@ export const GAME_CATALOG: GameMeta[] = [
     accent: '#facc15',
     bg: '#1e0a2e',
     card: '#32144b',
+    cover: true,
   },
   {
     id: 'top10',
@@ -63,6 +64,7 @@ export const GAME_CATALOG: GameMeta[] = [
     accent: '#2fe0a0',
     bg: '#081b15',
     card: '#112e25',
+    cover: true,
   },
   {
     id: 'herd',
@@ -186,6 +188,7 @@ export const GAME_CATALOG: GameMeta[] = [
     accent: '#fb7185',
     bg: '#210d17',
     card: '#361626',
+    cover: true,
   },
 ];
 
