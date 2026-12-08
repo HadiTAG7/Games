@@ -273,7 +273,7 @@ test('MCP: an AI app registers, the user allows it, links the conversation, and 
   const { tools } = await client.listTools();
   assert.deepEqual(tools.map((x) => x.name).sort(), [
     'add_herd_questions', 'add_letters_questions', 'add_outsider_words', 'add_seen_questions', 'add_time_cards',
-    'check_link', 'delete_bank', 'games_guide', 'get_bank', 'link_account', 'list_my_banks', 'remove_from_bank',
+    'check_link', 'delete_bank', 'games_guide', 'get_bank', 'link_account', 'list_my_banks', 'remove_from_bank', 'search_media',
   ]);
   assert.match((await client.callTool({ name: 'games_guide', arguments: {} })).content[0].text, /سين جيم/);
 

@@ -17,7 +17,7 @@ const { truthCategories } = require('./src/games/truth');
 const { top10Categories } = require('./src/games/top10');
 const { limiter } = require('./src/limits');
 const { openAccounts, hashPassword } = require('./src/accounts');
-const { accountRouter, pictureRoute, accountFromCookie } = require('./src/web-accounts');
+const { accountRouter, pictureRoute, audioRoute, accountFromCookie } = require('./src/web-accounts');
 const banks = require('./src/banks');
 const groups = require('./src/groups');
 const { createOAuth } = require('./src/oauth');
@@ -306,6 +306,7 @@ rooms.onGroupScore = (groupId, rows) => writeGroups((store) => store.addGroupSco
 const lobbyGroups = async (store, accountId) => (await store.listGroups(accountId))
   .map((g) => ({ id: g.id, name: g.name, owner: g.accountId === accountId ? null : g.ownerName }));
 app.get('/bank-img/:id.webp', pictureRoute(accountsReady));
+app.get('/bank-audio/:id', audioRoute(accountsReady));
 
 // MCP: Claude, ChatGPT and other AI apps log in to an account (OAuth) and add banks through /mcp.
 const BASE_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/+$/, '');
@@ -538,6 +539,14 @@ io.on('connection', (socket) => {
   hostAction('host:sj-judge', (room, { correct, step }) => seen(room).judge(Boolean(correct), step));
   hostAction('host:sj-undo', (room, { step }) => seen(room).undo(step));
   hostAction('host:sj-next', (room, { step }) => seen(room).next(step));
+  on('host:sj-audio', ({ action }) => {
+    const room = currentRoom('host');
+    const game = seen(room);
+    if (!['play', 'pause', 'replay'].includes(action)) throw new GameError('أمر صوت غير معروف');
+    if (!game.current || !['question', 'steal', 'reveal'].includes(game.phase)) return { ok: true };
+    io.to(hostChannel(room.code)).emit('host:audio-cmd', { action, tileId: game.current.tileId, at: Date.now() });
+    return { ok: true };
+  });
 
   // «حروف»
   const hr = (room) => room.gameOf('letters');

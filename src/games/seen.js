@@ -31,8 +31,10 @@ const BEFORE_QUESTION = new Set(['pit', 'double']);
 const DURING_QUESTION = new Set(['two', 'call']);
 
 const questionKey = (categoryId, value, index) => `${categoryId}:${value}:${index}`;
-/** How a question is remembered for «👥 الشلة»: picture questions share their wording, so the picture (or answer) counts too. The host's own aren't remembered. */
-const playKey = (categoryId, q) => (categoryId === 'custom' ? null : `${normalizeAnswer(q.q)}|${q.img ?? normalizeAnswer(q.a)}`);
+/** How a question is remembered for «👥 الشلة»: media questions share their wording, so the picture/audio (or answer) counts too. The host's own aren't remembered. */
+const playKey = (categoryId, q) => (categoryId === 'custom'
+  ? null
+  : `${normalizeAnswer(q.q)}|${q.img ?? q.audio?.id ?? q.audio?.src ?? normalizeAnswer(q.a)}`);
 
 class SeenGame {
   /** categories: [{ id, name, emoji, questions: { 200: [{ q, a, img? }], 400: […], 600: […] } }] */

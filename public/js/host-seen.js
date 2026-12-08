@@ -40,6 +40,10 @@ document.addEventListener('keydown', (e) => {
   if (!state || state.gameType !== 'seen' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target.closest?.('input, textarea, select')) return;
   const { phase } = state;
+  if (['question', 'steal', 'reveal'].includes(phase) && state.current?.question?.audio && typeof BlindAudio !== 'undefined') {
+    if (e.code === 'KeyP') { e.preventDefault(); BlindAudio.toggle(); return; }
+    if (e.code === 'KeyR') { e.preventDefault(); BlindAudio.handleCommand('replay'); return; }
+  }
   let action = null;
   if (phase === 'picked' && (e.code === 'Space' || e.code === 'Enter')) action = ['host:sj-show'];
   else if ((phase === 'question' || phase === 'steal') && e.code === 'KeyC') action = ['host:sj-judge', { correct: true }];
@@ -271,7 +275,9 @@ function renderQuestion() {
       state.canUndo ? h('button', { class: 'btn', onclick: () => send('host:sj-undo') }, icon('undo-2'), ' تراجع') : null,
       h('button', { class: 'btn ghost', onclick: endGame }, 'إنهاء اللعبة'),
     ),
-    h('p', { class: 'hint center kbd-hint' }, 'الكيبورد: C = صح · X = غلط'),
+    h('p', { class: 'hint center kbd-hint' }, current.question?.audio
+      ? 'الكيبورد: P = تشغيل/إيقاف الصوت · R = إعادة · C = صح · X = غلط'
+      : 'الكيبورد: C = صح · X = غلط'),
   );
 }
 
@@ -319,6 +325,7 @@ const SCREENS = {
 
 function render() {
   if (state.phase === 'lobby') {
+    if (typeof BlindAudio !== 'undefined') BlindAudio.stopAll();
     app.replaceChildren(topbar(), renderLobby());
     return;
   }
@@ -326,6 +333,9 @@ function render() {
   const key = JSON.stringify([state.phase, state.step, state.score, state.lifelines, state.current, state.canUndo,
     state.phase === 'final' && state.teams, prefs]);
   if ($('#sj-root')?.dataset.key === key) return;
+  if (!['question', 'steal', 'reveal'].includes(state.phase) && typeof BlindAudio !== 'undefined') {
+    BlindAudio.stopAll();
+  }
   const main = SCREENS[state.phase]();
   main.id = 'sj-root';
   main.dataset.key = key;

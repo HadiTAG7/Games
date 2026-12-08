@@ -55,9 +55,10 @@ function sjBoard(s, { onPick = null } = {}) {
 
 function sjQuestion(current) {
   if (!current?.question) return null;
-  const { q, img } = current.question;
-  return h('div', { class: `sj-question${img ? ' with-img' : ''}` },
+  const { q, img, audio } = current.question;
+  return h('div', { class: `sj-question${img ? ' with-img' : ''}${audio ? ' with-audio' : ''}` },
     img ? h('div', { class: 'sj-img' }, h('img', { src: img, alt: '' })) : null,
+    audio && typeof BlindAudio !== 'undefined' ? BlindAudio.card(audio) : null,
     h('div', { class: 'sj-q', dir: 'auto' }, q),
   );
 }

@@ -27,7 +27,13 @@ function currentView(game, { host }) {
     before: [...current.before],
     during: [...current.during],
     endsAt: current.endsAt,
-    question: asked ? { q: question.q, img: question.img ?? null } : null,
+    question: asked ? {
+      q: question.q,
+      img: question.img ?? null,
+      audio: question.audio
+        ? (host ? question.audio : { kind: 'blind', duration: question.audio.duration ?? 18 })
+        : null,
+    } : null,
     answer: asked && (host || phase === 'reveal') ? question.a : null,
     result: current.result,
   };

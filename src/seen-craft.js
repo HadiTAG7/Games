@@ -9,7 +9,8 @@ const { normalizeAnswer } = require('./normalize');
 const SEEN_CRAFT_RULE = [
   'For «سين جيم» (seen), write clever, witty questions that spark an «آه صح!» moment during team discussion — NEVER dry school trivia, yes/no questions, or multiple-choice questions.',
   'Calibrate tiers strictly: 200 = clever warm-up (familiar fact from a fresh, fun angle); 400 = team deduction (connect 2 clues or recall a sharp detail); 600 = deep twist, surprising truth, or multi-step deduction solvable by a sharp team in 45s — avoid boring obscure years or exact stats for 600.',
-  'Vary angles across every batch (common link between 2-3 things, «the only exception», surprising origin, reverse clue, misdirection, famous quote/moment).',
+  'Vary angles across every batch (common link between 2-3 things, «the only exception», surprising origin, reverse clue, misdirection, famous quote/moment, and audio/picture rounds when relevant).',
+  'For audio/music/recitation/commentary/movie topics (e.g. قصائد، لطميات، أناشيد، معلقين، أفلام), call search_media(kind: "youtube") or search_media(kind: "audio") FIRST to get real verified links — NEVER invent URLs from memory — and set youtube_url + audio_start (skip intros, e.g. 30–60s) + audio_duration (15–20s); the site hides the video and title so players only hear the clip!',
   'Never leak the answer inside the question, keep every answer short and indisputable, and create equal counts of 200, 400, and 600 (4–6 per tier recommended).',
 ].join(' ');
 
@@ -17,26 +18,33 @@ const SEEN_GUIDE_SECTION = `### دليل كتابة أسئلة «سين جيم»
 الهدف في «سين جيم» أن الفريق يتناقش 20–45 ثانية ويصيح «آه صح!!» — مو اختبار مدرسة جاف!
 
 **1. تدرّج الصعوبة الحقيقي (200 / 400 / 600):**
-- **200 (تسخين ذكي):** معلومة معروفة لكن بزاوية ممتعة أو لفة خفيفة.
+- **200 (تسخين ذكي):** معلومة معروفة لكن بزاوية ممتعة أو لفة خفيفة (أو مقطع صوتي لأشهر قصيدة/عمل).
   - ❌ ممل: «ما هي عاصمة مصر؟ ← القاهرة»
   - ✅ ذكي: «أي عاصمة عربية افتُتح فيها أقدم مترو أنفاق في الشرق الأوسط وأفريقيا؟ ← القاهرة»
-- **400 (ربط ونقاش فريق):** يحتاج ربط معلومتين أو استثناء واضح أو تفصيل غير مباشر.
+- **400 (ربط ونقاش فريق):** يحتاج ربط معلومتين أو استثناء واضح أو تفصيل غير مباشر (أو مقطع صوتي من منتصف قصيدة متوسطة الشهرة).
   - ✅ ذكي: «ما الدولة العربية الوحيدة التي يمر عبرها خط الاستواء؟ ← الصومال»
   - ✅ ذكي: «ما الرابط المشترك بين عملة السعودية وقطر وعُمان واليمن؟ ← كلها تُسمى ريال»
-- **600 (ذكاء وعمق — مو أرقام جافة!):** حقيقة مفاجئة، أصل تسمية، أو استنتاج ذكي ينحل بالنقاش.
+- **600 (ذكاء وعمق — مو أرقام جافة!):** حقيقة مفاجئة، أصل تسمية، أو استنتاج ذكي ينحل بالنقاش (أو مقطع نادر / إصدار قديم).
   - ❌ ممل: «في أي سنة بالضبط تأسست مدينة كذا؟ ← 1843»
   - ✅ ذكي: «أي كوكب في المجموعة الشمسية يومه أطول من سنته؟ ← الزهرة»
   - ✅ ذكي: «ما السورة الوحيدة في القرآن الكريم التي ذُكر فيها اسم صحابي صراحةً؟ ← الأحزاب»
 
-**2. نوّع الزوايا (لا تكرر «ما هو…؟» في كل سؤال):**
+**2. أسئلة الصوتيات والصور (ميزة رهيبة في «سين جيم»!):**
+- إذا كان الموضوع فيه قصائد/عزا/رواديد (مثل محمد بوجبارة)، أناشيد، أفلام، أو تعليق رياضي:
+  - استخدم أداة \`search_media\` (مع \`kind: "youtube"\` أو \`kind: "audio"\`) لجلب روابط حقيقية ومضمونة — **لا تؤلّف أي رابط يوتيوب من الذاكرة أبداً!**
+  - أضف \`youtube_url\` مع \`audio_start\` (مثلاً 35–60 ثانية لتخطّي المقدمة الصامتة والدخول مباشرة على المستهل/اللحن) و\`audio_duration\` (15–20 ثانية).
+  - الموقع يشغّل المقطع **صوت فقط بدون إظهار الفيديو أو العنوان**، فالسؤال يكون مثل: «اسمع المقطع وتوقع اسم القصيدة؟» أو «من أي إصدار هذا المقطع؟».
+- وللصور استخدم \`search_media(kind: "image")\` أو صورة مصغّرة واضحة مع \`image_url\`.
+
+**3. نوّع الزوايا (لا تكرر «ما هو…؟» في كل سؤال):**
+- **مقطع صوتي مخفي العنوان:** «اسمع المقطع وتوقع اسم القصيدة / المشهد / المعلق؟»
 - **الربط المشترك:** «ما الرابط بين X و Y و Z؟»
 - **الاستثناء الوحيد:** «الوحيد الذي…»، «الدولة/السورة/الكوكب الوحيد الذي…»
 - **المفاجأة / المعلومة الصادمة:** حقيقة عكس المتوقع تماماً.
 - **أصل التسمية أو القصة:** لماذا سُمّي كذا أو كيف بدأت فكرته؟
-- **الوصف العكسي:** تصف الشيء من زاوية ذكية غير مباشرة.
-- **موقف أو اقتباس مشهور:** يربطونه بصاحبه أو الحدث.
+- **الوصف العكسي / اقتباس مشهور:** وصف غير مباشر أو بيت/جملة شهيرة.
 
-**3. ممنوعات صارمة قبل الحفظ:**
+**4. ممنوعات صارمة قبل الحفظ:**
 - ❌ لا تكتب أسئلة «نعم/لا» أو «صح/خطأ» أو اختيارات متعددة (أ/ب/ج).
 - ❌ لا تسرّب كلمة الجواب أو جذرها داخل نص السؤال.
 - ❌ لا تكتب سؤالاً يحتمل أكثر من إجابة صحيحة بدون تحديد واضح.
@@ -50,6 +58,7 @@ function seenPromptText(topic, perTier = 4) {
     `أنشئ بنك أسئلة ذكي وممتع للعبة «سين جيم» في موقع ألعاب الشلة عن موضوع: «${topic}».`,
     `العدد المطلوب: ${n} أسئلة لقيمة 200، و${n} أسئلة لقيمة 400، و${n} أسئلة لقيمة 600 (المجموع ${n * 3} سؤال).`,
     SEEN_GUIDE_SECTION,
+    'إذا كان الموضوع مناسباً لمقاطع صوتية (قصائد، عزا، أناشيد، مشاهد، تعليق) أو صور، استدعِ search_media أولاً لجلب روابط حقيقية ومحقّقة، ثم أضفها عبر youtube_url/audio_url/image_url.',
     'راجع كل سؤال قبل استدعاء add_seen_questions للتأكد من صحة المعلومة، وعدم تسريب الجواب، وتنوع الأساليب، وتدرّج الصعوبة الحقيقي.',
   ].join('\n\n');
 }

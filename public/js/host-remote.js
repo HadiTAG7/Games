@@ -352,6 +352,11 @@ function rmSeen() {
       ),
     ];
   }
+  const audioPad = cur?.question?.audio ? h('div', { class: 'rm-pad rm-audio-pad' },
+    h('button', { type: 'button', class: 'btn primary', onclick: () => act('host:sj-audio', { action: 'play' }) }, icon('play'), ' شغّل الصوت'),
+    h('button', { type: 'button', class: 'btn', onclick: () => act('host:sj-audio', { action: 'pause' }) }, icon('pause'), ' إيقاف'),
+    h('button', { type: 'button', class: 'btn ghost', onclick: () => act('host:sj-audio', { action: 'replay' }) }, icon('rotate-ccw'), ' إعادة'),
+  ) : null;
   if (p === 'question' || p === 'steal') {
     const steal = p === 'steal';
     const team = sjAnswering(state);
@@ -362,6 +367,7 @@ function rmSeen() {
         cur.question?.q ?? '',
         timerEl(cur.endsAt),
       ),
+      audioPad,
       secretAnswerBox(cur.answer),
       !steal ? h('div', { class: 'rm-pad rm-two' },
         ['two', 'call'].map((name) => rmSeenLifeline(name, { team: cur.team, on: cur.during.includes(name) }))) : null,
@@ -379,6 +385,7 @@ function rmSeen() {
     const last = state.tilesLeft === 0;
     return [
       sjScoreboard(state, { compact: true }),
+      audioPad,
       secretAnswerBox(cur.answer, { forceShow: true }),
       h('div', { class: 'rm-pad' },
         h('button', { type: 'button', class: 'btn primary big', onclick: () => sendStep('host:sj-next') },

@@ -14,6 +14,7 @@ const { MAX_CHOICES, MAX_CHOICE_LENGTH } = require('./herd-choices');
 const { MAX_NARRATION, MAX_SOURCE } = require('./herd-prompts');
 const { createLink, findLink, linkedAccount, WAIT_MS } = require('./links');
 const { SEEN_CRAFT_RULE, SEEN_GUIDE_SECTION, seenPromptText, analyzeSeenQuality } = require('./seen-craft');
+const { searchMedia } = require('./media');
 
 const NARRATION_RULE = 'When a question depends on a religious narration (رواية or حديث), verify a named source and show the complete Arabic wording of the narration to players before they answer, with its citation. A title, excerpt, paraphrase or list of extracted answers is insufficient. If the complete wording cannot be verified or fit, choose another verified narration that fits in full.';
 const CHOICE_RULE = 'For every Herd question in either mode with a known set of valid answers, send the complete set in choices. Use short selectable labels from the question or passage when possible, respect all exclusions in the prompt, and omit choices for open-ended questions.';
@@ -23,8 +24,8 @@ const INSTRUCTIONS = [
   NARRATION_RULE,
   'This server adds question banks to the user\'s account on «ألعاب الشلة» (Alab Al-Shilla), a party-games site for Saudi friend groups.',
   'Every conversation must first be linked to the person\'s own account: call link_account, show them the link_url, wait until they say they have logged in, call check_link and tell them which account it is, then pass that link_id with every bank tool. Never reuse a link_id from another conversation.',
-  'Call games_guide first to learn each game\'s format and rules. Before adding to an existing bank, call get_bank to avoid duplicates.',
-  'Write in simple Saudi Arabic, keep answers short and unambiguous, and send items in batches of up to 200 (30 pictures).',
+  'Call games_guide first to learn each game\'s format and rules. Before adding to an existing bank, call get_bank to avoid duplicates. Use search_media to find real YouTube audio clips, direct MP3 audio, or Wikimedia images — never guess media URLs from memory.',
+  'Write in simple Saudi Arabic, keep answers short and unambiguous, and send items in batches of up to 200 (30 pictures, 15 direct audio clips).',
 ].join(' ');
 
 function guideText(baseUrl) {
@@ -44,11 +45,13 @@ ${SEEN_GUIDE_SECTION}
 - Arabic, simple Saudi dialect where natural; facts must be correct and answers short (a word or a name).
 - No duplicates inside a bank; questions already in the site's own bank are skipped automatically.
 - Religious content follows the Shia Imami (Twelver) school. Avoid adult, political, or sectarian content.
-- Pictures (time cards of type "image", or image_url on سين جيم questions): give a direct link to a JPG/PNG/WebP file that is publicly reachable, for example from upload.wikimedia.org. Pages (not files) and sites that block hotlinking fail. image_base64 also works for small pictures. At most 30 pictures per call.
+- Pictures (time cards of type "image", or image_url on سين جيم questions): call search_media(kind: "image") or give a direct link to a JPG/PNG/WebP file that is publicly reachable (e.g. upload.wikimedia.org or i.ytimg.com). Pages (not files) and sites that block hotlinking fail. image_base64 also works for small pictures. At most 30 pictures per call.
+- Audio clips on «سين جيم» (guess the latmiya/nasheed/song/commentator/scene): call search_media(kind: "youtube") for verified embeddable YouTube clips (pass youtube_url + audio_start + audio_duration), OR search_media(kind: "audio") / direct MP3/M4A/OGG/WAV links (pass audio_url or audio_base64, max 3 MB, up to 15 per call). On screen the video and title are 100% hidden so players only hear the audio!
 - Limits: ${banks.LIMITS.banks} banks per account, ${banks.LIMITS.items} items per bank, ${banks.LIMITS.perCall} items per call, ${banks.LIMITS.perDay} items per day.
 
 ## Tools
 - link_account / check_link: link this conversation to the person's own account first (every bank tool needs the link_id).
+- search_media: search YouTube (verified embeddable clips for blind audio), Archive.org (direct MP3 audio), or Wikimedia Commons (direct images). No link_id required.
 - list_my_banks / get_bank: see what's there.
 - add_seen_questions, add_letters_questions, add_herd_questions, add_outsider_words, add_time_cards: add to a bank (bank_id), or create one (bank_name, emoji).
 - remove_from_bank, delete_bank: clean up.
@@ -73,6 +76,13 @@ const target = {
 const picture = {
   image_url: z.string().max(2000).optional().describe('Direct link to a picture file (jpg/png/webp).'),
   image_base64: z.string().optional().describe('A small picture as base64 (or a data: URL), instead of image_url.'),
+};
+const audioClip = {
+  youtube_url: z.string().max(2000).optional().describe('Verified YouTube link (from search_media) played as BLIND AUDIO — video and title are completely hidden from players!'),
+  audio_url: z.string().max(2000).optional().describe('Direct link to an MP3/M4A/OGG/WAV audio file (max 3 MB), instead of youtube_url.'),
+  audio_base64: z.string().optional().describe('A small MP3/M4A/OGG/WAV audio clip as base64 (or data: URL, max 3 MB), instead of audio_url.'),
+  audio_start: z.number().int().min(0).max(7200).optional().describe('Second where the audio clip begins (e.g. 35–60 to skip silent intros and jump right to the memorable chorus/verse). Default 0.'),
+  audio_duration: z.number().int().min(5).max(60).optional().describe('How many seconds of the clip to play (5–60, default 18).'),
 };
 
 function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
@@ -103,9 +113,9 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
   if (typeof server.registerPrompt === 'function') {
     server.registerPrompt('seen_jeem_category', {
       title: 'إنشاء فئة «سين جيم» ذكية',
-      description: 'Generates clever, witty, well-calibrated 200/400/600 Seen Jeem questions on any topic.',
+      description: 'Generates clever, witty, well-calibrated 200/400/600 Seen Jeem questions (including optional blind audio clips & images) on any topic.',
       argsSchema: {
-        topic: z.string().min(1).max(100).describe('موضوع الفئة (مثل: الدوري السعودي، الأفلام، تاريخ الخليج، التقنية)'),
+        topic: z.string().min(1).max(100).describe('موضوع الفئة (مثل: محمد بوجبارة، الدوري السعودي، الأفلام، تاريخ الخليج، التقنية)'),
         per_tier: z.string().optional().describe('عدد الأسئلة لكل قيمة (200 / 400 / 600)، الافتراضي 4'),
       },
     }, ({ topic, per_tier }) => ({
@@ -121,6 +131,17 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
     description: 'Formats, rules and limits for every game on ألعاب الشلة. Read this before writing a bank.',
     annotations: read,
   }, async () => text(guideText(baseUrl)));
+
+  server.registerTool('search_media', {
+    title: 'ابحث عن صوتيات أو صور',
+    description: 'Search for real, verified media to use in question banks — ALWAYS use this instead of guessing URLs! kind "youtube": finds embeddable YouTube videos for blind audio clips in «سين جيم» (returns youtube_url, title, duration, suggested_start). kind "audio": finds direct MP3/OGG links on Archive.org. kind "image": finds direct JPG/PNG/WebP images on Wikimedia Commons.',
+    inputSchema: {
+      query: z.string().min(1).max(120).describe('Search query in Arabic or English (e.g. "محمد بوجبارة قصيدة", "تعليق فهد العتيبي", "برج المملكة").'),
+      kind: z.enum(['youtube', 'audio', 'image']).optional().describe('Media type: "youtube" (default, for blind audio clips), "audio" (direct MP3 on Archive.org), or "image" (Wikimedia Commons direct images).'),
+      limit: z.number().int().min(1).max(10).optional().describe('Maximum number of results (1–10, default 6).'),
+    },
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  }, run(async ({ query, kind, limit }) => searchMedia({ query, kind: kind ?? 'youtube', limit: limit ?? 6 })));
 
   server.registerTool('link_account', {
     title: 'اربط حسابك',
@@ -173,17 +194,18 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
 
   server.registerTool('add_seen_questions', {
     title: 'أضف أسئلة «سين جيم»',
-    description: `Add clever, witty questions to a «سين جيم» bank (one board category). ${SEEN_CRAFT_RULE} Ready to play with 2+ questions of each value (4–6 per tier recommended). Returns tier_counts and quality_warnings if any question leaks its answer, uses yes/no or multiple-choice phrasing, or relies on dry rote years on 600.`,
+    description: `Add clever, witty questions (text, image, or blind audio clip) to a «سين جيم» bank (one board category). ${SEEN_CRAFT_RULE} Ready to play with 2+ questions of each value (4–6 per tier recommended). Supports youtube_url (video & title hidden during play!), audio_url/audio_base64 (MP3/M4A/OGG/WAV), audio_start, audio_duration, and image_url. Returns tier_counts and quality_warnings.`,
     inputSchema: {
       ...target,
       questions: z.array(z.object({
         value: z.union([z.literal(200), z.literal(400), z.literal(600)]).describe('200 = clever warm-up with a fun angle; 400 = team deduction / link 2 clues; 600 = deep twist or surprising truth (avoid dry rote years/numbers).'),
-        q: z.string().max(200).describe('Clever Arabic question that sparks an «آه صح!» moment. Never leak the answer word, avoid yes/no or multiple choice, and vary question angles.'),
+        q: z.string().max(200).describe('Clever Arabic question that sparks an «آه صح!» moment (or for audio clips, e.g. «اسمع المقطع وتوقع اسم القصيدة؟»). Never leak the answer word, avoid yes/no or multiple choice.'),
         a: z.string().max(80).describe('Short, unambiguous, 100% verified answer (a name, word, or brief phrase).'),
         ...picture,
+        ...audioClip,
       })).min(1).max(banks.LIMITS.perCall),
     },
-    annotations: write,
+    annotations: { ...write, openWorldHint: true },
   }, add('seen', 'questions', (x) => x, async ({ out, items }) => {
     const fullBank = await store.getBank(out.bank.id);
     const report = analyzeSeenQuality(items, fullBank?.items ?? []);

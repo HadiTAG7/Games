@@ -96,8 +96,13 @@ socket.on('host:state', (next) => {
   const prev = state;
   state = next;
   syncClock(next.serverTime);
+  if (next.gameType !== 'seen' && typeof BlindAudio !== 'undefined') BlindAudio.stopAll();
   render();
   playSounds(prev, next);
+});
+
+socket.on('host:audio-cmd', ({ action }) => {
+  if (!isRemote() && typeof BlindAudio !== 'undefined') BlindAudio.handleCommand(action);
 });
 
 async function act(event, payload) {

@@ -11,10 +11,11 @@ const custom = require('./custom');
 const { narrationFields, addPrompts } = require('./herd-prompts');
 const { normalizeAnswer } = require('./normalize');
 const { preparePicture, pictureUrl } = require('./images');
+const { parseYouTube, clampAudioTiming, verifyYouTube, prepareAudio, audioUrl } = require('./media');
 const { limiter } = require('./limits');
 const { SEEN_CRAFT_RULE } = require('./seen-craft');
 
-const LIMITS = { banks: 100, items: 1000, perCall: 200, perDay: 3000, images: 300, imagesPerCall: 30 };
+const LIMITS = { banks: 100, items: 1000, perCall: 200, perDay: 3000, images: 300, imagesPerCall: 30, audio: 150, audioPerCall: 15 };
 const VALUES = [200, 400, 600];
 const key = (text) => normalizeAnswer(String(text ?? ''));
 const need = (value, message) => {
@@ -26,25 +27,57 @@ const picture = (input) => {
   const base64 = typeof input.image_base64 === 'string' ? input.image_base64 : null;
   return url || base64 ? { url, base64 } : null;
 };
+const audioOf = (input) => {
+  const ytRaw = custom.clean(input.youtube_url ?? input.youtubeUrl ?? input.youtube_id ?? input.youtubeId, 2000);
+  const url = custom.clean(input.audio_url ?? input.audioUrl, 2000);
+  const base64 = typeof input.audio_base64 === 'string' ? input.audio_base64 : null;
+  if (ytRaw && (url || base64)) throw new GameError('اختر إما رابط يوتيوب أو ملف صوت مباشر، مو الاثنين');
+  if (ytRaw) {
+    const parsed = parseYouTube(ytRaw);
+    if (!parsed) throw new GameError('رابط اليوتيوب غير صالح');
+    const timing = clampAudioTiming(input.audio_start ?? input.start ?? parsed.startFromUrl, input.audio_duration ?? input.duration);
+    return { kind: 'youtube', id: parsed.id, ...timing };
+  }
+  if (url || base64) {
+    const timing = clampAudioTiming(input.audio_start ?? input.start, input.audio_duration ?? input.duration);
+    return { kind: 'file', url, base64, ...timing };
+  }
+  return null;
+};
+const AUDIO_EXT_URL = /^https?:\/\/.+\.(mp3|m4a|ogg|wav|webm)(\?.*)?$/i;
 // Emoji only (with joiners and variation selectors), no letters or digits.
 const isEmojiOnly = (text) => /^[\p{Extended_Pictographic}\p{Emoji_Component}‍️\s]+$/u.test(text) && !/[\p{L}\p{N}]/u.test(text.replace(/[#*0-9]️?⃣/gu, ''));
 
-/** Per game: { name, emoji, describe, check(input) → { item, picture? }, dupKey(item), publicKeys(content), playable(items), toContent(bank), parseText(text) }. */
+/** Per game: { name, emoji, describe, check(input) → { item, picture?, audio?, ytCheck? }, dupKey(item), publicKeys(content), playable(items), toContent(bank), parseText(text) }. */
 const GAMES = {
   seen: {
     name: 'سين جيم',
     emoji: '❓',
     unit: 'سؤال',
-    describe: `The bank is one category. Each question: { value: 200 | 400 | 600, q: the question, a: the short answer, image_url?: a picture shown with the question }. ${SEEN_CRAFT_RULE} Playable once it has at least 2 questions of each value; 4–6 of each is ideal.`,
-    paste: 'كل سطر: القيمة | السؤال | الجواب (وتقدر تضيف | رابط صورة)\n200 | أي عاصمة عربية افتُتح فيها أقدم مترو أنفاق في الشرق الأوسط؟ | القاهرة',
+    describe: `The bank is one category. Each question: { value: 200 | 400 | 600, q: the question, a: the short answer, image_url?: direct picture URL, youtube_url?: YouTube link played as blind audio (title hidden!), audio_url?: direct MP3/M4A/OGG/WAV URL, audio_start?: start second, audio_duration?: clip length 5–60s }. ${SEEN_CRAFT_RULE} Playable once it has at least 2 questions of each value; 4–6 of each is ideal.`,
+    paste: 'كل سطر: القيمة | السؤال | الجواب (وتقدر تضيف | رابط صورة أو يوتيوب)\n200 | أي عاصمة عربية افتُتح فيها أقدم مترو أنفاق في الشرق الأوسط؟ | القاهرة',
     check(input) {
       const value = Number(input.value);
       if (!VALUES.includes(value)) throw new GameError('القيمة لازم تكون 200 أو 400 أو 600');
       const q = need(custom.clean(input.q, custom.MAX_QUESTION), 'السؤال ناقص');
       const a = need(custom.clean(input.a, custom.MAX_ANSWER), 'الجواب ناقص');
-      return { item: { value, q, a }, picture: picture(input) };
+      const item = { value, q, a };
+      const clip = audioOf(input);
+      let ytCheck = null;
+      let audio = null;
+      if (clip?.kind === 'youtube') {
+        item.yt = clip.id;
+        item.start = clip.start;
+        item.duration = clip.duration;
+        ytCheck = clip.id;
+      } else if (clip?.kind === 'file') {
+        item.start = clip.start;
+        item.duration = clip.duration;
+        audio = { url: clip.url, base64: clip.base64 };
+      }
+      return { item, picture: picture(input), audio, ytCheck };
     },
-    dupKey: (item) => key(item.q),
+    dupKey: (item) => `${key(item.q)}${item.yt ? `|yt:${item.yt}:${item.start ?? 0}` : ''}${item.audio ? `|au:${item.audio}` : ''}`,
     publicKeys: (content) => content.flatMap((c) => Object.values(c.questions).flat().map((x) => key(x.q))),
     playable: (items) => VALUES.every((v) => items.filter((i) => i.value === v).length >= 2),
     toContent: (bank) => ({
@@ -53,11 +86,23 @@ const GAMES = {
       emoji: bank.emoji,
       bank: true,
       questions: Object.fromEntries(VALUES.map((v) => [v, bank.items.filter((i) => i.value === v)
-        .map((i) => ({ q: i.q, a: i.a, ...(i.img ? { img: pictureUrl(i.img) } : {}) }))])),
+        .map((i) => ({
+          q: i.q,
+          a: i.a,
+          ...(i.img ? { img: pictureUrl(i.img) } : {}),
+          ...(i.yt ? { audio: { type: 'youtube', id: i.yt, start: i.start ?? 0, duration: i.duration ?? 18 } } : {}),
+          ...(i.audio ? { audio: { type: 'file', src: audioUrl(i.audio), start: i.start ?? 0, duration: i.duration ?? 18 } } : {}),
+        }))])),
     }),
     parseText: (text) => custom.lines(text).map((line) => {
-      const [value, q, a, image_url] = custom.splitLine(line) ?? [];
-      return { value, q, a, image_url };
+      const [value, q, a, media, extraDuration] = custom.splitLine(line) ?? [];
+      if (media && parseYouTube(media)) {
+        return { value, q, a, youtube_url: media, ...(extraDuration ? { audio_duration: Number(extraDuration) } : {}) };
+      }
+      if (media && AUDIO_EXT_URL.test(media)) {
+        return { value, q, a, audio_url: media, ...(extraDuration ? { audio_duration: Number(extraDuration) } : {}) };
+      }
+      return { value, q, a, image_url: media };
     }),
   },
 
@@ -180,6 +225,7 @@ function summary(bank) {
   const tierCounts = bank.game === 'seen'
     ? Object.fromEntries(VALUES.map((v) => [v, bank.items.filter((i) => i.value === v).length]))
     : undefined;
+  const audioCount = bank.items.filter((i) => i.audio || i.yt).length;
   return {
     id: bank.id,
     game: bank.game,
@@ -188,6 +234,7 @@ function summary(bank) {
     emoji: bank.emoji,
     count: bank.items.length,
     images: bank.items.filter((i) => i.img).length,
+    ...(audioCount ? { audio: audioCount } : {}),
     playable: spec.playable(bank.items),
     ...(tierCounts ? { tierCounts } : {}),
     updatedAt: bank.updatedAt,
@@ -225,11 +272,11 @@ async function addItems(store, accountId, { game, bankId = null, name, emoji, it
   const checked = [];
   items.forEach((input, index) => {
     try {
-      const { item, picture } = spec.check(input ?? {});
+      const { item, picture: pic, audio, ytCheck } = spec.check(input ?? {});
       const dup = spec.dupKey(item);
-      if (!picture && seen.has(dup)) throw new GameError('مكرر (موجود في البنك أو في اللعبة)');
+      if (!pic && !audio && seen.has(dup)) throw new GameError('مكرر (موجود في البنك أو في اللعبة)');
       seen.add(dup);
-      checked.push({ index, item, picture });
+      checked.push({ index, item, picture: pic, audio, ytCheck });
     } catch (err) {
       if (!(err instanceof GameError)) throw err;
       errors.push({ index, error: err.message });
@@ -250,29 +297,62 @@ async function addItems(store, accountId, { game, bankId = null, name, emoji, it
       c.prepared = await preparePicture(c.picture);
     } catch (err) {
       if (!(err instanceof GameError)) throw err;
-      c.failed = err.message;
+      c.failed = `الصورة: ${err.message}`;
+    }
+  }), 4);
+
+  // Direct audio clips: downloaded & validated four at a time.
+  const withAudio = checked.filter((c) => c.audio && !c.failed);
+  if (withAudio.length > LIMITS.audioPerCall) throw new GameError(`بالكثير ${LIMITS.audioPerCall} مقطع صوتي في المرة`);
+  if (withAudio.length && (await store.countAudio(accountId)) + withAudio.length > LIMITS.audio) {
+    throw new GameError(`بالكثير ${LIMITS.audio} مقطع صوتي لكل حساب`);
+  }
+  await pool(withAudio.map((c) => async () => {
+    try {
+      c.preparedAudio = await prepareAudio(c.audio);
+    } catch (err) {
+      if (!(err instanceof GameError)) throw err;
+      c.failed = `الصوت: ${err.message}`;
+    }
+  }), 4);
+
+  // YouTube blind-audio clips: verify existence & embeddability via oEmbed.
+  const withYouTube = checked.filter((c) => c.ytCheck && !c.failed);
+  await pool(withYouTube.map((c) => async () => {
+    try {
+      await verifyYouTube(c.ytCheck);
+    } catch (err) {
+      if (!(err instanceof GameError)) throw err;
+      c.failed = `يوتيوب: ${err.message}`;
     }
   }), 4);
 
   return store.withBankWrite(accountId, async (tx) => {
     if (category && (await tx.listBanks(accountId)).length >= LIMITS.banks) throw new GameError(`بالكثير ${LIMITS.banks} بنك لكل حساب`);
-    if (withPictures.length && (await tx.countImages(accountId)) + withPictures.filter((c) => c.prepared).length > LIMITS.images) {
+    if (withPictures.length && (await tx.countImages(accountId)) + withPictures.filter((c) => c.prepared && !c.failed).length > LIMITS.images) {
       throw new GameError(`بالكثير ${LIMITS.images} صورة لكل حساب`);
+    }
+    if (withAudio.length && (await tx.countAudio(accountId)) + withAudio.filter((c) => c.preparedAudio && !c.failed).length > LIMITS.audio) {
+      throw new GameError(`بالكثير ${LIMITS.audio} مقطع صوتي لكل حساب`);
     }
     const bank = existing ? await ownedBank(tx, accountId, bankId) : await tx.createBank({ accountId, game, ...category });
     const currentKeys = new Set(bank.items.map(spec.dupKey));
     const added = [];
     for (const c of checked) {
       let error = c.failed;
-      if (!error && !c.picture && currentKeys.has(spec.dupKey(c.item))) error = 'مكرر (موجود في البنك أو في اللعبة)';
+      if (!error && !c.picture && !c.audio && currentKeys.has(spec.dupKey(c.item))) error = 'مكرر (موجود في البنك أو في اللعبة)';
       if (!error && bank.items.length + added.length >= LIMITS.items) error = `البنك وصل الحد (${LIMITS.items})`;
       if (error) {
-        errors.push({ index: c.index, error: c.failed ? `الصورة: ${error}` : error });
+        errors.push({ index: c.index, error });
         continue;
       }
       if (c.prepared) {
         await tx.addImage({ accountId, ...c.prepared });
         c.item.img = c.prepared.id;
+      }
+      if (c.preparedAudio) {
+        await tx.addAudio({ accountId, ...c.preparedAudio });
+        c.item.audio = c.preparedAudio.id;
       }
       added.push({ id: bank.nextItem + added.length, ...c.item });
     }
@@ -290,7 +370,26 @@ async function ownedBank(store, accountId, bankId) {
   return bank;
 }
 
-/** Removes items by id; their pictures go too. */
+/** Updates start/duration timing for an audio or YouTube item inside a Seen Jeem bank. */
+function updateItemTiming(store, accountId, bankId, itemId, { start, duration }) {
+  return store.withBankWrite(accountId, async (tx) => {
+    const bank = await ownedBank(tx, accountId, bankId);
+    const id = Number(itemId);
+    let found = null;
+    const timing = clampAudioTiming(start, duration);
+    const items = bank.items.map((item) => {
+      if (item.id !== id) return item;
+      if (!item.yt && !item.audio) throw new GameError('هذا السؤال ما فيه مقطع صوتي');
+      found = { ...item, start: timing.start, duration: timing.duration };
+      return found;
+    });
+    if (!found) throw new GameError('ما لقينا السؤال');
+    const updated = await tx.updateBank(bank.id, { items });
+    return { bank: summary(updated), item: found };
+  });
+}
+
+/** Removes items by id; their pictures and audio clips go too. */
 function removeItems(store, accountId, bankId, ids) {
   return store.withBankWrite(accountId, async (tx) => {
     const bank = await ownedBank(tx, accountId, bankId);
@@ -298,6 +397,7 @@ function removeItems(store, accountId, bankId, ids) {
     const removed = bank.items.filter((i) => gone.has(i.id));
     const updated = await tx.updateBank(bank.id, { items: bank.items.filter((i) => !gone.has(i.id)) });
     await tx.deleteImages(removed.filter((i) => i.img).map((i) => i.img));
+    await tx.deleteAudio(removed.filter((i) => i.audio).map((i) => i.audio));
     return { bank: summary(updated), removed: removed.length };
   });
 }
@@ -307,6 +407,7 @@ function deleteBank(store, accountId, bankId) {
     const bank = await ownedBank(tx, accountId, bankId);
     await tx.deleteBank(bank.id);
     await tx.deleteImages(bank.items.filter((i) => i.img).map((i) => i.img));
+    await tx.deleteAudio(bank.items.filter((i) => i.audio).map((i) => i.audio));
     return { deleted: true };
   });
 }
@@ -328,7 +429,7 @@ function pastePrompt(game) {
       '- 200: تسخين ذكي بزاوية ممتعة (مو تعريف مدرسي ممل).',
       '- 400: يحتاج ربط معلومتين أو نقاش الفريق أو استثناء واضح.',
       '- 600: معلومة مفاجئة أو استنتاج عميق ينحل بالذكاء (تجنّب السنوات أو الأرقام الجافة العشوائية).',
-      'نوّع الأساليب (رابط مشترك، الاستثناء الوحيد، أصل تسمية، وصف عكسي)، بدون أسئلة نعم/لا أو اختيارات، ولا تسرّب الجواب داخل السؤال.',
+      'نوّع الأساليب (رابط مشترك، الاستثناء الوحيد، أصل تسمية، وصف عكسي، ومقاطع صوتية يوتيوب إن وجدت)، بدون أسئلة نعم/لا أو اختيارات، ولا تسرّب الجواب داخل السؤال.',
     ].join('\n')
     : null;
   return [
@@ -340,4 +441,4 @@ function pastePrompt(game) {
   ].filter(Boolean).join('\n\n');
 }
 
-module.exports = { GAMES, LIMITS, addItems, removeItems, deleteBank, playableContent, summary, pastePrompt, isEmojiOnly };
+module.exports = { GAMES, LIMITS, addItems, removeItems, deleteBank, updateItemTiming, playableContent, summary, pastePrompt, isEmojiOnly };

@@ -302,6 +302,12 @@ function sheetControls() {
     if (p === 'picked') {
       rows.push(h('button', { type: 'button', class: 'btn', onclick: () => rStep('host:sj-cancel') }, icon('undo-2'), ' اختاروا سؤال ثاني'));
     }
+    if (['question', 'steal', 'reveal'].includes(p) && hs.current?.question?.audio) {
+      rows.push(h('div', { class: 'rm-audio-pad' },
+        h('button', { type: 'button', class: 'btn small primary', onclick: () => rAct('host:sj-audio', { action: 'play' }) }, icon('play'), ' صوت'),
+        h('button', { type: 'button', class: 'btn small', onclick: () => rAct('host:sj-audio', { action: 'pause' }) }, icon('pause'), ' إيقاف'),
+        h('button', { type: 'button', class: 'btn small ghost', onclick: () => rAct('host:sj-audio', { action: 'replay' }) }, icon('rotate-ccw'), ' إعادة')));
+    }
     if (p === 'question' || p === 'steal') {
       rows.push(secretBox(hs.current?.answer));
       rows.push(h('div', { class: 'rm-two' },

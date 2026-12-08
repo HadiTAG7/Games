@@ -4,7 +4,7 @@
 // Live game traffic (Socket.IO, API, OAuth, MCP) is never intercepted or cached;
 // only the offline fallback shell is precached so the app handles offline gracefully.
 
-const CACHE = 'alshilla-v2';
+const CACHE = 'alshilla-v3';
 const OFFLINE_URL = '/offline.html';
 const PRECACHE = [OFFLINE_URL, '/css/style.css', '/icons.svg', '/favicon.svg'];
 
@@ -30,6 +30,7 @@ self.addEventListener('fetch', (event) => {
     || url.pathname.startsWith('/socket.io/')
     || url.pathname.startsWith('/oauth/')
     || url.pathname.startsWith('/bank-img/')
+    || url.pathname.startsWith('/bank-audio/')
     || url.pathname === '/mcp'
     || url.pathname === '/healthz'
   ) {

@@ -47,7 +47,7 @@ async function startSession(accounts, req, res, accountId) {
 
 /** Turns a bank's items into entries for «أضف أسئلة», so the owner can share it with everyone. */
 function shareEntries(bank, { subcategory } = {}) {
-  const textOnly = bank.items.filter((i) => !i.img);
+  const textOnly = bank.items.filter((i) => !i.img && !i.audio && !i.yt);
   switch (bank.game) {
     case 'seen': return textOnly.map((i) => ({ category: NEW, newName: bank.name, newEmoji: bank.emoji, value: i.value, q: i.q, a: i.a }));
     case 'letters': return textOnly.map(({ q, a }) => ({ q, a }));
@@ -74,7 +74,7 @@ function accountRouter({ accountsReady, content, community, games = () => [] }) 
     return fn(req, res);
   }).catch(next);
 
-  router.use(express.json({ limit: '2mb' }));
+  router.use(express.json({ limit: '5mb' }));
   router.use((req, res, next) => {
     if (req.method === 'POST' && !req.is('application/json')) return res.status(415).json({ error: 'JSON بس' });
     return next();
@@ -152,22 +152,38 @@ function accountRouter({ accountsReady, content, community, games = () => [] }) 
   router.get('/banks/:id', mine(async (req, res, account) => {
     const bank = await accounts.getBank(Number(req.params.id));
     if (!bank || bank.accountId !== account.id) return res.status(404).json({ error: 'ما لقينا البنك' });
-    return res.json({ bank: { ...banks.summary(bank), items: bank.items.map((i) => (i.img ? { ...i, img: `/bank-img/${i.img}.webp` } : i)) } });
+    return res.json({
+      bank: {
+        ...banks.summary(bank),
+        items: bank.items.map((i) => ({
+          ...i,
+          ...(i.img ? { img: `/bank-img/${i.img}.webp` } : {}),
+          ...(i.audio ? { audio: `/bank-audio/${i.audio}` } : {}),
+        })),
+      },
+    });
   }));
 
-  const addFromText = (bankIdOf) => mine(async (req, res, account) => {
+  const addFromBody = (bankIdOf) => mine(async (req, res, account) => {
     const bankId = bankIdOf(req);
     let game = req.body?.game;
     if (bankId) game = (await accounts.getBank(bankId))?.game;
     const spec = banks.GAMES[game];
     if (!spec) return res.status(400).json({ error: 'اختر اللعبة' });
-    const items = spec.parseText(req.body?.text);
+    const items = Array.isArray(req.body?.items) ? req.body.items : spec.parseText(req.body?.text);
     if (!items.length) return res.status(400).json({ error: 'ما لقينا شي في النص' });
     const out = await banks.addItems(accounts, account.id, { game, bankId, name: req.body?.name, emoji: req.body?.emoji, items }, content()[game] ?? []);
     return res.json(out);
   });
-  router.post('/banks', addFromText(() => null));
-  router.post('/banks/:id/items', addFromText((req) => Number(req.params.id)));
+  router.post('/banks', addFromBody(() => null));
+  router.post('/banks/:id/items', addFromBody((req) => Number(req.params.id)));
+
+  router.post('/banks/:id/items/:itemId/timing', mine(async (req, res, account) => {
+    res.json(await banks.updateItemTiming(accounts, account.id, req.params.id, req.params.itemId, {
+      start: req.body?.start,
+      duration: req.body?.duration,
+    }));
+  }));
 
   router.post('/banks/:id/remove', mine(async (req, res, account) => {
     res.json(await banks.removeItems(accounts, account.id, req.params.id, Array.isArray(req.body?.ids) ? req.body.ids : []));
@@ -275,4 +291,40 @@ function pictureRoute(accountsReady) {
   };
 }
 
-module.exports = { accountRouter, pictureRoute, accountFromCookie, checkLogin, startSession, cookies, COOKIE };
+/** Bank audio clips, by their unguessable id, with HTTP Range support for mobile seeking. */
+function audioRoute(accountsReady) {
+  return async (req, res, next) => {
+    try {
+      const store = await accountsReady;
+      const found = /^[0-9a-f]{24}$/.test(req.params.id) ? await store.getAudio(req.params.id) : null;
+      if (!found?.data) return res.status(404).end();
+      const buf = Buffer.isBuffer(found.data) ? found.data : Buffer.from(found.data);
+      const total = buf.length;
+      const baseHeaders = {
+        'content-type': found.mime || 'audio/mpeg',
+        'accept-ranges': 'bytes',
+        'cache-control': 'public, max-age=31536000, immutable',
+      };
+      const range = req.headers.range;
+      if (range && /^bytes=\d*-\d*$/.test(range)) {
+        const [rawStart, rawEnd] = range.slice(6).split('-');
+        const start = rawStart ? Number(rawStart) : Math.max(0, total - Number(rawEnd));
+        const end = rawStart && rawEnd ? Math.min(total - 1, Number(rawEnd)) : total - 1;
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= total) {
+          res.status(416).set({ 'content-range': `bytes */${total}` }).end();
+          return;
+        }
+        const slice = buf.subarray(start, end + 1);
+        res.status(206).set({ ...baseHeaders, 'content-range': `bytes ${start}-${end}/${total}`, 'content-length': String(slice.length) });
+        res.end(slice);
+        return;
+      }
+      res.set({ ...baseHeaders, 'content-length': String(total) });
+      res.end(buf);
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+module.exports = { accountRouter, pictureRoute, audioRoute, accountFromCookie, checkLogin, startSession, cookies, COOKIE };

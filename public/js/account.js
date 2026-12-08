@@ -88,10 +88,10 @@ function renderAuth(mode = 'login', error = '') {
 
 function connectSection() {
   const url = `${location.origin}/mcp`;
-  const example = 'سوّ لي بنك «سين جيم» ذكي عن الدوري السعودي (4 أسئلة لكل قيمة 200 و400 و600) بأسلوب استنتاج وربط ومعلومات مفاجئة بدون أسئلة مملة، وأضفه لحسابي في ألعاب الشلة.';
+  const example = 'سوّ لي بنك «سين جيم» ذكي عن محمد بوجبارة (4 أسئلة لكل قيمة 200 و400 و600) فيه مقاطع صوتية من قصايده عبر يوتيوب وأسئلة ذكية بدون أسئلة مملة، وأضفه لحسابي في ألعاب الشلة.';
   return h('section', { class: 'card contrib-card' },
     h('h2', {}, icon('bot'), ' اربط الذكاء الاصطناعي'),
-    h('p', { class: 'muted' }, 'اربط Claude أو ChatGPT بحسابك، واطلب منه بنك أسئلة، ويضيفه لك على طول.'),
+    h('p', { class: 'muted' }, 'اربط Claude أو ChatGPT بحسابك، واطلب منه بنك أسئلة (نصي، بالصور، أو بمقاطع صوتية يوتيوب)، ويضيفه لك على طول.'),
     h('div', { class: 'mcp-url' }, h('code', {}, url), h('button', { type: 'button', class: 'btn small', onclick: () => copy(url) }, 'نسخ')),
     h('details', { class: 'rules' }, h('summary', {}, 'في Claude'),
       h('ol', { class: 'rules-list' },
@@ -122,7 +122,7 @@ async function share(bank) {
   }
   try {
     const out = await api(`/banks/${bank.id}/share`, { subcategory });
-    toast(`وصلت ${out.added} لصفحة المراجعة${out.errors.length ? ` (${out.errors.length} موجودة أو ناقصة)` : ''}${out.skipped ? ` · ${out.skipped} بصور ما تنرسل` : ''}`, 'ok');
+    toast(`وصلت ${out.added} لصفحة المراجعة${out.errors.length ? ` (${out.errors.length} موجودة أو ناقصة)` : ''}${out.skipped ? ` · ${out.skipped} بوسائط ما تنرسل` : ''}`, 'ok');
   } catch (err) {
     toast(err.message);
   }
@@ -138,14 +138,111 @@ function itemText(game, item) {
   }
 }
 
+function itemAudioPreview(bankId, item) {
+  if (!item.yt && !item.audio) return null;
+  const spec = item.yt
+    ? { type: 'youtube', id: item.yt, start: item.start ?? 0, duration: item.duration ?? 18 }
+    : { type: 'file', src: item.audio, start: item.start ?? 0, duration: item.duration ?? 18 };
+  const startIn = h('input', { type: 'number', min: 0, max: 7200, value: String(spec.start), class: 'bank-timing-in', 'aria-label': 'بداية المقطع بالثواني' });
+  const durIn = h('input', { type: 'number', min: 5, max: 60, value: String(spec.duration), class: 'bank-timing-in', 'aria-label': 'مدة المقطع بالثواني' });
+  const previewWrap = h('div', { class: 'bank-audio-preview' },
+    typeof BlindAudio !== 'undefined' ? BlindAudio.card(spec, { compact: true, registerActive: false }) : null);
+  return h('div', { class: 'bank-audio-box' },
+    previewWrap,
+    h('div', { class: 'bank-timing-row' },
+      h('label', {}, 'البداية (ث) ', startIn),
+      h('label', {}, 'المدة (ث) ', durIn),
+      h('button', {
+        type: 'button',
+        class: 'btn small',
+        onclick: async () => {
+          try {
+            const out = await api(`/banks/${bankId}/items/${item.id}/timing`, {
+              start: Number(startIn.value),
+              duration: Number(durIn.value),
+            });
+            spec.start = out.item.start;
+            spec.duration = out.item.duration;
+            previewWrap.replaceChildren(typeof BlindAudio !== 'undefined' ? BlindAudio.card({ ...spec }, { compact: true, registerActive: false }) : null);
+            toast('تم حفظ توقيت المقطع', 'ok');
+          } catch (err) {
+            toast(err.message);
+          }
+        },
+      }, icon('save'), ' حفظ التوقيت')),
+  );
+}
+
+function seenAudioAdder(bank) {
+  const valSel = h('select', {}, [200, 400, 600].map((v) => h('option', { value: String(v) }, `${v} نقطة`)));
+  const qIn = h('input', { maxlength: 200, value: 'اسمع المقطع وتوقع اسم القصيدة؟', placeholder: 'اسمع المقطع وتوقع اسمه؟' });
+  const aIn = h('input', { maxlength: 80, placeholder: 'الجواب الصحيح' });
+  const ytIn = h('input', { dir: 'ltr', placeholder: 'https://youtu.be/... أو رابط MP3 مباشر' });
+  const fileIn = h('input', { type: 'file', accept: 'audio/*' });
+  const startIn = h('input', { type: 'number', min: 0, max: 7200, value: '35' });
+  const durIn = h('input', { type: 'number', min: 5, max: 60, value: '18' });
+  const readFileBase64 = (file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('تعذّر قراءة ملف الصوت'));
+    reader.readAsDataURL(file);
+  });
+  return h('details', { class: 'rules bank-audio-adder' },
+    h('summary', {}, icon('music'), ' أضف سؤال صوتي (يوتيوب أو MP3)'),
+    h('div', { class: 'contrib-fields' },
+      h('label', { class: 'field' }, h('span', {}, 'القيمة'), valSel),
+      h('label', { class: 'field' }, h('span', {}, 'الجواب'), aIn),
+      h('label', { class: 'field wide' }, h('span', {}, 'السؤال'), qIn),
+      h('label', { class: 'field wide' }, h('span', {}, 'رابط يوتيوب أو صوت مباشر'), ytIn),
+      h('label', { class: 'field wide' }, h('span', {}, 'أو ارفع ملف صوت قصير (MP3 / M4A، حد 3 ميجا)'), fileIn),
+      h('label', { class: 'field' }, h('span', {}, 'بداية المقطع (ثانية)'), startIn),
+      h('label', { class: 'field' }, h('span', {}, 'مدة التشغيل (ثانية)'), durIn)),
+    h('button', {
+      type: 'button',
+      class: 'btn small primary',
+      onclick: async () => {
+        try {
+          const item = {
+            value: Number(valSel.value),
+            q: qIn.value.trim(),
+            a: aIn.value.trim(),
+            audio_start: Number(startIn.value) || 0,
+            audio_duration: Number(durIn.value) || 18,
+          };
+          const file = fileIn.files?.[0];
+          const link = ytIn.value.trim();
+          if (file) {
+            if (file.size > 3 * 1024 * 1024) { toast('ملف الصوت كبير، بالكثير 3 ميجا'); return; }
+            item.audio_base64 = await readFileBase64(file);
+          } else if (/youtube\.com|youtu\.be/i.test(link)) {
+            item.youtube_url = link;
+          } else if (link) {
+            item.audio_url = link;
+          } else {
+            toast('حط رابط يوتيوب أو ارفع ملف صوت');
+            return;
+          }
+          const out = await api(`/banks/${bank.id}/items`, { items: [item] });
+          if (out.errors?.length) toast(out.errors[0].error);
+          else { toast('انضاف السؤال الصوتي!', 'ok'); await refresh(); }
+        } catch (err) {
+          toast(err.message);
+        }
+      },
+    }, icon('plus'), ' أضف السؤال الصوتي'),
+  );
+}
+
 async function bankDetails(bank, box) {
   const { bank: full } = await api(`/banks/${bank.id}`);
   const text = h('textarea', { rows: 3, placeholder: data.games.find((g) => g.id === bank.game).paste });
   box.replaceChildren(
     h('ol', { class: 'contrib-queue bank-items' }, full.items.map((item) => h('li', {},
       item.img ? h('img', { class: 'bank-thumb', src: item.img, alt: '', loading: 'lazy' }) : null,
-      h('div', {}, item.narration ? herdReading({ text: item.narration, source: item.source }) : null,
-        h('span', {}, itemText(bank.game, item))),
+      h('div', { class: 'bank-item-body' },
+        item.narration ? herdReading({ text: item.narration, source: item.source }) : null,
+        h('span', {}, itemText(bank.game, item)),
+        itemAudioPreview(bank.id, item)),
       h('button', {
         type: 'button',
         class: 'x',
@@ -155,6 +252,7 @@ async function bankDetails(bank, box) {
           await refresh();
         },
       }, '×')))),
+    bank.game === 'seen' ? seenAudioAdder(bank) : null,
     h('label', { class: 'field' }, h('span', {}, 'أضف بالصق'), text),
     h('button', {
       type: 'button',
@@ -179,7 +277,7 @@ function bankRow(bank) {
   return h('li', { class: 'card bank-row', 'data-bank': bank.id },
     h('div', { class: 'bank-head' },
       h('b', {}, `${bank.name}`),
-      h('span', { class: 'muted' }, ` · ${bank.count} ${game.unit}${bank.images ? ` · ${bank.images} صورة` : ''}`),
+      h('span', { class: 'muted' }, ` · ${bank.count} ${game.unit}${bank.images ? ` · ${bank.images} صورة` : ''}${bank.audio ? ` · ${bank.audio} صوت` : ''}`),
       h('span', { class: `bank-state ${bank.playable ? 'good' : ''}` }, bank.playable ? [icon('circle-check'), ' جاهز للعب'] : [icon('hourglass'), ` ${NEEDS[bank.game]}`])),
     h('div', { class: 'review-actions' },
       h('button', { type: 'button', class: 'btn small', onclick: () => { if (open.has(bank.id)) open.delete(bank.id); else open.add(bank.id); render(); } },

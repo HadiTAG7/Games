@@ -50,11 +50,12 @@ class FileAccounts {
     this.dir = dir;
     this.file = path.join(dir, 'accounts.json');
     this.imageDir = path.join(dir, 'bank-images');
+    this.audioDir = path.join(dir, 'bank-audio');
     this.bankWrites = new Map();
     try {
       this.d = JSON.parse(fs.readFileSync(this.file, 'utf8'));
     } catch {
-      this.d = { next: { account: 1, bank: 1 }, accounts: [], sessions: [], clients: [], tokens: [], banks: [], images: [] };
+      this.d = { next: { account: 1, bank: 1 }, accounts: [], sessions: [], clients: [], tokens: [], banks: [], images: [], audio: [] };
     }
     // Files from before «الشلة» existed.
     this.d.next.group ??= 1;
@@ -63,6 +64,7 @@ class FileAccounts {
     this.d.groupMembers ??= [];
     this.d.groupScores ??= [];
     this.d.links ??= []; // MCP conversations linked to an account (from before they existed)
+    this.d.audio ??= []; // bank audio clips (from before audio questions existed)
   }
 
   save() {
@@ -131,6 +133,8 @@ class FileAccounts {
   async deleteAccount(id) {
     const images = this.d.images.filter((i) => i.accountId === id).map((i) => i.id);
     await this.deleteImages(images);
+    const clips = this.d.audio.filter((a) => a.accountId === id).map((a) => a.id);
+    await this.deleteAudio(clips);
     for (const list of ['sessions', 'tokens', 'banks']) this.d[list] = this.d[list].filter((x) => x.accountId !== id);
     const groups = new Set(this.d.groups.filter((g) => g.accountId === id).map((g) => g.id));
     this.d.groups = this.d.groups.filter((g) => !groups.has(g.id));
@@ -293,6 +297,34 @@ class FileAccounts {
     const gone = new Set(ids);
     for (const id of gone) fs.rmSync(path.join(this.imageDir, `${id}.webp`), { force: true });
     this.d.images = this.d.images.filter((i) => !gone.has(i.id));
+    this.save();
+  }
+
+  async addAudio({ id, accountId, data, mime }) {
+    fs.mkdirSync(this.audioDir, { recursive: true });
+    fs.writeFileSync(path.join(this.audioDir, `${id}.bin`), data);
+    this.d.audio.push({ id, accountId, mime, createdAt: new Date().toISOString() });
+    this.save();
+  }
+
+  async getAudio(id) {
+    const meta = this.d.audio.find((a) => a.id === id);
+    if (!meta) return null;
+    try {
+      return { data: fs.readFileSync(path.join(this.audioDir, `${id}.bin`)), mime: meta.mime };
+    } catch {
+      return null;
+    }
+  }
+
+  async countAudio(accountId) {
+    return this.d.audio.filter((a) => a.accountId === accountId).length;
+  }
+
+  async deleteAudio(ids) {
+    const gone = new Set(ids);
+    for (const id of gone) fs.rmSync(path.join(this.audioDir, `${id}.bin`), { force: true });
+    this.d.audio = this.d.audio.filter((a) => !gone.has(a.id));
     this.save();
   }
 
@@ -479,6 +511,14 @@ CREATE TABLE IF NOT EXISTS bank_images (
   height INTEGER,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS bank_audio (
+  id TEXT PRIMARY KEY,
+  account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  data BYTEA NOT NULL,
+  mime TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS bank_audio_account ON bank_audio(account_id);
 CREATE TABLE IF NOT EXISTS play_groups (
   id SERIAL PRIMARY KEY,
   account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -764,6 +804,24 @@ class PgAccounts {
 
   async deleteImages(ids) {
     if (ids.length) await this.q('DELETE FROM bank_images WHERE id = ANY($1)', [ids]);
+  }
+
+  async addAudio({ id, accountId, data, mime }) {
+    await this.q('INSERT INTO bank_audio (id, account_id, data, mime) VALUES ($1, $2, $3, $4)', [id, accountId, data, mime]);
+  }
+
+  async getAudio(id) {
+    const { rows } = await this.q('SELECT data, mime FROM bank_audio WHERE id = $1', [id]);
+    return rows[0] ? { data: rows[0].data, mime: rows[0].mime } : null;
+  }
+
+  async countAudio(accountId) {
+    const { rows } = await this.q('SELECT COUNT(*)::int AS n FROM bank_audio WHERE account_id = $1', [accountId]);
+    return rows[0].n;
+  }
+
+  async deleteAudio(ids) {
+    if (ids.length) await this.q('DELETE FROM bank_audio WHERE id = ANY($1)', [ids]);
   }
 
   async listGroups(accountId) {
