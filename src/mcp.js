@@ -13,10 +13,12 @@ const banks = require('./banks');
 const { MAX_CHOICES, MAX_CHOICE_LENGTH } = require('./herd-choices');
 const { MAX_NARRATION, MAX_SOURCE } = require('./herd-prompts');
 const { createLink, findLink, linkedAccount, WAIT_MS } = require('./links');
+const { SEEN_CRAFT_RULE, SEEN_GUIDE_SECTION, seenPromptText, analyzeSeenQuality } = require('./seen-craft');
 
 const NARRATION_RULE = 'When a question depends on a religious narration (رواية or حديث), verify a named source and show the complete Arabic wording of the narration to players before they answer, with its citation. A title, excerpt, paraphrase or list of extracted answers is insufficient. If the complete wording cannot be verified or fit, choose another verified narration that fits in full.';
 const CHOICE_RULE = 'For every Herd question in either mode with a known set of valid answers, send the complete set in choices. Use short selectable labels from the question or passage when possible, respect all exclusions in the prompt, and omit choices for open-ended questions.';
 const INSTRUCTIONS = [
+  SEEN_CRAFT_RULE,
   CHOICE_RULE,
   NARRATION_RULE,
   'This server adds question banks to the user\'s account on «ألعاب الشلة» (Alab Al-Shilla), a party-games site for Saudi friend groups.',
@@ -31,9 +33,12 @@ function guideText(baseUrl) {
 
 ${games}
 
+${SEEN_GUIDE_SECTION}
+
 في «مع القطيع» و«عكس القطيع»، إذا اعتمد السؤال على رواية، انقل متنها العربي كاملًا كما ورد في المصدر، ثم اسأل سؤالًا له أكثر من اختيار واضح من النص نفسه. مثال للسؤال بعد عرض رواية أخلاق الأنبياء: «أيّ خُلُق من الأخلاق المذكورة في الرواية تختار؟».
 
 ## Rules for every game
+- ${SEEN_CRAFT_RULE}
 - ${CHOICE_RULE}
 - ${NARRATION_RULE} In Herd use narration and source. In other games include the text and citation in the player-visible prompt when applicable.
 - Arabic, simple Saudi dialect where natural; facts must be correct and answers short (a word or a name).
@@ -82,16 +87,34 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
     }
   };
   const accountOf = (args) => linkedAccount(store, args.link_id, grantAccountId);
-  const add = (game, listKey, toItems = (x) => x) => run(async (args) => {
+  const add = (game, listKey, toItems = (x) => x, after = null) => run(async (args) => {
     const accountId = await accountOf(args);
     if (!args.bank_id && !args.bank_name) throw new GameError('Give bank_name to create a new bank, or bank_id to add to an existing one.');
+    const items = toItems(args[listKey]);
     const out = await banks.addItems(store, accountId, {
-      game, bankId: args.bank_id ?? null, name: args.bank_name, emoji: args.emoji, items: toItems(args[listKey]),
+      game, bankId: args.bank_id ?? null, name: args.bank_name, emoji: args.emoji, items,
     }, content()[game] ?? []);
-    return { ...out, account_page: `${baseUrl}/account`, how_to_play: 'Open a room on the site while logged in and switch the bank on under «📚 بنوكي».' };
+    const extra = after ? await after({ out, items, accountId }) : {};
+    return { ...out, ...extra, account_page: `${baseUrl}/account`, how_to_play: 'Open a room on the site while logged in and switch the bank on under «📚 بنوكي».' };
   });
   const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
   const read = { readOnlyHint: true, openWorldHint: false };
+
+  if (typeof server.registerPrompt === 'function') {
+    server.registerPrompt('seen_jeem_category', {
+      title: 'إنشاء فئة «سين جيم» ذكية',
+      description: 'Generates clever, witty, well-calibrated 200/400/600 Seen Jeem questions on any topic.',
+      argsSchema: {
+        topic: z.string().min(1).max(100).describe('موضوع الفئة (مثل: الدوري السعودي، الأفلام، تاريخ الخليج، التقنية)'),
+        per_tier: z.string().optional().describe('عدد الأسئلة لكل قيمة (200 / 400 / 600)، الافتراضي 4'),
+      },
+    }, ({ topic, per_tier }) => ({
+      messages: [{
+        role: 'user',
+        content: { type: 'text', text: seenPromptText(topic, per_tier) },
+      }],
+    }));
+  }
 
   server.registerTool('games_guide', {
     title: 'كيف تكتب بنوك الأسئلة',
@@ -150,18 +173,25 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
 
   server.registerTool('add_seen_questions', {
     title: 'أضف أسئلة «سين جيم»',
-    description: 'Add questions to a «سين جيم» bank (one board category). value is 200 (easy), 400 or 600 (hard). Ready to play with 2+ questions of each value.',
+    description: `Add clever, witty questions to a «سين جيم» bank (one board category). ${SEEN_CRAFT_RULE} Ready to play with 2+ questions of each value (4–6 per tier recommended). Returns tier_counts and quality_warnings if any question leaks its answer, uses yes/no or multiple-choice phrasing, or relies on dry rote years on 600.`,
     inputSchema: {
       ...target,
       questions: z.array(z.object({
-        value: z.union([z.literal(200), z.literal(400), z.literal(600)]),
-        q: z.string().max(200).describe('The question'),
-        a: z.string().max(80).describe('The short answer'),
+        value: z.union([z.literal(200), z.literal(400), z.literal(600)]).describe('200 = clever warm-up with a fun angle; 400 = team deduction / link 2 clues; 600 = deep twist or surprising truth (avoid dry rote years/numbers).'),
+        q: z.string().max(200).describe('Clever Arabic question that sparks an «آه صح!» moment. Never leak the answer word, avoid yes/no or multiple choice, and vary question angles.'),
+        a: z.string().max(80).describe('Short, unambiguous, 100% verified answer (a name, word, or brief phrase).'),
         ...picture,
       })).min(1).max(banks.LIMITS.perCall),
     },
     annotations: write,
-  }, add('seen', 'questions'));
+  }, add('seen', 'questions', (x) => x, async ({ out, items }) => {
+    const fullBank = await store.getBank(out.bank.id);
+    const report = analyzeSeenQuality(items, fullBank?.items ?? []);
+    return {
+      tier_counts: report.tier_counts,
+      ...(report.warnings.length ? { quality_warnings: report.warnings } : {}),
+    };
+  }));
 
   server.registerTool('add_letters_questions', {
     title: 'أضف أسئلة «حروف»',

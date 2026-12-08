@@ -12,6 +12,7 @@ const { narrationFields, addPrompts } = require('./herd-prompts');
 const { normalizeAnswer } = require('./normalize');
 const { preparePicture, pictureUrl } = require('./images');
 const { limiter } = require('./limits');
+const { SEEN_CRAFT_RULE } = require('./seen-craft');
 
 const LIMITS = { banks: 100, items: 1000, perCall: 200, perDay: 3000, images: 300, imagesPerCall: 30 };
 const VALUES = [200, 400, 600];
@@ -34,8 +35,8 @@ const GAMES = {
     name: 'سين جيم',
     emoji: '❓',
     unit: 'سؤال',
-    describe: 'The bank is one category. Each question: { value: 200 | 400 | 600 (easy, medium, hard), q: the question, a: the short answer, image_url?: a picture shown with the question }. Playable once it has at least 2 questions of each value; 4 or more of each is better.',
-    paste: 'كل سطر: القيمة | السؤال | الجواب (وتقدر تضيف | رابط صورة)\n200 | كم لاعب في فريق كرة القدم؟ | 11',
+    describe: `The bank is one category. Each question: { value: 200 | 400 | 600, q: the question, a: the short answer, image_url?: a picture shown with the question }. ${SEEN_CRAFT_RULE} Playable once it has at least 2 questions of each value; 4–6 of each is ideal.`,
+    paste: 'كل سطر: القيمة | السؤال | الجواب (وتقدر تضيف | رابط صورة)\n200 | أي عاصمة عربية افتُتح فيها أقدم مترو أنفاق في الشرق الأوسط؟ | القاهرة',
     check(input) {
       const value = Number(input.value);
       if (!VALUES.includes(value)) throw new GameError('القيمة لازم تكون 200 أو 400 أو 600');
@@ -176,6 +177,9 @@ const perDay = limiter(LIMITS.perDay, 24 * 60 * 60 * 1000);
 /** A bank as the account page and the AI see it. */
 function summary(bank) {
   const spec = GAMES[bank.game];
+  const tierCounts = bank.game === 'seen'
+    ? Object.fromEntries(VALUES.map((v) => [v, bank.items.filter((i) => i.value === v).length]))
+    : undefined;
   return {
     id: bank.id,
     game: bank.game,
@@ -185,6 +189,7 @@ function summary(bank) {
     count: bank.items.length,
     images: bank.items.filter((i) => i.img).length,
     playable: spec.playable(bank.items),
+    ...(tierCounts ? { tierCounts } : {}),
     updatedAt: bank.updatedAt,
   };
 }
@@ -317,12 +322,22 @@ async function playableContent(store, accountId, game, ids) {
 /** Instructions an AI chat can follow to write a bank someone pastes on the account page. */
 function pastePrompt(game) {
   const spec = GAMES[game];
+  const extra = game === 'seen'
+    ? [
+      'اكتب 4 أسئلة لكل قيمة (200 و400 و600) بتدرّج ذكي حقيقي:',
+      '- 200: تسخين ذكي بزاوية ممتعة (مو تعريف مدرسي ممل).',
+      '- 400: يحتاج ربط معلومتين أو نقاش الفريق أو استثناء واضح.',
+      '- 600: معلومة مفاجئة أو استنتاج عميق ينحل بالذكاء (تجنّب السنوات أو الأرقام الجافة العشوائية).',
+      'نوّع الأساليب (رابط مشترك، الاستثناء الوحيد، أصل تسمية، وصف عكسي)، بدون أسئلة نعم/لا أو اختيارات، ولا تسرّب الجواب داخل السؤال.',
+    ].join('\n')
+    : null;
   return [
     `اكتب لي بنك أسئلة للعبة «${spec.name}» في موقع ألعاب الشلة (لعبة جماعية لشلة سعودية).`,
     'الموضوع: [اكتب الموضوع هنا].',
+    extra,
     `الصيغة بالضبط، بدون ترقيم ولا شرح:\n${spec.paste}`,
     'خلّ الأسئلة واضحة وبلهجة سعودية بسيطة، والأجوبة قصيرة ومتفق عليها، وبدون تكرار.',
-  ].join('\n\n');
+  ].filter(Boolean).join('\n\n');
 }
 
 module.exports = { GAMES, LIMITS, addItems, removeItems, deleteBank, playableContent, summary, pastePrompt, isEmojiOnly };

@@ -88,7 +88,7 @@ function renderAuth(mode = 'login', error = '') {
 
 function connectSection() {
   const url = `${location.origin}/mcp`;
-  const example = 'سوّ لي بنك «سين جيم» عن الدوري السعودي، 4 أسئلة لكل قيمة، وأضفه لحسابي في ألعاب الشلة.';
+  const example = 'سوّ لي بنك «سين جيم» ذكي عن الدوري السعودي (4 أسئلة لكل قيمة 200 و400 و600) بأسلوب استنتاج وربط ومعلومات مفاجئة بدون أسئلة مملة، وأضفه لحسابي في ألعاب الشلة.';
   return h('section', { class: 'card contrib-card' },
     h('h2', {}, icon('bot'), ' اربط الذكاء الاصطناعي'),
     h('p', { class: 'muted' }, 'اربط Claude أو ChatGPT بحسابك، واطلب منه بنك أسئلة، ويضيفه لك على طول.'),
