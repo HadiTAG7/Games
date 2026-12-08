@@ -31,7 +31,8 @@
       },
       "permissions": [
         "android.permission.CAMERA",
-        "android.permission.VIBRATE"
+        "android.permission.VIBRATE",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "plugins": [
@@ -44,7 +45,11 @@
       "expo-font"
     ],
     "extra": {
-      "serverUrl": "https://herd-game-hf2y.onrender.com"
-    }
+      "serverUrl": "https://herd-game-hf2y.onrender.com",
+      "eas": {
+        "projectId": "e0cffc1d-11f0-4252-9371-d66907af5aa6"
+      }
+    },
+    "owner": "haditag7"
   }
 }
