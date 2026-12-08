@@ -14,6 +14,7 @@ const contrib = require('./src/contrib');
 const { openSurvey, roundRecord, toFeudQuestions } = require('./src/survey');
 const { whoCategories } = require('./src/games/who');
 const { truthCategories } = require('./src/games/truth');
+const { top10Categories } = require('./src/games/top10');
 const { limiter } = require('./src/limits');
 const { openAccounts, hashPassword } = require('./src/accounts');
 const { accountRouter, pictureRoute, accountFromCookie } = require('./src/web-accounts');
@@ -32,6 +33,7 @@ const outsiderCategories = optional('data/outsider.json', 'categories');
 const feudQuestions = optional('data/feud.json', 'questions');
 const whoQuestions = optional('data/who.json', 'questions');
 const truthStatements = optional('data/truth.json', 'questions');
+const top10Lists = optional('data/top10.json', 'lists');
 
 const PORT = Number(process.env.PORT) || 3000;
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '0.0.0.0']);
@@ -39,6 +41,7 @@ const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '0.0.0.0']);
 const rooms = new RoomManager({
   categories, timeCategories, seenCategories, letters, outsiderCategories, feudQuestions,
   whoCategories: whoCategories(whoQuestions), truthCategories: truthCategories(truthStatements),
+  top10Categories: top10Categories(top10Lists),
 });
 
 const app = express();
@@ -609,6 +612,15 @@ io.on('connection', (socket) => {
   hostAction('host:mf-end-vote', (room, { step }) => mf(room).endVote(step));
   hostAction('host:mf-tell', (room, { step }) => mf(room).tell(step));
 
+  // «عدّدها»
+  const t10 = (room) => room.gameOf('top10');
+  hostAction('host:t10-reveal', (room, { slot, step }) => t10(room).reveal(Number(slot), step));
+  hostAction('host:t10-trap', (room, { trap, step }) => t10(room).hitTrap(Number(trap), step));
+  hostAction('host:t10-miss', (room, { step }) => t10(room).miss(step));
+  hostAction('host:t10-lifeline', (room, { name, step }) => t10(room).hostLifeline(name, step));
+  hostAction('host:t10-undo', (room, { step }) => t10(room).undo(step));
+  hostAction('host:t10-end-round', (room, { step }) => t10(room).endRoundEarly(step));
+
   on('player:join', ({ code, name, playerId, resumeToken }) => {
     const room = rooms.get(code);
     if (!room) throw new GameError('ما لقينا الغرفة، تأكد من الرقم');
@@ -715,6 +727,18 @@ io.on('connection', (socket) => {
   on('player:tf-answer', ({ answer }) => {
     const room = currentRoom('player');
     room.truthAnswer(socket.data.playerId, answer);
+    broadcast(room);
+  });
+
+  on('player:t10-answer', ({ text }) => {
+    const room = currentRoom('player');
+    room.gameOf('top10').submitAnswer(socket.data.playerId, text);
+    broadcast(room);
+  });
+
+  on('player:t10-lifeline', ({ name }) => {
+    const room = currentRoom('player');
+    room.gameOf('top10').useLifeline(socket.data.playerId, name);
     broadcast(room);
   });
 

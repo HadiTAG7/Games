@@ -12,6 +12,7 @@ const { FeudGame } = require('./games/feud');
 const { WhoGame } = require('./games/who');
 const { TruthGame } = require('./games/truth');
 const { ScamGame } = require('./games/scam');
+const { Top10Game } = require('./games/top10');
 const herdViews = require('./games/herd-views');
 const timeViews = require('./games/time-views');
 const seenViews = require('./games/seen-views');
@@ -22,6 +23,7 @@ const feudViews = require('./games/feud-views');
 const whoViews = require('./games/who-views');
 const truthViews = require('./games/truth-views');
 const scamViews = require('./games/scam-views');
+const top10Views = require('./games/top10-views');
 const { normalizeAnswer } = require('./normalize');
 const { NightBoard, WIN_POINTS } = require('./night');
 const { GroupHistory, NO_HISTORY, nameKey, rankRows } = require('./groups');
@@ -43,6 +45,7 @@ const GAMES = {
   truth: { Game: TruthGame, views: truthViews, name: 'صح ولا خطأ', emoji: '✅' },
   // «مين النصاب؟» plays «برا السالفة»'s words.
   scam: { Game: ScamGame, views: scamViews, name: 'مين النصاب؟', emoji: '🕵️' },
+  top10: { Game: Top10Game, views: top10Views, name: 'عدّدها', emoji: '🔟' },
 };
 
 function cleanName(name) {
@@ -449,11 +452,11 @@ class RoomManager {
    */
   constructor({
     categories = [], timeCategories = [], seenCategories = [], letters = [], outsiderCategories = [], feudQuestions = [],
-    whoCategories = [], truthCategories = [], random = Math.random,
+    whoCategories = [], truthCategories = [], top10Categories = [], random = Math.random,
   } = {}) {
     this.content = {
       herd: categories, time: timeCategories, seen: seenCategories, letters, outsider: outsiderCategories, feud: feudQuestions,
-      who: whoCategories, truth: truthCategories, scam: outsiderCategories,
+      who: whoCategories, truth: truthCategories, scam: outsiderCategories, top10: top10Categories,
     };
     this.random = random;
     this.rooms = new Map();

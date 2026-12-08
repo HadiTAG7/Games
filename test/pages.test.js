@@ -21,6 +21,7 @@ const COUNTS = {
   who: () => require('../data/who.json').questions.length,
   truth: () => require('../data/truth.json').questions.length,
   scam: () => require('../data/outsider.json').categories.reduce((n, c) => n + c.words.length, 0),
+  top10: () => require('../data/top10.json').lists.length,
 };
 
 test('every game has its own themed page with a create-room button', () => {
