@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Banner, Card, TeamScoreboard, TimerBadge } from '../../components/UI';
+import { Banner, Button, Card, TeamScoreboard, TimerBadge } from '../../components/UI';
 import { COLORS, FONTS } from '../../theme';
 import { teamLabel } from '../../lib/format';
 import { haptics } from '../../lib/haptics';
@@ -47,17 +47,65 @@ export function LettersBoardView({
   );
 }
 
+function LastEventBanner({ ev, names }: { ev: any; names: any }) {
+  if (!ev) return null;
+  const who = ev.playerName || teamLabel(ev.team, names);
+  if (ev.kind === 'correct') {
+    return (
+      <Banner
+        kind="good"
+        text={`${who} كتب «${ev.typed}» — صح! أخذ حرف (${ev.letter})`}
+      />
+    );
+  }
+  if (ev.kind === 'timeout') {
+    return <Banner kind="bad" text={`انتهى وقت ${who}!`} />;
+  }
+  return <Banner kind="bad" text={`${who} كتب «${ev.typed}» — غلط!`} />;
+}
+
 export function LettersPlayer({ state, emit, toast }: PlayerGameProps) {
   const { me, phase, current } = state;
   const team = me.team as 'red' | 'blue' | null;
   const names = state.settings?.teamNames;
+  const auto = state.settings?.judge === 'auto';
   const [buzzedStep, setBuzzedStep] = useState<number | null>(null);
+  const [answerText, setAnswerText] = useState('');
+  const [sending, setSending] = useState(false);
+
+  useEffect(() => {
+    setAnswerText('');
+  }, [state.step, phase]);
 
   const pressBuzzer = async () => {
     if (buzzedStep === state.step) return;
     setBuzzedStep(state.step);
     haptics.heavy();
     const res = await emit('player:buzz', {});
+    if (!res.ok) toast(res.error || 'خطأ');
+  };
+
+  const sendAnswer = async () => {
+    const trimmed = answerText.trim();
+    if (!trimmed) {
+      toast('اكتب إجابتك أول');
+      return;
+    }
+    setSending(true);
+    const res = await emit('player:hr-answer', { text: trimmed });
+    setSending(false);
+    if (!res.ok) {
+      haptics.error();
+      toast(res.error || 'تعذّر الإرسال');
+    } else if (res.correct) {
+      haptics.success();
+    } else {
+      haptics.error();
+    }
+  };
+
+  const playerAction = async (event: string, payload: Record<string, any> = {}) => {
+    const res = await emit(event, payload);
     if (!res.ok) toast(res.error || 'خطأ');
   };
 
@@ -73,6 +121,7 @@ export function LettersPlayer({ state, emit, toast }: PlayerGameProps) {
               text={`فريقك: ${teamLabel(team, names)} (${team === 'red' ? 'من اليمين لليسار ↔' : 'من فوق لتحت ↕'})`}
             />
           ) : null}
+          {auto ? <Banner kind="good" text="التحكيم آلي: تختارون الحرف وتكتبون الإجابة من جوالاتكم!" /> : null}
           <Text style={styles.muted}>انتظر المضيف يبدأ اللعبة…</Text>
         </Card>
       </View>
@@ -83,11 +132,21 @@ export function LettersPlayer({ state, emit, toast }: PlayerGameProps) {
     const mine = state.picker === team;
     return (
       <View style={styles.wrap}>
+        <LastEventBanner ev={state.lastEvent} names={names} />
         <Banner
           kind={mine ? 'good' : 'info'}
-          text={mine ? 'دوركم! اختاروا حرف وقولوه للمضيف' : `دور ${teamLabel(state.picker, names)} يختار حرف`}
+          text={
+            mine
+              ? auto
+                ? 'دوركم! اضغطوا الحرف اللي تبونه من اللوحة'
+                : 'دوركم! اختاروا حرف وقولوه للمضيف'
+              : `دور ${teamLabel(state.picker, names)} يختار حرف`
+          }
         />
-        <LettersBoardView board={state.board} />
+        <LettersBoardView
+          board={state.board}
+          onPick={auto && mine ? (cell) => playerAction('player:hr-pick', { cell }) : undefined}
+        />
         <TeamScoreboard score={state.score} teamNames={names} myTeam={team} />
       </View>
     );
@@ -95,6 +154,7 @@ export function LettersPlayer({ state, emit, toast }: PlayerGameProps) {
 
   if (phase === 'question' || phase === 'answer' || phase === 'missed') {
     const locked = team ? current?.locked?.includes(team) : true;
+    const isBuzzer = current?.buzz?.playerId === me.id;
     return (
       <View style={styles.wrap}>
         <Card style={styles.centerCard}>
@@ -103,6 +163,8 @@ export function LettersPlayer({ state, emit, toast }: PlayerGameProps) {
           </View>
           <Text style={styles.question}>{current?.question}</Text>
         </Card>
+
+        <LastEventBanner ev={state.lastEvent} names={names} />
 
         {phase === 'question' ? (
           locked ? (
@@ -125,17 +187,55 @@ export function LettersPlayer({ state, emit, toast }: PlayerGameProps) {
         ) : phase === 'answer' ? (
           <View style={styles.wrap}>
             <Banner
-              kind={current?.buzz?.playerId === me.id ? 'good' : 'info'}
+              kind={isBuzzer ? 'good' : 'info'}
               text={
-                current?.buzz?.playerId === me.id
-                  ? 'أنت ضغطت أول! جاوب بصوت عالي'
-                  : `${current?.buzz?.name || teamLabel(current?.buzz?.team, names)} ضغط أول!`
+                isBuzzer
+                  ? auto
+                    ? `أنت ضغطت أول! اكتب جوابك بحرف (${current?.letter})`
+                    : 'أنت ضغطت أول! جاوب بصوت عالي'
+                  : `${current?.buzz?.name || teamLabel(current?.buzz?.team, names)} ضغط أول!${auto ? ' ويكتب جوابه…' : ''}`
               }
             />
             <TimerBadge endsAt={current?.buzz?.endsAt} />
+            {auto && isBuzzer ? (
+              <Card style={styles.formCard}>
+                <TextInput
+                  style={styles.input}
+                  value={answerText}
+                  onChangeText={setAnswerText}
+                  placeholder={`اكتب جواب يبدأ بحرف ${current?.letter}…`}
+                  placeholderTextColor={COLORS.muted}
+                  maxLength={80}
+                  autoFocus
+                  returnKeyType="send"
+                  onSubmitEditing={sendAnswer}
+                />
+                <Button
+                  title="أرسل الجواب"
+                  variant="primary"
+                  size="lg"
+                  disabled={sending}
+                  onPress={sendAnswer}
+                />
+              </Card>
+            ) : null}
           </View>
         ) : (
-          <Banner kind="neutral" text="الفريقين غلطوا، المضيف بيقرر" />
+          <View style={styles.wrap}>
+            <Banner kind="neutral" text="الفريقين غلطوا" />
+            {current?.answer ? (
+              <Card style={styles.centerCard}>
+                <Text style={styles.muted}>الجواب الصحيح</Text>
+                <Text style={styles.h1}>{current.answer}</Text>
+              </Card>
+            ) : null}
+            {auto && team ? (
+              <View style={styles.rowGap}>
+                <Button title="سؤال ثاني" variant="primary" onPress={() => playerAction('player:hr-new')} style={{ flex: 1 }} />
+                <Button title="رجوع للحروف" variant="ghost" onPress={() => playerAction('player:hr-release')} style={{ flex: 1 }} />
+              </View>
+            ) : null}
+          </View>
         )}
 
         <LettersBoardView board={state.board} currentCell={current?.cell} />
@@ -152,8 +252,17 @@ export function LettersPlayer({ state, emit, toast }: PlayerGameProps) {
           kind={won ? 'good' : 'bad'}
           text={won ? 'فريقكم وصّل وكسب الجولة!' : `فاز ${teamLabel(state.result?.winner, names)} بالجولة`}
         />
+        <LastEventBanner ev={state.lastEvent} names={names} />
         <LettersBoardView board={state.board} />
         <TeamScoreboard score={state.score} teamNames={names} myTeam={team} />
+        {auto && team ? (
+          <Button
+            title={state.matchWinner ? 'النتيجة النهائية' : 'الجولة الجاية'}
+            variant="primary"
+            size="lg"
+            onPress={() => playerAction('player:hr-next')}
+          />
+        ) : null}
       </View>
     );
   }
@@ -174,6 +283,7 @@ export function LettersPlayer({ state, emit, toast }: PlayerGameProps) {
 const styles = StyleSheet.create({
   wrap: { gap: 12 },
   centerCard: { alignItems: 'center', gap: 10 },
+  rowGap: { flexDirection: 'row', gap: 8 },
   h1: { fontFamily: FONTS.extraBold, fontSize: 24, color: COLORS.text, textAlign: 'center' },
   muted: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.muted, textAlign: 'center' },
   question: { fontFamily: FONTS.extraBold, fontSize: 20, color: COLORS.text, textAlign: 'center', lineHeight: 30 },
@@ -196,6 +306,19 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.35)',
   },
   buzzerText: { fontFamily: FONTS.extraBold, fontSize: 28, color: '#fff' },
+  formCard: { gap: 10 },
+  input: {
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    fontFamily: FONTS.bold,
+    fontSize: 16,
+    color: COLORS.text,
+    textAlign: 'right',
+  },
   board: {
     flexDirection: 'row',
     flexWrap: 'wrap',

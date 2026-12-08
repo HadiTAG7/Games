@@ -179,3 +179,72 @@ test('phones see the question but not the answer', () => {
   assert.equal(phone.current.buzz.name, 'فهد');
   assert.equal(phone.current.buzz.team, 'blue');
 });
+
+test('matchLettersAnswer handles Arabic variants, parenthetical aliases, prefixes, and minor typos', () => {
+  const { matchLettersAnswer } = require('../src/games/letters');
+  assert.equal(matchLettersAnswer('الاردن', 'الأردن'), true);
+  assert.equal(matchLettersAnswer('اردن', 'الأردن'), true);
+  assert.equal(matchLettersAnswer('الإمارات العربية المتحدة', 'الإمارات (الإمارات العربية المتحدة)'), true);
+  assert.equal(matchLettersAnswer('امارات', 'الإمارات (الإمارات العربية المتحدة)'), true);
+  assert.equal(matchLettersAnswer('نهر الامازون', 'الأمازون (نهر الأمازون)'), true);
+  assert.equal(matchLettersAnswer('امازون', 'نهر الأمازون'), true);
+  assert.equal(matchLettersAnswer('bmw', 'بي إم دبليو (BMW)'), true);
+  assert.equal(matchLettersAnswer('اسطنبوول', 'إسطنبول'), true); // 1-char typo
+  assert.equal(matchLettersAnswer('بطاطا', 'بطاطس (بطاطا)'), true);
+  assert.equal(matchLettersAnswer('ظهير ايسر', 'ظهير (ظهير أيمن/أيسر)'), true);
+  // Honorifics like (ع) must NEVER match as standalone answers!
+  assert.equal(matchLettersAnswer('ع', 'آدم (ع)'), false);
+  assert.equal(matchLettersAnswer('ادام', 'آدم (ع)'), false); // short word
+  assert.equal(matchLettersAnswer('ادم', 'آدم (ع)'), true);
+  assert.equal(matchLettersAnswer('سوريا', 'الأردن'), false);
+});
+
+test('auto-judge mode: hides answer from TV, allows phone pick & typed answer, and reveals on missed', () => {
+  const realLetters = require('../data/letters.json').letters;
+  const room = new RoomManager({ letters: realLetters, random: () => 0 }).create();
+  const [a, b] = ['أحمد', 'فهد'].map((name) => room.join({ name }));
+  room.setGameType('letters');
+  room.game.updateSettings({ judge: 'auto', roundsToWin: 1 });
+  room.game.start();
+
+  // Picking team (red = a) can pick directly from phone; blue (b) cannot
+  assert.throws(() => room.game.playerPick(b.id, 0), /مو دور فريقك/);
+  room.game.playerPick(a.id, 0);
+  assert.equal(room.game.phase, 'question');
+
+  // Anti-spoiler: TV NEVER sees the answer in auto mode during question/answer!
+  assert.equal(room.hostView().current.answer, null);
+  assert.equal(room.playerView(a.id).current.answer, null);
+
+  // Wrong typed answer locks red, does NOT leak expected answer, and opens buzzer for blue
+  assert.equal(room.game.buzz(a.id), true);
+  assert.equal(room.hostView().current.answer, null);
+  const wrongRes = room.game.submitAnswer(a.id, 'إجابة خاطئة تماماً');
+  assert.equal(wrongRes.correct, false);
+  assert.equal(room.game.phase, 'question');
+  assert.equal(room.hostView().lastEvent.expected, null);
+
+  // Blue buzzes and types the real answer -> wins the cell!
+  assert.equal(room.game.buzz(b.id), true);
+  const realAnswer = room.game.question().a;
+  const rightRes = room.game.submitAnswer(b.id, realAnswer);
+  assert.equal(rightRes.correct, true);
+  assert.equal(room.game.board[0].owner, 'blue');
+  assert.equal(room.game.phase, 'pick');
+  assert.equal(room.game.picker, 'blue');
+  assert.equal(room.hostView().lastEvent.kind, 'correct');
+
+  // Both teams wrong -> enters missed and reveals answer to TV & phones, players can draw new question
+  room.game.playerPick(b.id, 1);
+  room.game.buzz(b.id);
+  room.game.submitAnswer(b.id, 'غلط1');
+  room.game.buzz(a.id);
+  room.game.submitAnswer(a.id, 'غلط2');
+  assert.equal(room.game.phase, 'missed');
+  assert.ok(room.hostView().current.answer);
+  assert.ok(room.playerView(a.id).current.answer);
+  room.game.playerNewQuestion(a.id);
+  assert.equal(room.game.phase, 'question');
+  room.game.dispose();
+});
+

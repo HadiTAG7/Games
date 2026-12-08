@@ -13,13 +13,21 @@ export function LettersHost({ state, act }: HostGameProps) {
   const [showAns, setShowAns] = useState(true);
   const { phase, current } = state;
   const names = state.settings?.teamNames;
+  const auto = state.settings?.judge === 'auto';
   const send = (ev: string, p: Record<string, any> = {}) => act(ev, { ...p, step: state.step });
 
   if (phase === 'pick') {
     return (
       <View style={styles.wrap}>
         <TeamScoreboard score={state.score} teamNames={names} />
-        <Banner kind="info" text={`دور ${teamLabel(state.picker, names)}: اضغط الحرف اللي يختارونه`} />
+        <Banner
+          kind="info"
+          text={
+            auto
+              ? `دور ${teamLabel(state.picker, names)}: اختاروا حرف من جوالكم`
+              : `دور ${teamLabel(state.picker, names)}: اضغط الحرف اللي يختارونه`
+          }
+        />
         <LettersBoardView board={state.board} onPick={(cell) => send('host:hr-pick', { cell })} />
         {state.canUndo ? <Button title="تراجع عن آخر حكم" variant="ghost" onPress={() => send('host:hr-undo')} /> : null}
       </View>
@@ -34,20 +42,31 @@ export function LettersHost({ state, act }: HostGameProps) {
         <Card style={styles.centerCard}>
           <Pill text={`حرف ${current.letter}`} color={COLORS.accent} />
           <Text style={styles.question}>{current.question}</Text>
-          <Pressable onPress={() => setShowAns((v) => !v)} style={styles.ansBox}>
-            <Text style={styles.muted}>{showAns ? 'الجواب (اضغط للإخفاء)' : 'الجواب مخفي (اضغط للكشف)'}</Text>
-            {showAns ? <Text style={styles.ansText}>{current.answer}</Text> : null}
-          </Pressable>
+          {current.answer ? (
+            <Pressable onPress={() => setShowAns((v) => !v)} style={styles.ansBox}>
+              <Text style={styles.muted}>{showAns || phase === 'missed' ? 'الجواب' : 'الجواب مخفي (اضغط للكشف)'}</Text>
+              {showAns || phase === 'missed' ? <Text style={styles.ansText}>{current.answer}</Text> : null}
+            </Pressable>
+          ) : null}
         </Card>
 
         {phase === 'answer' ? (
           <>
-            <Banner kind="good" text={`${current.buzz?.name || teamLabel(current.buzz?.team, names)} ضغط أول!`} />
+            <Banner
+              kind="good"
+              text={
+                auto
+                  ? `${current.buzz?.name || teamLabel(current.buzz?.team, names)} يكتب جوابه من جواله…`
+                  : `${current.buzz?.name || teamLabel(current.buzz?.team, names)} ضغط أول!`
+              }
+            />
             <TimerBadge endsAt={current.buzz?.endsAt} />
-            <View style={styles.rowGap}>
-              <Button title="صح" variant="good" size="lg" onPress={() => send('host:hr-judge', { correct: true })} style={{ flex: 1 }} />
-              <Button title="غلط" variant="danger" size="lg" onPress={() => send('host:hr-judge', { correct: false })} style={{ flex: 1 }} />
-            </View>
+            {!auto ? (
+              <View style={styles.rowGap}>
+                <Button title="صح" variant="good" size="lg" onPress={() => send('host:hr-judge', { correct: true })} style={{ flex: 1 }} />
+                <Button title="غلط" variant="danger" size="lg" onPress={() => send('host:hr-judge', { correct: false })} style={{ flex: 1 }} />
+              </View>
+            ) : null}
           </>
         ) : phase === 'missed' ? (
           <View style={styles.rowGap}>
@@ -56,18 +75,20 @@ export function LettersHost({ state, act }: HostGameProps) {
           </View>
         ) : (
           <>
-            <View style={styles.rowGap}>
-              {openTeams.map((t) => (
-                <Button
-                  key={t}
-                  size="sm"
-                  variant={t === 'red' ? 'red' : 'blue'}
-                  title={`${teamLabel(t, names)} ضغط`}
-                  onPress={() => send('host:hr-buzz', { team: t })}
-                  style={{ flex: 1 }}
-                />
-              ))}
-            </View>
+            {!auto ? (
+              <View style={styles.rowGap}>
+                {openTeams.map((t) => (
+                  <Button
+                    key={t}
+                    size="sm"
+                    variant={t === 'red' ? 'red' : 'blue'}
+                    title={`${teamLabel(t, names)} ضغط`}
+                    onPress={() => send('host:hr-buzz', { team: t })}
+                    style={{ flex: 1 }}
+                  />
+                ))}
+              </View>
+            ) : null}
             <View style={styles.rowGap}>
               <Button size="sm" title="سؤال ثاني" variant="ghost" onPress={() => send('host:hr-new')} style={{ flex: 1 }} />
               <Button size="sm" title="رجوع للحروف" variant="ghost" onPress={() => send('host:hr-release')} style={{ flex: 1 }} />

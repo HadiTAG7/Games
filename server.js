@@ -700,6 +700,37 @@ io.on('connection', (socket) => {
     return { first };
   });
 
+  on('player:hr-pick', ({ cell }) => {
+    const room = currentRoom('player');
+    room.gameOf('letters').playerPick(socket.data.playerId, Number(cell));
+    broadcast(room);
+  });
+
+  on('player:hr-answer', ({ text }) => {
+    const room = currentRoom('player');
+    const res = room.gameOf('letters').submitAnswer(socket.data.playerId, text);
+    broadcast(room);
+    return res;
+  });
+
+  on('player:hr-new', () => {
+    const room = currentRoom('player');
+    room.gameOf('letters').playerNewQuestion(socket.data.playerId);
+    broadcast(room);
+  });
+
+  on('player:hr-release', () => {
+    const room = currentRoom('player');
+    room.gameOf('letters').playerRelease(socket.data.playerId);
+    broadcast(room);
+  });
+
+  on('player:hr-next', () => {
+    const room = currentRoom('player');
+    room.gameOf('letters').playerNext(socket.data.playerId);
+    broadcast(room);
+  });
+
   on('player:os-vote', ({ target }) => {
     const room = currentRoom('player');
     room.outsiderVote(socket.data.playerId, target);

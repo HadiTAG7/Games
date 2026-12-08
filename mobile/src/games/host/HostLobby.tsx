@@ -164,13 +164,13 @@ export function HostLobby({ state, info, act }: HostGameProps) {
       <Card>
         <Text style={styles.h2}>إعدادات {meta?.name ?? ''}</Text>
 
-        {state.gameType === 'top10' ? (
+        {state.gameType === 'top10' || state.gameType === 'letters' ? (
           <View style={styles.settingBlock}>
             <Text style={styles.label}>نظام التحكيم</Text>
             <View style={styles.rowGap}>
               <Button
                 size="sm"
-                title="تلقائي بالجوال"
+                title="تحكيم آلي بالجوال"
                 variant={state.settings?.judge === 'auto' ? 'primary' : 'default'}
                 accent={meta?.accent}
                 onPress={() => act('host:settings', { judge: 'auto' })}
@@ -178,8 +178,8 @@ export function HostLobby({ state, info, act }: HostGameProps) {
               />
               <Button
                 size="sm"
-                title="تحكيم المضيف"
-                variant={state.settings?.judge === 'host' ? 'primary' : 'default'}
+                title="حكم إنسان (المضيف)"
+                variant={state.settings?.judge !== 'auto' ? 'primary' : 'default'}
                 accent={meta?.accent}
                 onPress={() => act('host:settings', { judge: 'host' })}
                 style={{ flex: 1 }}

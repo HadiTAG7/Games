@@ -1,10 +1,12 @@
 /* global $, h, storage, act, state, app, field, joinCard, gamePicker, endGame, confetti, HOST_GAMES, teamsSection,
    updateTeamsSection, timerEl, teamLabel, teamShort, scoreboardEl, roundsText, hrBoard, hrSides, hrLetter,
-   hrBuzzStatus, hrRulesList, hrRoundTitle, sfx, customBox, banksBox, groupBox, icon */
+   hrBuzzStatus, hrLastEvent, hrRulesList, hrRoundTitle, sfx, customBox, banksBox, groupBox, icon */
 'use strict';
 
-// Host screens for «حروف». The host taps the letter a team picks, reads the
-// question, sees who buzzed first on their phone, and judges the answer.
+// Host screens for «حروف». Supports both:
+// - 'host' (حكم إنسان): host taps the picked letter, sees the answer, and presses صح / غلط.
+// - 'auto' (تحكيم آلي): hands-free big screen! Neither question nor answer spoils on TV;
+//   teams pick hexagons, buzz, and type answers on their phones while the server auto-judges.
 (() => {
 const PREFS_KEY = 'hr:host-prefs';
 let prefs = { answer: true, ...storage(PREFS_KEY) };
@@ -43,9 +45,10 @@ function sounds(prev, next) {
 document.addEventListener('keydown', (e) => {
   if (!state || state.gameType !== 'letters' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.target.closest?.('input, textarea, select')) return;
+  const auto = state.settings?.judge === 'auto';
   let action = null;
-  if (state.phase === 'answer' && e.code === 'KeyC') action = ['host:hr-judge', { correct: true }];
-  else if (state.phase === 'answer' && e.code === 'KeyX') action = ['host:hr-judge', { correct: false }];
+  if (!auto && state.phase === 'answer' && e.code === 'KeyC') action = ['host:hr-judge', { correct: true }];
+  else if (!auto && state.phase === 'answer' && e.code === 'KeyX') action = ['host:hr-judge', { correct: false }];
   else if (['question', 'missed'].includes(state.phase) && e.code === 'KeyN') action = ['host:hr-new'];
   if (!action) return;
   e.preventDefault();
@@ -56,14 +59,17 @@ document.addEventListener('keydown', (e) => {
 
 function topbar() {
   const inGame = !['lobby', 'final'].includes(state.phase);
+  const auto = state.settings?.judge === 'auto';
   return h('header', { class: 'topbar' },
     h('div', { class: 'brand' }, 'حروف ', icon('hexagon')),
     inGame ? h('div', { class: 'pill' }, `الجولة ${state.roundNumber}`) : null,
+    inGame && auto ? h('div', { class: 'pill' }, icon('bot'), ' تحكيم آلي') : null,
     h('div', { class: 'pill' }, 'الغرفة ', h('b', {}, state.code)),
   );
 }
 
 function answerBox(answer, { always = false } = {}) {
+  if (!answer) return null;
   const masked = !prefs.answer && !always;
   return h('button', {
     type: 'button',
@@ -79,6 +85,7 @@ function answerBox(answer, { always = false } = {}) {
 /* ---------- Lobby ---------- */
 
 function renderLobby() {
+  const s = state.settings;
   return h('main', { class: 'lobby' },
     joinCard(),
     h('section', { class: 'card' },
@@ -86,12 +93,19 @@ function renderLobby() {
       teamsSection(),
       h('h2', {}, 'الإعدادات'),
       h('div', { class: 'settings' },
+        field('نظام التحكيم', h('select', {
+          id: 'hr-judge',
+          onchange: (e) => act('host:settings', { judge: e.target.value }),
+        }, [
+          h('option', { value: 'host', selected: s.judge !== 'auto' }, 'حكم إنسان (المضيف يحكم صح / غلط)'),
+          h('option', { value: 'auto', selected: s.judge === 'auto' }, 'تحكيم آلي (بدون حكم — الكل يلعب والشاشة تدير)'),
+        ])),
         field('يفوز باللعبة اللي يكسب', h('select', {
           id: 'hr-rounds',
           onchange: (e) => act('host:settings', { roundsToWin: Number(e.target.value) }),
-        }, [1, 2, 3, 4].map((n) => h('option', { value: n, selected: n === state.settings.roundsToWin }, roundsText(n))))),
+        }, [1, 2, 3, 4].map((n) => h('option', { value: n, selected: n === s.roundsToWin }, roundsText(n))))),
       ),
-      h('p', { class: 'hint' }, `${state.letterCount} حرف، والأسئلة ما تتكرر في نفس الغرفة. اللاعبين يضغطون البازر من جوالاتهم.`),
+      h('p', { id: 'hr-judge-hint', class: 'hint' }),
       customBox({
         game: 'letters',
         open: Boolean(state.custom.text),
@@ -112,6 +126,13 @@ function renderLobby() {
 function updateLobby() {
   updateTeamsSection();
   $('#rules-body').replaceChildren(hrRulesList(state.settings));
+  const auto = state.settings.judge === 'auto';
+  const judgeHint = $('#hr-judge-hint');
+  if (judgeHint) {
+    judgeHint.textContent = auto
+      ? `${state.letterCount} حرف · تحكيم آلي: الشاشة الكبيرة ما تكشف الجواب أبداً، واللاعبين يختارون الحرف ويكتبون الإجابة من جوالاتهم (مع تسامح ذكي للهمزات والأخطاء الإملائية البسيطة).`
+      : `${state.letterCount} حرف، والأسئلة ما تتكرر في نفس الغرفة. اللاعبين يضغطون البازر من جوالاتهم والمضيف يحكم.`;
+  }
   const { custom } = state;
   const letters = [...new Set(custom.items.map((i) => i.letter))];
   $('#custom-status').textContent = custom.items.length
@@ -127,9 +148,14 @@ function updateLobby() {
 /* ---------- The board ---------- */
 
 function renderPick() {
+  const auto = state.settings.judge === 'auto';
   return h('main', { class: 'stage hr-stage' },
     scoreboardEl(state),
-    h('div', { class: `sj-turn ${state.picker}` }, `دور ${teamLabel(state.picker)}: اختاروا حرف`),
+    hrLastEvent(state.lastEvent),
+    h('div', { class: `sj-turn ${state.picker}` },
+      auto
+        ? `دور ${teamLabel(state.picker)}: اختاروا حرف من جوالكم`
+        : `دور ${teamLabel(state.picker)}: اختاروا حرف`),
     h('div', { class: 'hr-main' }, hrBoard(state, { onPick: (cell) => send('host:hr-pick', { cell }) })),
     hrSides(),
     h('div', { class: 'actions' },
@@ -141,24 +167,34 @@ function renderPick() {
 
 function questionPanel() {
   const { current, phase } = state;
+  const auto = state.settings.judge === 'auto';
   const status = hrBuzzStatus(current);
   const panel = [
     hrLetter(current.letter),
     h('div', { class: 'sj-q hr-q', dir: 'auto' }, current.question),
+    hrLastEvent(state.lastEvent),
   ];
   if (phase === 'answer') {
     const { buzz } = current;
     panel.push(
       h('div', { class: `sj-turn ${buzz.team} hr-buzzed` },
-        buzz.name ? [icon('bell-ring'), ` ${buzz.name} (${teamShort(buzz.team)}) ضغط أول!`] : [icon('bell-ring'), ` ${teamLabel(buzz.team)} يجاوب`],
+        buzz.name
+          ? [icon('bell-ring'), auto ? ` ${buzz.name} (${teamShort(buzz.team)}) يكتب جوابه الحين…` : ` ${buzz.name} (${teamShort(buzz.team)}) ضغط أول!`]
+          : [icon('bell-ring'), ` ${teamLabel(buzz.team)} يجاوب`],
         timerEl(buzz.endsAt)),
-      answerBox(current.answer),
-      h('div', { class: 'tc-judge' },
-        h('button', { class: 'btn tc-correct', onclick: () => send('host:hr-judge', { correct: true }) }, icon('circle-check'), ' صح'),
-        h('button', { class: 'btn tc-skip', onclick: () => send('host:hr-judge', { correct: false }) }, icon('circle-x'), ' غلط'),
-      ),
-      h('p', { class: 'hint center kbd-hint' }, 'الكيبورد: C = صح · X = غلط'),
     );
+    if (!auto) {
+      panel.push(
+        answerBox(current.answer),
+        h('div', { class: 'tc-judge' },
+          h('button', { class: 'btn tc-correct', onclick: () => send('host:hr-judge', { correct: true }) }, icon('circle-check'), ' صح'),
+          h('button', { class: 'btn tc-skip', onclick: () => send('host:hr-judge', { correct: false }) }, icon('circle-x'), ' غلط'),
+        ),
+        h('p', { class: 'hint center kbd-hint' }, 'الكيبورد: C = صح · X = غلط'),
+      );
+    } else {
+      panel.push(h('p', { class: 'hint center' }, 'التحكيم الآلي ينتظر إجابة اللاعب من جواله…'));
+    }
   } else if (phase === 'missed') {
     panel.push(
       h('div', { class: 'sj-result none' }, 'الفريقين غلطوا'),
@@ -170,17 +206,21 @@ function questionPanel() {
     );
   } else {
     const open = ['red', 'blue'].filter((t) => !current.locked.includes(t));
+    panel.push(h('div', { class: 'hr-status' }, status));
+    if (!auto) {
+      panel.push(
+        answerBox(current.answer),
+        h('div', { class: 'hr-manual' },
+          h('span', { class: 'hint' }, 'أحد ما عنده جوال؟ '),
+          open.map((team) => h('button', { class: `btn small team-btn ${team}`, onclick: () => send('host:hr-buzz', { team }) }, `${teamShort(team)} ضغط`))),
+      );
+    }
     panel.push(
-      h('div', { class: 'hr-status' }, status),
-      answerBox(current.answer),
-      h('div', { class: 'hr-manual' },
-        h('span', { class: 'hint' }, 'أحد ما عنده جوال؟ '),
-        open.map((team) => h('button', { class: `btn small team-btn ${team}`, onclick: () => send('host:hr-buzz', { team }) }, `${teamShort(team)} ضغط`))),
       h('div', { class: 'actions' },
         h('button', { class: 'btn', onclick: () => send('host:hr-new') }, icon('refresh-cw'), ' سؤال ثاني'),
         h('button', { class: 'btn ghost', onclick: () => send('host:hr-release') }, icon('undo-2'), ' رجوع للحروف'),
       ),
-      h('p', { class: 'hint center kbd-hint' }, 'N = سؤال ثاني'),
+      !auto ? h('p', { class: 'hint center kbd-hint' }, 'N = سؤال ثاني') : null,
     );
   }
   if (state.canUndo && phase !== 'answer') {
@@ -205,6 +245,7 @@ function renderRoundOver() {
   const last = Boolean(state.matchWinner);
   return h('main', { class: 'stage hr-stage' },
     h('div', { class: `verdict tc-verdict ${state.result.winner}` }, hrRoundTitle(state.result)),
+    hrLastEvent(state.lastEvent),
     scoreboardEl(state),
     h('div', { class: 'hr-main' }, hrBoard(state)),
     h('div', { class: 'actions' },
@@ -244,8 +285,8 @@ function render() {
     return;
   }
   // Redraw only when something on screen changed (not when a phone reconnects).
-  const key = JSON.stringify([state.phase, state.step, state.score, state.board, state.current, state.canUndo,
-    state.phase === 'final' && state.teams, prefs]);
+  const key = JSON.stringify([state.phase, state.step, state.score, state.board, state.current, state.lastEvent,
+    state.canUndo, state.settings, state.phase === 'final' && state.teams, prefs]);
   if ($('#hr-root')?.dataset.key === key) return;
   const main = SCREENS[state.phase]();
   main.id = 'hr-root';
