@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#150c2c">
 <meta name="description" content="ألعاب جماعية للشلة: كل واحد يلعب من جواله والشاشة الكبيرة تعرض اللعبة.">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
@@ -104,6 +106,8 @@
     </label>
     <button class="btn big" type="submit">ادخل</button>
   </form>
+
+  <p class="hint center"><a href="/privacy">سياسة الخصوصية</a></p>
 </main>
 <script>
   document.getElementById('join-form').addEventListener('submit', (e) => {
@@ -112,6 +116,9 @@
       .replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x0660).trim();
     if (code) location.href = '/play?room=' + encodeURIComponent(code);
   });
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
 </script>
 </body>
 </html>

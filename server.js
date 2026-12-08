@@ -60,6 +60,20 @@ app.get('/healthz', async (req, res) => {
     res.status(503).send('accounts unavailable');
   }
 });
+// Android Trusted Web Activity (Google Play) Digital Asset Links verification.
+app.get('/.well-known/assetlinks.json', (req, res) => {
+  const fingerprints = String(process.env.ANDROID_SHA256_CERT_FINGERPRINTS ?? '')
+    .split(',').map((s) => s.trim()).filter(Boolean);
+  if (!fingerprints.length) return res.json([]);
+  return res.json([{
+    relation: ['delegate_permission/common.handle_all_urls'],
+    target: {
+      namespace: 'android_app',
+      package_name: process.env.ANDROID_PACKAGE_NAME || 'com.alshilla.games',
+      sha256_cert_fingerprints: fingerprints,
+    },
+  }]);
+});
 
 /* ---------- «أضف أسئلة»: questions people send, approved by the owner ---------- */
 

@@ -44,7 +44,10 @@ async function copy(text, done = 'انتسخ') {
 }
 
 function nav() {
-  return h('nav', { class: 'landing-nav' }, h('a', { href: '/' }, '→ الصفحة الرئيسية'), h('a', { href: '/add' }, icon('pen-line'), ' أضف أسئلة للكل'));
+  return h('nav', { class: 'landing-nav' },
+    h('a', { href: '/' }, '→ الصفحة الرئيسية'),
+    h('a', { href: '/add' }, icon('pen-line'), ' أضف أسئلة للكل'),
+    h('a', { href: '/privacy' }, icon('shield'), ' سياسة الخصوصية'));
 }
 
 /* ---------- Log in / sign up ---------- */
@@ -279,6 +282,32 @@ function passwordSection() {
     }, 'غيّر'));
 }
 
+function deleteAccountSection() {
+  const pw = h('input', { type: 'password', autocomplete: 'current-password', placeholder: 'أكّد كلمة السر' });
+  return h('details', { class: 'card contrib-card' }, h('summary', {}, icon('trash-2'), ' حذف الحساب'),
+    h('p', { class: 'hint' }, 'حذف الحساب نهائي ولا يمكن التراجع عنه، ويمسح كل بنوكك وصورك وشللك وجلساتك فوراً.'),
+    h('label', { class: 'field' }, h('span', {}, 'كلمة السر'), pw),
+    h('button', {
+      type: 'button',
+      class: 'btn small danger',
+      onclick: async () => {
+        if (!pw.value) {
+          toast('اكتب كلمة السر أول');
+          return;
+        }
+        if (!confirm('متأكد تحذف حسابك وكل بياناتك نهائياً؟')) return;
+        try {
+          await api('/delete', { password: pw.value });
+          me = null;
+          toast('انحذف حسابك وكل بياناتك', 'ok');
+          renderAuth();
+        } catch (err) {
+          toast(err.message);
+        }
+      },
+    }, icon('trash-2'), ' احذف حسابي نهائياً'));
+}
+
 /* ---------- «👥 شللي» ---------- */
 
 const questionsText = (n) => (n === 1 ? 'سؤال واحد' : n === 2 ? 'سؤالين' : n <= 10 ? `${n} أسئلة` : `${n} سؤال`);
@@ -401,6 +430,7 @@ async function render() {
     groupsSection(),
     await connectionsSection(),
     passwordSection(),
+    deleteAccountSection(),
   ].filter(Boolean));
 }
 

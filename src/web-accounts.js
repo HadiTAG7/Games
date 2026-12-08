@@ -129,6 +129,17 @@ function accountRouter({ accountsReady, content, community, games = () => [] }) 
     return res.json({ ok: true });
   }));
 
+  router.post('/delete', mine(async (req, res, account) => {
+    if (!loginLimit(`delete:${req.ip}:${account.id}`)) return res.status(429).json({ error: 'محاولات كثير، جرّب بعد ربع ساعة' });
+    const found = await accounts.findAccount(account.username);
+    if (!found || !(await checkPassword(String(req.body?.password ?? ''), found.passwordHash))) {
+      return res.status(401).json({ error: 'كلمة السر غلط' });
+    }
+    await accounts.deleteAccount(account.id);
+    res.clearCookie(COOKIE, { path: '/' });
+    return res.json({ ok: true });
+  }));
+
   router.get('/banks', mine(async (req, res, account) => {
     const list = await accounts.listBanks(account.id);
     res.json({
