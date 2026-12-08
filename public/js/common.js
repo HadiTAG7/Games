@@ -52,6 +52,7 @@ const GAME_ICONS = {
   top10: 'list-ordered',
   faker: 'clapperboard',
   mystery: 'search',
+  scale: 'compass',
 };
 function gameLogo(id, size = '') {
   if (GAME_ICONS[id]) {

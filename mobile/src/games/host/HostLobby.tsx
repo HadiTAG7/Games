@@ -101,7 +101,7 @@ export function HostLobby({ state, info, act, serverUrl }: HostGameProps) {
               >
                 {m?.cover ? (
                   <Image
-                    source={{ uri: `${serverUrl.replace(/\/+$/, '')}${m.cover}` }}
+                    source={{ uri: `${serverUrl.replace(/\/+$/, '')}/covers/${g.id}.webp` }}
                     style={styles.gameThumb}
                     resizeMode="cover"
                   />

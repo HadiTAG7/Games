@@ -17,6 +17,7 @@ import {
   MafiaHost,
   MysteryHost,
   OutsiderHost,
+  ScaleHost,
   ScamHost,
   Top10Host,
   TruthHost,
@@ -25,6 +26,7 @@ import {
 import { FeudHost, LettersHost, SeenHost, TimeHost } from '../games/host/HostGamesTeam';
 
 const HOST_COMPONENTS: Record<string, React.ComponentType<any>> = {
+  scale: ScaleHost,
   mystery: MysteryHost,
   faker: FakerHost,
   top10: Top10Host,

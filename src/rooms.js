@@ -15,6 +15,7 @@ const { ScamGame } = require('./games/scam');
 const { Top10Game } = require('./games/top10');
 const { FakerGame } = require('./games/faker');
 const { MysteryGame } = require('./games/mystery');
+const { ScaleGame } = require('./games/scale');
 const herdViews = require('./games/herd-views');
 const timeViews = require('./games/time-views');
 const seenViews = require('./games/seen-views');
@@ -28,6 +29,7 @@ const scamViews = require('./games/scam-views');
 const top10Views = require('./games/top10-views');
 const fakerViews = require('./games/faker-views');
 const mysteryViews = require('./games/mystery-views');
+const scaleViews = require('./games/scale-views');
 const { normalizeAnswer } = require('./normalize');
 const { NightBoard, WIN_POINTS } = require('./night');
 const { GroupHistory, NO_HISTORY, nameKey, rankRows } = require('./groups');
@@ -52,6 +54,7 @@ const GAMES = {
   top10: { Game: Top10Game, views: top10Views, name: 'عدّدها', emoji: '🔟' },
   faker: { Game: FakerGame, views: fakerViews, name: 'الممثل', emoji: '🎬' },
   mystery: { Game: MysteryGame, views: mysteryViews, name: 'خمن المجهول', emoji: '🔍' },
+  scale: { Game: ScaleGame, views: scaleViews, name: 'المقياس', emoji: '🧭' },
 };
 
 const AVATAR_ICONS = ['ghost', 'bot', 'flame', 'rocket', 'crown', 'star', 'sparkles', 'gem', 'zap', 'heart', 'compass', 'dices'];
@@ -271,6 +274,7 @@ class Room {
     this.maybeCloseScamVote();
     this.maybeCloseFakerVote();
     this.maybeAdvanceMystery();
+    this.maybeAdvanceScale();
   }
 
   connect(playerId, socketId) {
@@ -300,6 +304,7 @@ class Room {
     this.maybeCloseScamVote();
     this.maybeCloseFakerVote();
     this.maybeAdvanceMystery();
+    this.maybeAdvanceScale();
   }
 
   isConnected(playerId) {
@@ -468,6 +473,21 @@ class Room {
     this.game.onDisconnect(new Set(this.connectedIds()));
   }
 
+  /* ---------- «المقياس» room rules ---------- */
+
+  scaleClue(playerId, clue) {
+    this.gameOf('scale').submitClue(playerId, clue);
+  }
+
+  scaleGuess(playerId, value) {
+    this.gameOf('scale').submitGuess(playerId, value, new Set(this.connectedIds()));
+  }
+
+  maybeAdvanceScale() {
+    if (this.gameType !== 'scale') return;
+    this.game.onDisconnect(new Set(this.connectedIds()));
+  }
+
   /** Adds a finished game to «بطل السهرة»; called on every change. */
   settleNight() {
     const done = this.night.settle(this.game);
@@ -529,12 +549,13 @@ class RoomManager {
    */
   constructor({
     categories = [], timeCategories = [], seenCategories = [], letters = [], outsiderCategories = [], feudQuestions = [],
-    whoCategories = [], truthCategories = [], top10Categories = [], fakerCategories = [], mysteryCategories = [], random = Math.random,
+    whoCategories = [], truthCategories = [], top10Categories = [], fakerCategories = [], mysteryCategories = [],
+    scaleCategories = [], random = Math.random,
   } = {}) {
     this.content = {
       herd: categories, time: timeCategories, seen: seenCategories, letters, outsider: outsiderCategories, feud: feudQuestions,
       who: whoCategories, truth: truthCategories, scam: outsiderCategories, top10: top10Categories, faker: fakerCategories,
-      mystery: mysteryCategories,
+      mystery: mysteryCategories, scale: scaleCategories,
     };
     this.random = random;
     this.rooms = new Map();

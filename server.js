@@ -36,6 +36,7 @@ const truthStatements = optional('data/truth.json', 'questions');
 const top10Lists = optional('data/top10.json', 'lists');
 const fakerCategories = optional('data/faker.json', 'categories');
 const mysteryCategories = optional('data/mystery.json', 'categories');
+const scaleCategories = optional('data/scale.json', 'categories');
 
 const PORT = Number(process.env.PORT) || 3000;
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '0.0.0.0']);
@@ -43,7 +44,7 @@ const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '0.0.0.0']);
 const rooms = new RoomManager({
   categories, timeCategories, seenCategories, letters, outsiderCategories, feudQuestions,
   whoCategories: whoCategories(whoQuestions), truthCategories: truthCategories(truthStatements),
-  top10Categories: top10Categories(top10Lists), fakerCategories, mysteryCategories,
+  top10Categories: top10Categories(top10Lists), fakerCategories, mysteryCategories, scaleCategories,
 });
 
 const app = express();
@@ -666,6 +667,11 @@ io.on('connection', (socket) => {
   hostAction('host:my-vote', (room, { step }) => my(room).openVote(step));
   hostAction('host:my-close-vote', (room, { step }) => my(room).closeVote(step));
 
+  // «المقياس»
+  const wl = (room) => room.gameOf('scale');
+  hostAction('host:wl-skip', (room, { step }) => wl(room).skipSpectrum(step));
+  hostAction('host:wl-reveal', (room, { step }) => wl(room).reveal(step));
+
   on('player:join', ({ code, name, playerId, resumeToken, avatar }) => {
     const room = rooms.get(code);
     if (!room) throw new GameError('ما لقينا الغرفة، تأكد من الرقم');
@@ -839,6 +845,24 @@ io.on('connection', (socket) => {
   on('player:my-vote', ({ target }) => {
     const room = currentRoom('player');
     room.mysteryVote(socket.data.playerId, target);
+    broadcast(room);
+  });
+
+  on('player:wl-clue', ({ clue }) => {
+    const room = currentRoom('player');
+    room.scaleClue(socket.data.playerId, clue);
+    broadcast(room);
+  });
+
+  on('player:wl-guess', ({ value }) => {
+    const room = currentRoom('player');
+    room.scaleGuess(socket.data.playerId, value);
+    broadcast(room);
+  });
+
+  on('player:wl-skip', ({ step } = {}) => {
+    const room = currentRoom('player');
+    room.gameOf('scale').skipSpectrum(step, socket.data.playerId);
     broadcast(room);
   });
 

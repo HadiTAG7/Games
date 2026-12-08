@@ -211,6 +211,12 @@ function quickAction() {
     if (p === 'reveal') return { label: 'الجولة الجاية', icon: 'play', run: () => rStep('host:next') };
   }
 
+  if (g === 'scale') {
+    if (p === 'clue') return { label: 'غيّر المقياس', icon: 'skip-forward', run: () => rStep('host:wl-skip') };
+    if (p === 'guess') return { label: 'اكشف المقياس', icon: 'eye', run: () => rStep('host:wl-reveal') };
+    if (p === 'reveal') return { label: 'الجولة الجاية', icon: 'play', run: () => rStep('host:next') };
+  }
+
   return null;
 }
 
@@ -354,6 +360,8 @@ function sheetControls() {
     }
   } else if (g === 'mystery' && ['answer', 'discuss'].includes(p)) {
     rows.push(h('button', { type: 'button', class: 'btn ghost', onclick: () => rStep('host:my-skip') }, icon('skip-forward'), ' تخطي السؤال (سؤال جديد)'));
+  } else if (g === 'scale' && p === 'guess') {
+    rows.push(h('button', { type: 'button', class: 'btn ghost', onclick: () => rStep('host:wl-skip') }, icon('skip-forward'), ' غيّر المقياس'));
   }
 
   return rows;

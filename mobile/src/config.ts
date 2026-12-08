@@ -1,4 +1,5 @@
 export type GameId =
+  | 'scale'
   | 'mystery'
   | 'faker'
   | 'top10'
@@ -30,6 +31,18 @@ export interface GameMeta {
 export const DEFAULT_SERVER_URL = 'https://herd-game-hf2y.onrender.com';
 
 export const GAME_CATALOG: GameMeta[] = [
+  {
+    id: 'scale',
+    name: 'المقياس',
+    tagline: 'تلميح واحد ومؤشر يختبر تفكيركم',
+    modeLabel: 'كل واحد لحاله',
+    countLabel: '150 مقياس',
+    icon: 'compass-outline',
+    accent: '#facc15',
+    bg: '#0d1230',
+    card: '#192252',
+    cover: true,
+  },
   {
     id: 'mystery',
     name: 'خمن المجهول',

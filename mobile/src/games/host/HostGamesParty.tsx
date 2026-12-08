@@ -794,6 +794,65 @@ export function MysteryHost({ state, act }: HostGameProps) {
   );
 }
 
+/* ---------- 10. «المقياس» Host ---------- */
+export function ScaleHost({ state, act }: HostGameProps) {
+  const { round, phase } = state;
+  const send = (ev: string) => act(ev, { step: state.step });
+  const accent = '#facc15';
+
+  if (phase === 'clue') {
+    return (
+      <View style={styles.wrap}>
+        <Card style={styles.centerCard}>
+          <Pill text={round.categoryName} color={accent} />
+          <Text style={styles.h1}>{round.psychic?.name} يكتب تلميحه…</Text>
+          <Text style={styles.h2}>«{round.left}» ↔ «{round.right}»</Text>
+        </Card>
+        <Button title="غيّر المقياس" variant="ghost" onPress={() => send('host:wl-skip')} />
+      </View>
+    );
+  }
+  if (phase === 'guess') {
+    return (
+      <View style={styles.wrap}>
+        <Card style={[styles.centerCard, { borderColor: accent, borderWidth: 1.5 }]}>
+          <Text style={styles.muted}>تلميح {round.psychic?.name}</Text>
+          <Text style={styles.question}>«{round.clue}»</Text>
+          <Text style={styles.muted}>«{round.left}» ↔ «{round.right}»</Text>
+          {round.endsAt ? <TimerBadge endsAt={round.endsAt} /> : null}
+          <Pill text={`ثبّت ${round.guessedCount} من ${round.guesserCount}`} />
+        </Card>
+        <Button title="اكشف المقياس الحين" variant="primary" accent={accent} size="lg" onPress={() => send('host:wl-reveal')} />
+        <Button title="غيّر المقياس" variant="ghost" onPress={() => send('host:wl-skip')} />
+      </View>
+    );
+  }
+  if (phase === 'reveal') {
+    return (
+      <View style={styles.wrap}>
+        <Card style={styles.centerCard}>
+          <Text style={styles.h1}>انكشف المقياس! (الهدف: {round.target}%)</Text>
+          <Text style={styles.muted}>«{round.left}» ↔ «{round.right}»</Text>
+        </Card>
+        <StandingsList rows={state.standings} />
+        <Button
+          title={state.roundNumber >= state.totalRounds ? 'النتيجة النهائية' : 'الجولة الجاية'}
+          variant="primary"
+          accent={accent}
+          size="lg"
+          onPress={() => send('host:next')}
+        />
+      </View>
+    );
+  }
+  return (
+    <View style={styles.wrap}>
+      <StandingsList rows={state.standings} showGain={false} />
+      <Button title="لعبة جديدة" variant="primary" size="lg" onPress={() => act('host:restart', {})} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   wrap: { gap: 12 },
   centerCard: { alignItems: 'center', gap: 10 },

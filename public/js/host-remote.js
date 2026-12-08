@@ -946,7 +946,42 @@ function rmMystery() {
   return [];
 }
 
-/* ---------- Final Screen (All 13 Games) ---------- */
+/* ---------- 14. Scale («المقياس») ---------- */
+
+function rmScale() {
+  const p = state.phase;
+  const r = state.round;
+  if (p === 'clue') {
+    return [
+      statusCard(`الجولة ${state.roundNumber} من ${state.totalRounds}`, `${r.psychic.name} يكتب تلميحه · «${r.left}» ↔ «${r.right}»`),
+      h('div', { class: 'rm-pad' },
+        h('button', { type: 'button', class: 'btn big', onclick: () => sendStep('host:wl-skip') }, icon('skip-forward'), ' غيّر المقياس')),
+    ];
+  }
+  if (p === 'guess') {
+    return [
+      statusCard(`تلميح ${r.psychic.name}: «${r.clue}»`, `${r.left} ↔ ${r.right}`, h('div', { class: 'rm-meta-row' },
+        h('span', { class: 'pill' }, `ثبّت ${r.guessedCount} من ${r.guesserCount}`),
+        timerEl(r.endsAt))),
+      h('div', { class: 'rm-pad' },
+        h('button', { type: 'button', class: 'btn primary big', onclick: () => sendStep('host:wl-reveal') }, icon('eye'), ' اكشف المقياس الحين'),
+        h('button', { type: 'button', class: 'btn big ghost', onclick: () => sendStep('host:wl-skip') }, icon('skip-forward'), ' غيّر المقياس'),
+      ),
+    ];
+  }
+  if (p === 'reveal') {
+    const last = state.roundNumber >= state.totalRounds;
+    return [
+      statusCard('انكشف المقياس!', r.aborted ? 'المرشد طلع' : `تلميح ${r.psychic.name}: «${r.clue}»`),
+      h('div', { class: 'rm-pad' },
+        h('button', { type: 'button', class: 'btn primary big', onclick: () => sendStep('host:next') },
+          last ? [icon('trophy'), ' النتيجة النهائية'] : [icon('play'), ' الجولة الجاية'])),
+    ];
+  }
+  return [];
+}
+
+/* ---------- Final Screen (All 14 Games) ---------- */
 
 function rmFinal() {
   const hasNight = state.night?.standings?.length > 0;
@@ -978,6 +1013,7 @@ const REMOTE_GAMES = {
   scam: rmScam,
   faker: rmFaker,
   mystery: rmMystery,
+  scale: rmScale,
 };
 
 function renderHostRemote() {
