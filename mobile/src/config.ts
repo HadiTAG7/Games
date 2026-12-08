@@ -78,7 +78,7 @@ export const GAME_CATALOG: GameMeta[] = [
     name: 'سين جيم',
     tagline: 'لوحة أسئلة ووسائل مساعدة وسرقة نقاط',
     modeLabel: 'فريقين',
-    countLabel: '1065 سؤال',
+    countLabel: '828 سؤال',
     icon: 'help-circle-outline',
     accent: '#4da3ff',
     bg: '#0b172c',
