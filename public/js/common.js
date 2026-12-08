@@ -50,6 +50,7 @@ const GAME_ICONS = {
   truth: 'circle-check-big',
   scam: 'fingerprint',
   top10: 'list-ordered',
+  faker: 'clapperboard',
 };
 function gameLogo(id, size = '') {
   return h('span', { class: `game-logo${size ? ` ${size}` : ''}`, 'data-theme': id }, icon(GAME_ICONS[id] ?? 'dices'));

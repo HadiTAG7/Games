@@ -34,6 +34,7 @@ const feudQuestions = optional('data/feud.json', 'questions');
 const whoQuestions = optional('data/who.json', 'questions');
 const truthStatements = optional('data/truth.json', 'questions');
 const top10Lists = optional('data/top10.json', 'lists');
+const fakerCategories = optional('data/faker.json', 'categories');
 
 const PORT = Number(process.env.PORT) || 3000;
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '0.0.0.0']);
@@ -41,7 +42,7 @@ const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '[::1]', '0.0.0.0']);
 const rooms = new RoomManager({
   categories, timeCategories, seenCategories, letters, outsiderCategories, feudQuestions,
   whoCategories: whoCategories(whoQuestions), truthCategories: truthCategories(truthStatements),
-  top10Categories: top10Categories(top10Lists),
+  top10Categories: top10Categories(top10Lists), fakerCategories,
 });
 
 const app = express();
@@ -635,6 +636,14 @@ io.on('connection', (socket) => {
   hostAction('host:t10-undo', (room, { step }) => t10(room).undo(step));
   hostAction('host:t10-end-round', (room, { step }) => t10(room).endRoundEarly(step));
 
+  // «الممثل»
+  const fk = (room) => room.gameOf('faker');
+  hostAction('host:fk-go', (room, { step }) => fk(room).startCountdown(step));
+  hostAction('host:fk-reveal', (room, { step }) => fk(room).revealPrompt(step));
+  hostAction('host:fk-vote', (room, { step }) => fk(room).openVote(step));
+  hostAction('host:fk-close', (room, { step }) => fk(room).closeVote(step));
+  hostAction('host:fk-next-task', (room, { step }) => fk(room).nextTask(step));
+
   on('player:join', ({ code, name, playerId, resumeToken }) => {
     const room = rooms.get(code);
     if (!room) throw new GameError('ما لقينا الغرفة، تأكد من الرقم');
@@ -753,6 +762,12 @@ io.on('connection', (socket) => {
   on('player:t10-lifeline', ({ name }) => {
     const room = currentRoom('player');
     room.gameOf('top10').useLifeline(socket.data.playerId, name);
+    broadcast(room);
+  });
+
+  on('player:fk-vote', ({ target }) => {
+    const room = currentRoom('player');
+    room.fakerVote(socket.data.playerId, target);
     broadcast(room);
   });
 

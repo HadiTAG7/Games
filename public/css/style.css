@@ -126,6 +126,14 @@
   --accent-ink: #231800;
   --watermark: url('/icons/list-ordered.svg');
 }
+[data-theme="faker"] {
+  --bg: #1e0a2e;
+  --glow1: #9333ea;
+  --glow2: #e11d48;
+  --muted: #e2c9f7;
+  --accent: #facc15;
+  --accent-ink: #261a00;
+}
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -2158,4 +2166,37 @@ button.ff-slot:hover { border-color: var(--accent); }
 @media (max-width: 640px) {
   .t10-board { grid-template-columns: 1fr; }
 }
+
+/* ---------- «الممثل» ---------- */
+.game-tile[data-theme="faker"] b, body[data-theme="faker"] .landing-intro h1 { view-transition-name: title-faker; }
+.fk-stage { gap: 14px; }
+.fk-type-badge {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  align-self: center; padding: 8px 18px; border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 18%, var(--card));
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  font-weight: 800; font-size: 16px; color: var(--accent);
+}
+.fk-big-icon {
+  display: grid; place-items: center; width: 92px; height: 92px; margin: 4px auto;
+  border-radius: 26px; background: color-mix(in srgb, var(--accent) 16%, var(--card));
+  border: 1px solid var(--line); color: var(--accent); font-size: 46px;
+}
+.fk-countdown .timer {
+  font-size: 56px; min-width: 110px; height: 110px;
+  display: grid; place-items: center; border-radius: 50%; margin: 8px auto;
+}
+.fk-prompt-card { text-align: center; border: 2px solid var(--accent); }
+.fk-card-prompt { font-size: 24px; line-height: 1.4; }
+.fk-tally {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; flex-direction: column; gap: 8px; width: 100%;
+}
+.fk-tally-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 14px; border-radius: 12px;
+  background: var(--card); border: 1px solid var(--line); font-weight: 700;
+}
+.fk-tally-row.accused { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--card)); }
+
 

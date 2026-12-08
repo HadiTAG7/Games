@@ -604,6 +604,108 @@ export function WhoHost({ state, act }: HostGameProps) {
   );
 }
 
+/* ---------- 8. «الممثل» Host ---------- */
+export function FakerHost({ state, act }: HostGameProps) {
+  const { round, phase } = state;
+  const send = (ev: string) => act(ev, { step: state.step });
+
+  if (phase === 'prompt') {
+    return (
+      <View style={styles.wrap}>
+        <Card style={styles.centerCard}>
+          <Pill text={round.categoryName} color="#facc15" />
+          <Text style={styles.h1}>اقرؤوا مهمتكم في الجوال!</Text>
+          <Text style={styles.muted}>{round.action}</Text>
+        </Card>
+        <Button title="عدّ تنازلي 3… 2… 1… نفّذ!" variant="primary" accent="#facc15" size="lg" onPress={() => send('host:fk-go')} />
+        <Button title="اكشف السؤال على طول" variant="ghost" onPress={() => send('host:fk-reveal')} />
+      </View>
+    );
+  }
+  if (phase === 'countdown') {
+    return (
+      <View style={styles.wrap}>
+        <Card style={styles.centerCard}>
+          <Pill text={round.categoryName} color="#facc15" />
+          <Text style={styles.h1}>استعدوا… نفّذوا مع بعض!</Text>
+          <TimerBadge endsAt={round.endsAt} />
+          <Text style={styles.muted}>{round.action}</Text>
+        </Card>
+        <Button title="اكشف السؤال الحين" variant="ghost" onPress={() => send('host:fk-reveal')} />
+      </View>
+    );
+  }
+  if (phase === 'discuss') {
+    return (
+      <View style={styles.wrap}>
+        <Card style={[styles.centerCard, { borderColor: '#facc15', borderWidth: 1.5 }]}>
+          <Pill text={round.categoryName} color="#facc15" />
+          <Text style={styles.muted}>المهمة كانت</Text>
+          <Text style={styles.question}>{round.prompt}</Text>
+        </Card>
+        <Button title="يلا نصوّت: مين الممثل؟" variant="primary" accent="#facc15" size="lg" onPress={() => send('host:fk-vote')} />
+      </View>
+    );
+  }
+  if (phase === 'vote') {
+    return (
+      <View style={styles.wrap}>
+        <Card style={styles.centerCard}>
+          <Text style={styles.muted}>{round.prompt}</Text>
+          <Text style={styles.h1}>صوّتوا من جوالاتكم: مين الممثل؟</Text>
+          <Pill text={`صوّت ${round.votedCount} من ${round.players.length}`} />
+        </Card>
+        <Button title="اقفل التصويت" variant="primary" size="lg" onPress={() => send('host:fk-close')} />
+      </View>
+    );
+  }
+  if (phase === 'taskResult') {
+    const res = round.lastResult;
+    return (
+      <View style={styles.wrap}>
+        <Banner
+          kind="bad"
+          text={
+            res?.accused
+              ? `${res.accused.name} أخذ الأغلبية… لكنه مو الممثل! الممثل لسا بينكم!`
+              : 'ما اتفقتوا على أغلبية! الممثل نجا هالمرة!'
+          }
+        />
+        <Button title="المهمة الجاية" variant="primary" accent="#facc15" size="lg" onPress={() => send('host:fk-next-task')} />
+      </View>
+    );
+  }
+  if (phase === 'roundOver') {
+    return (
+      <View style={styles.wrap}>
+        <Banner
+          kind={round.caught ? 'good' : 'bad'}
+          text={
+            round.aborted
+              ? 'الممثل طلع من الغرفة'
+              : round.caught
+                ? `كشفتوه! الممثل هو ${round.faker?.name}`
+                : `نجا الممثل! كان ${round.faker?.name}`
+          }
+        />
+        <StandingsList rows={state.standings} />
+        <Button
+          title={state.roundNumber >= state.totalRounds ? 'النتيجة النهائية' : 'الجولة الجاية'}
+          variant="primary"
+          size="lg"
+          onPress={() => send('host:next')}
+        />
+      </View>
+    );
+  }
+  return (
+    <View style={styles.wrap}>
+      <StandingsList rows={state.standings} showGain={false} />
+      <Button title="لعبة جديدة" variant="primary" size="lg" onPress={() => act('host:restart', {})} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   wrap: { gap: 12 },
   centerCard: { alignItems: 'center', gap: 10 },

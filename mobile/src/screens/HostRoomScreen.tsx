@@ -12,6 +12,7 @@ import { HostJoinInfo } from '../types';
 
 import { HostLobby } from '../games/host/HostLobby';
 import {
+  FakerHost,
   HerdHost,
   MafiaHost,
   OutsiderHost,
@@ -23,6 +24,7 @@ import {
 import { FeudHost, LettersHost, SeenHost, TimeHost } from '../games/host/HostGamesTeam';
 
 const HOST_COMPONENTS: Record<string, React.ComponentType<any>> = {
+  faker: FakerHost,
   top10: Top10Host,
   herd: HerdHost,
   outsider: OutsiderHost,

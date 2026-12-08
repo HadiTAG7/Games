@@ -13,6 +13,7 @@ const { WhoGame } = require('./games/who');
 const { TruthGame } = require('./games/truth');
 const { ScamGame } = require('./games/scam');
 const { Top10Game } = require('./games/top10');
+const { FakerGame } = require('./games/faker');
 const herdViews = require('./games/herd-views');
 const timeViews = require('./games/time-views');
 const seenViews = require('./games/seen-views');
@@ -24,6 +25,7 @@ const whoViews = require('./games/who-views');
 const truthViews = require('./games/truth-views');
 const scamViews = require('./games/scam-views');
 const top10Views = require('./games/top10-views');
+const fakerViews = require('./games/faker-views');
 const { normalizeAnswer } = require('./normalize');
 const { NightBoard, WIN_POINTS } = require('./night');
 const { GroupHistory, NO_HISTORY, nameKey, rankRows } = require('./groups');
@@ -46,6 +48,7 @@ const GAMES = {
   // «مين النصاب؟» plays «برا السالفة»'s words.
   scam: { Game: ScamGame, views: scamViews, name: 'مين النصاب؟', emoji: '🕵️' },
   top10: { Game: Top10Game, views: top10Views, name: 'عدّدها', emoji: '🔟' },
+  faker: { Game: FakerGame, views: fakerViews, name: 'الممثل', emoji: '🎬' },
 };
 
 function cleanName(name) {
@@ -242,6 +245,7 @@ class Room {
     this.maybeRevealWho();
     this.maybeRevealTruth();
     this.maybeCloseScamVote();
+    this.maybeCloseFakerVote();
   }
 
   connect(playerId, socketId) {
@@ -257,6 +261,7 @@ class Room {
     this.maybeRevealWho();
     this.maybeRevealTruth();
     this.maybeCloseScamVote();
+    this.maybeCloseFakerVote();
   }
 
   isConnected(playerId) {
@@ -399,6 +404,17 @@ class Room {
     if (this.game.allVoted(this.connectedIds())) this.game.closeVote();
   }
 
+  /* ---------- «الممثل» room rules ---------- */
+
+  fakerVote(playerId, target) {
+    this.gameOf('faker').vote(playerId, target, new Set(this.connectedIds()));
+  }
+
+  maybeCloseFakerVote() {
+    if (this.gameType !== 'faker') return;
+    this.game.onDisconnect(new Set(this.connectedIds()));
+  }
+
   /** Adds a finished game to «بطل السهرة»; called on every change. */
   settleNight() {
     const done = this.night.settle(this.game);
@@ -452,11 +468,11 @@ class RoomManager {
    */
   constructor({
     categories = [], timeCategories = [], seenCategories = [], letters = [], outsiderCategories = [], feudQuestions = [],
-    whoCategories = [], truthCategories = [], top10Categories = [], random = Math.random,
+    whoCategories = [], truthCategories = [], top10Categories = [], fakerCategories = [], random = Math.random,
   } = {}) {
     this.content = {
       herd: categories, time: timeCategories, seen: seenCategories, letters, outsider: outsiderCategories, feud: feudQuestions,
-      who: whoCategories, truth: truthCategories, scam: outsiderCategories, top10: top10Categories,
+      who: whoCategories, truth: truthCategories, scam: outsiderCategories, top10: top10Categories, faker: fakerCategories,
     };
     this.random = random;
     this.rooms = new Map();

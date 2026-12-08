@@ -23,8 +23,10 @@ import { LettersPlayer } from '../games/player/LettersPlayer';
 import { FeudPlayer } from '../games/player/FeudPlayer';
 import { SeenPlayer } from '../games/player/SeenPlayer';
 import { TimePlayer } from '../games/player/TimePlayer';
+import { FakerPlayer } from '../games/player/FakerPlayer';
 
 const PLAYER_COMPONENTS: Record<string, React.ComponentType<any>> = {
+  faker: FakerPlayer,
   top10: Top10Player,
   herd: HerdPlayer,
   outsider: OutsiderPlayer,

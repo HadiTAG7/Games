@@ -1,4 +1,5 @@
 export type GameId =
+  | 'faker'
   | 'top10'
   | 'herd'
   | 'time'
@@ -27,6 +28,17 @@ export interface GameMeta {
 export const DEFAULT_SERVER_URL = 'https://herd-game-hf2y.onrender.com';
 
 export const GAME_CATALOG: GameMeta[] = [
+  {
+    id: 'faker',
+    name: 'الممثل',
+    tagline: 'تأشير وأصابع وتعبير وجه… وواحد يمثّل!',
+    modeLabel: 'كل واحد لحاله',
+    countLabel: '150 مهمة',
+    icon: 'film-outline',
+    accent: '#facc15',
+    bg: '#1e0a2e',
+    card: '#32144b',
+  },
   {
     id: 'top10',
     name: 'عدّدها',
