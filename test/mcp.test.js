@@ -321,11 +321,13 @@ test('MCP: an AI app registers, the user allows it, links the conversation, and 
   // The party games: «المزاد» challenges, a «فزعة» scene and «صفّ الدلال» sets.
   const guide = (await client.callTool({ name: 'games_guide', arguments: {} })).content[0].text;
   for (const id of ['auction', 'fazaa', 'dallal']) assert.match(guide, new RegExp(`\\(game: ${id}\\)`));
+  const longOne = 'أشخاص وردت أسماؤهم في أحداث رحلة الإمام الحسين من المدينة إلى كربلاء';
   const auction = json(await client.callTool({ name: 'add_auction_challenges', arguments: {
-    link_id: link, bank_name: 'أنمي', challenges: ['شخصيات ون بيس', 'أنميات رياضية', 'مدن سعودية', 'أفلام غيبلي'],
+    link_id: link, bank_name: 'أنمي', challenges: ['شخصيات ون بيس', 'أنميات رياضية', 'مدن سعودية', 'أفلام غيبلي', 'ك'.repeat(101), longOne],
   } }));
-  assert.equal(auction.added, 3);
-  assert.deepEqual(auction.errors.map((e) => e.index), [2], 'a challenge the site already has is skipped');
+  assert.equal(auction.added, 4, 'a 68-character challenge fits');
+  assert.deepEqual(auction.errors.map((e) => e.index), [2, 4], 'one the site already has, and one too long, each on its own');
+  assert.match(auction.errors[1].error, /طويل/);
   assert.equal(auction.bank.playable, true);
   const scene = Array.from({ length: 9 }, (_, i) => ({ button: `غرض ${i}`, call: `هات غرض ${i}` }));
   const fazaa = json(await client.callTool({ name: 'add_fazaa_buttons', arguments: {
@@ -340,12 +342,13 @@ test('MCP: an AI app registers, the user allows it, links the conversation, and 
   } }));
   assert.equal(dallal.added, 1);
   assert.deepEqual(dallal.errors.map((e) => e.index), [1, 2], 'the same four again, and a set that repeats a name');
-  const wrongSize = await client.callTool({ name: 'add_dallal_sets', arguments: { link_id: link, bank_id: dallal.bank.id, sets: [['واحد', 'اثنين', 'ثلاثة']] } });
-  assert.equal(wrongSize.isError, true, 'a set is exactly four');
+  const wrongSize = json(await client.callTool({ name: 'add_dallal_sets', arguments: { link_id: link, bank_id: dallal.bank.id, sets: [['واحد', 'اثنين', 'ثلاثة'], ['شمال', 'جنوب', 'شرق', 'غرب']] } }));
+  assert.equal(wrongSize.added, 1, 'a set that is not four is reported on its own');
+  assert.match(wrongSize.errors[0].error, /أربع/);
 
   const list = json(await client.callTool({ name: 'list_my_banks', arguments: { link_id: link } }));
   assert.deepEqual(list.banks.map((b) => [b.game, b.name, b.count]), [
-    ['seen', 'دوري روشن', 6], ['time', 'صور', 15], ['auction', 'أنمي', 3], ['fazaa', 'كشتة', 9], ['dallal', 'شلتنا', 1],
+    ['seen', 'دوري روشن', 6], ['time', 'صور', 15], ['auction', 'أنمي', 4], ['fazaa', 'كشتة', 9], ['dallal', 'شلتنا', 2],
   ]);
   const bank = json(await client.callTool({ name: 'get_bank', arguments: { link_id: link, bank_id: seen.bank.id } }));
   const removed = json(await client.callTool({ name: 'remove_from_bank', arguments: { link_id: link, bank_id: seen.bank.id, item_ids: [bank.items[0].id] } }));

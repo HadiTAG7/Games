@@ -23,6 +23,12 @@ const need = (value, message) => {
   if (!value) throw new GameError(message);
   return value;
 };
+/** Required text that is refused, not cut, when it runs past max. */
+const fit = (raw, max, missing, label) => {
+  const text = need(custom.clean(raw, 1000), missing);
+  if (text.length > max) throw new GameError(`${label} طويل (${text.length} حرف، الحد ${max})`);
+  return text;
+};
 const picture = (input) => {
   const url = custom.clean(input.image_url ?? input.imageUrl, 2000);
   const base64 = typeof input.image_base64 === 'string' ? input.image_base64 : null;
@@ -226,7 +232,7 @@ const GAMES = {
     describe: 'The bank is a pack of «عدّد» challenges. Each item: { prompt } — a short Arabic category that players bid on naming as many of as they can aloud in 30 seconds, e.g. «أندية سعودية» or «أكلات تبدأ بحرف الميم». Write the category only: no question mark, no number and no answers. It needs at least 10 well-known answers that a host can judge on the spot (bids run from 1 to 30), so avoid categories that need looking up. Playable from 3 challenges; 10 or more is better.',
     paste: 'كل تحدّي في سطر (فئة يعدّدون منها بصوت عالي)\nأندية سعودية\nأكلات شعبية\nدول آسيوية',
     check(input) {
-      const prompt = need(custom.clean(input.prompt, 60), 'التحدّي ناقص');
+      const prompt = fit(input.prompt, 100, 'التحدّي ناقص', 'التحدّي');
       return { item: { prompt } };
     },
     dupKey: (item) => key(item.prompt),
@@ -243,8 +249,8 @@ const GAMES = {
     describe: 'The bank is one scene the group prepares together (كشتة, سفرة المطار, ليلة العيد…). Each item: { button, call } — button: the 1–2 word label on a phone button, a thing in the scene (e.g. «الحطب»); call: the short order another player shouts to get it pressed, 2–4 words naming what to do with that thing (e.g. «ولّع الحطب»). Players shout over each other, so every button and every call must be distinct and easy to tell apart by ear: no two buttons for the same thing, no near-synonyms. Each phone holds 3 buttons, so playable from 9 buttons (3 players); 24 or more covers 8 players without borrowing from the built-in scene.',
     paste: 'كل سطر: الزر | النداء\nالحطب | ولّع الحطب\nالخيمة | انصب الخيمة\nالشاهي | صبّ الشاهي',
     check(input) {
-      const button = need(custom.clean(input.button, 20), 'اسم الزر ناقص');
-      const call = need(custom.clean(input.call, 32), 'النداء ناقص');
+      const button = fit(input.button, 24, 'اسم الزر ناقص', 'اسم الزر');
+      const call = fit(input.call, 40, 'النداء ناقص', 'النداء');
       return { item: { button, call } };
     },
     dupKey: (item) => key(item.button),
@@ -264,8 +270,10 @@ const GAMES = {
     describe: 'Each item is one set of exactly four things the group lines up instead of the four coloured pots: { things: [four short names] }, e.g. the friends\' own names or four dishes. The game writes the clues itself («فهد قبل نورة مباشرة», «فهد بجانب ريم») and picks the hidden order at random, so there is no real-world order to get right. Names must be short (1–2 words), all different, and read naturally inside such a sentence. One set is used per round. Playable from 1 set; 5 or more gives a full game without repeats.',
     paste: 'كل سطر طقم من أربع أشياء بينها «|»\nفهد | نورة | سلمان | ريم\nكبسة | جريش | مندي | مطازيز',
     check(input) {
-      const things = (Array.isArray(input.things) ? input.things : []).map((t) => custom.clean(t, 16)).filter(Boolean);
+      const things = (Array.isArray(input.things) ? input.things : []).map((t) => custom.clean(t, 1000)).filter(Boolean);
       if (things.length !== DALLAL_PIECES) throw new GameError('الطقم لازم يكون أربع أشياء بالضبط');
+      const long = things.find((t) => t.length > 20);
+      if (long) throw new GameError(`«${long}» طويل (الحد 20 حرف)`);
       if (new Set(things.map(key)).size !== DALLAL_PIECES) throw new GameError('الأشياء الأربعة لازم تكون مختلفة');
       return { item: { things } };
     },

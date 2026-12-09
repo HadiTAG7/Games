@@ -28,6 +28,7 @@ const INSTRUCTIONS = [
   'The tools work straight away in the account that connected this app: do not ask the person to log in or open a link. Before the first change in a conversation, call check_link with no arguments and tell them which account you are saving to. Only if they say that is not their account, call link_account, show them the link_url, wait until they say they have logged in, call check_link with that link_id, then pass that link_id with every bank tool for the rest of the conversation. Call link_account at most once per conversation, and never reuse a link_id from another conversation.',
   'Call games_guide first to learn each game\'s format and rules. Before adding to an existing bank, call get_bank to avoid duplicates. Use search_media to find real YouTube audio clips, direct MP3 audio, or Wikimedia images — never guess media URLs from memory.',
   'Write in simple Saudi Arabic, keep answers short and unambiguous, and send items in batches of up to 200 (30 pictures, 15 direct audio clips).',
+  'A bad item comes back in errors with its index while the rest are saved: fix only those items and send them again. If a tool you need is missing from your tool list, tell the person to refresh the «ألعاب الشلة» connector in their app settings (or remove and re-add it), and give them the items in the account page paste format meanwhile.',
 ].join(' ');
 
 function guideText(baseUrl) {
@@ -93,7 +94,7 @@ const audioClip = {
 };
 
 function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
-  const server = new McpServer({ name: 'alab-al-shilla', title: 'ألعاب الشلة', version: '1.1.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'alab-al-shilla', title: 'ألعاب الشلة', version: '1.2.0' }, { instructions: INSTRUCTIONS });
   const run = (fn) => async (args) => {
     try {
       return text(await fn(args));
@@ -309,7 +310,7 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
   server.registerTool('add_auction_challenges', {
     title: 'أضف تحدّيات «المزاد»',
     description: 'Add challenges to a «المزاد» bank: categories players secretly bid on naming as many of as they can aloud in 30 seconds. Each is a short Arabic category with 10+ well-known answers the host can judge on the spot («أندية سعودية», «أكلات تبدأ بحرف الميم»): the category only, with no question mark, number or answers. Ready with 3+ challenges; 10+ is better. The room plays the bank\'s challenges before the site\'s own.',
-    inputSchema: { ...target, challenges: z.array(z.string().max(60)).min(1).max(banks.LIMITS.perCall) },
+    inputSchema: { ...target, challenges: z.array(z.string().max(300).describe('One category, up to 100 characters.')).min(1).max(banks.LIMITS.perCall) },
     annotations: write,
   }, add('auction', 'challenges', (challenges) => challenges.map((prompt) => ({ prompt }))));
 
@@ -319,8 +320,8 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
     inputSchema: {
       ...target,
       buttons: z.array(z.object({
-        button: z.string().max(20).describe('The 1–2 word label on the phone button: a thing in the scene, e.g. «الحطب».'),
-        call: z.string().max(32).describe('The short order shouted to get it pressed, 2–4 words about that thing, e.g. «ولّع الحطب».'),
+        button: z.string().max(300).describe('The 1–2 word label on the phone button (up to 24 characters): a thing in the scene, e.g. «الحطب».'),
+        call: z.string().max(300).describe('The short order shouted to get it pressed (up to 40 characters), 2–4 words about that thing, e.g. «ولّع الحطب».'),
       })).min(1).max(banks.LIMITS.perCall),
     },
     annotations: write,
@@ -331,7 +332,7 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
     description: 'Add sets to a «صفّ الدلال» bank. Each set is exactly four short, different names (the friends\' own names, four dishes, four cities…) that replace the four coloured pots for one round. The game picks the hidden order and writes the clues itself («فهد قبل نورة مباشرة»), so send only the names, with no order and no clues. Ready with 1+ set; 5+ gives a full game without repeats.',
     inputSchema: {
       ...target,
-      sets: z.array(z.array(z.string().max(16)).length(4).describe('Four short names (1–2 words each), all different.')).min(1).max(banks.LIMITS.perCall),
+      sets: z.array(z.array(z.string().max(300)).describe('Exactly four short names (1–2 words, up to 20 characters each), all different.')).min(1).max(banks.LIMITS.perCall),
     },
     annotations: write,
   }, add('dallal', 'sets', (sets) => sets.map((things) => ({ things }))));
