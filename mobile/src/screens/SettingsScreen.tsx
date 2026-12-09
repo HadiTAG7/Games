@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { Button, Card } from '../components/UI';
+import { MajlisControls } from '../components/Majlis';
 import { DEFAULT_SERVER_URL } from '../config';
 import { COLORS, FONTS } from '../theme';
 
@@ -35,6 +36,7 @@ export function SettingsScreen({
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll}>
+        <MajlisControls />
         <Card>
           <View style={styles.rowBetween}>
             <View style={{ flex: 1 }}>

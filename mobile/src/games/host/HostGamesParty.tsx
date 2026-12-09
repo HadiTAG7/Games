@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { RoomText as Text } from '../../components/Majlis';
 import { Ionicons } from '@expo/vector-icons';
 import { Banner, Button, Card, Pill, StandingsList, TimerBadge } from '../../components/UI';
 import { COLORS, FONTS } from '../../theme';

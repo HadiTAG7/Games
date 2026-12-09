@@ -43,7 +43,14 @@ if (remoteLink) {
   history.replaceState(null, '', location.pathname); // don't leave the host key in the address bar
 }
 /** Is this device acting as the host's remote control rather than the big TV screen? */
-const isRemote = () => Boolean(storage(REMOTE_KEY));
+const requestedRemote = Boolean(remoteLink && params.has('remote')) || Boolean(storage(REMOTE_KEY));
+const isRemote = () => info?.isRemote ?? requestedRemote;
+const majlis = Majlis.mount({ isTV: () => !isRemote() });
+let hostAttached = false;
+socket.on('disconnect', () => {
+  hostAttached = false;
+  majlis.update(null);
+});
 function exitRemote() {
   storage(REMOTE_KEY, null);
   storage(SESSION_KEY, null);
@@ -88,6 +95,7 @@ socket.on('connect', async () => {
   }
   if (!info || info.code !== res.code) renderedKey = null;
   info = res;
+  hostAttached = true;
   storage(SESSION_KEY, { code: res.code, hostToken: res.hostToken });
   render();
 });
@@ -96,6 +104,7 @@ socket.on('host:state', (next) => {
   const prev = state;
   state = next;
   syncClock(next.serverTime);
+  announceGamePick(prev, next);
   if (next.gameType !== 'seen' && typeof BlindAudio !== 'undefined') BlindAudio.stopAll();
   render();
   playSounds(prev, next);
@@ -113,6 +122,7 @@ async function act(event, payload) {
 
 function render() {
   if (!state || !info || state.code !== info.code) return;
+  majlis.update(hostAttached ? state : null);
   // A new phase or round slides in; switching games inside the lobby swaps instantly with no freeze.
   const scene = `${state.gameType}:${state.phase}:${state.roundNumber ?? ''}`;
   const prev = lastScene;
@@ -210,11 +220,18 @@ function drawRoom() {
   useTeamNames(state.settings?.teamNames);
   useAvatars(state.avatars);
 
+  if (state.gamePick) {
+    renderedKey = null;
+    app.replaceChildren(h('main', { class: 'narrow' }, gamePickCard(state, true, act)));
+    return;
+  }
+
   // Remote pad mode during active gameplay & final (unless host switched to Full Screen view).
   if (remote && state.phase !== 'lobby' && !remoteFullView && typeof window.renderHostRemote === 'function') {
     renderedKey = null;
     app.classList.add('calm');
     window.renderHostRemote();
+    if (state.phase === 'final') app.querySelector('main').append(gamePickCard(state, true, act));
     syncCrown(state.night, { onClose: () => act('host:night-crown', { on: false }) });
     return;
   }
@@ -237,6 +254,12 @@ function drawRoom() {
     if (state.phase === 'lobby') ui.updateLobby();
   }
   if (state.phase === 'lobby') attachLobbyAvatars();
+  if (['lobby', 'final'].includes(state.phase) && !app.querySelector('.game-pick-card')) {
+    const picker = app.querySelector('.game-picker');
+    const card = gamePickCard(state, true, act);
+    if (picker) picker.before(card);
+    else app.querySelector('main')?.append(card);
+  }
   const topbar = app.querySelector('.topbar');
   if (topbar) {
     if (!remote && info?.remoteQrSvg) {

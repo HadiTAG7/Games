@@ -1,0 +1,47 @@
+/* global h, emit, socket, toast, state, app, screenKey: writable, PLAY_GAMES */
+'use strict';
+(() => {
+  async function send(action, data = {}) {
+    const res = await emit(socket, 'player:party-action', { game: 'dallal', action, step: state.step, ...data });
+    if (!res.ok) toast(res.error);
+  }
+
+  function row(pots, editing = false) {
+    return h('ol', { style: 'list-style:none;padding:0;display:grid;gap:.45rem' }, pots.map((p, i) => {
+      const move = (direction, label, disabled) => h('button', {
+        type: 'button', class: 'btn ghost small', disabled: disabled || state.round.paused,
+        'aria-label': `${label} الدلّة ${p.name}`, onclick: () => send('move', { id: p.id, direction }),
+      }, label);
+      return h('li', { class: 'card', style: `display:flex;align-items:center;gap:.6rem;padding:.65rem;border-inline-start:.3rem solid ${p.color}` },
+        h('b', {}, i + 1), h('b', { style: `flex:1;color:${p.color}` }, p.symbol, ' ', p.name),
+        editing ? [move(-1, 'قدّم', i === 0), move(1, 'أخّر', i === pots.length - 1)] : null);
+    }));
+  }
+
+  function content() {
+    const { phase, round: r, me } = state;
+    if (phase === 'lobby') return [h('h1', {}, `حيّاك ${me.name}`),
+      h('p', {}, 'إذا بدأ المضيف بتوصلك قرينتك هنا. شاركها بصوتك مع الشلة عشان تصفّون الدلال الأربع.')];
+    if (phase === 'final') return [h('h1', {}, 'نتيجة الشلة'), h('h2', {}, `حلّيتوا ${state.solved} من ${state.completed} جولات مكتملة`)];
+    if (phase === 'reveal') return [h('h1', {}, r.won ? 'صح عليكم! صفّيتوها' : 'راحت هالجولة'),
+      h('h2', {}, 'الصف الصحيح'), row(r.solution), r.won ? null : [h('h2', {}, 'الصف اللي سلّمتوه'), row(r.order)],
+      h('p', { class: 'hint' }, 'انتظر المضيف يكمّل')];
+    return [h('section', { class: 'card' }, h('h2', {}, 'قرينتك الخاصة'),
+      r.paused ? h('p', {}, 'بانتظار لاعب ثانٍ يكمل معك') : me.clues.map(c => h('p', { class: 'question' }, c))),
+      h('h2', {}, 'صفّ الشلة'), row(r.order, true),
+      h('p', { class: 'hint' }, 'أي حركة تغيّر الصف وتلغي الموافقات السابقة.'),
+      h('p', { 'aria-live': 'polite' }, `وافق ${r.agreedCount} من ${r.activeCount}`),
+      h('button', { type: 'button', class: 'btn primary big', disabled: r.paused,
+        'aria-pressed': String(me.agreed), onclick: () => send('agree', { agree: !me.agreed }) }, me.agreed ? 'تراجع عن موافقتي' : 'موافق على هذا الصف'),
+      r.canSubmit ? h('button', { type: 'button', class: 'btn good big', onclick: () => send('submit') }, 'سلّموا الصف النهائي') : null];
+  }
+
+  function render() {
+    screenKey = 'dallal';
+    app.replaceChildren(h('header', { class: 'topbar' }, h('div', { class: 'brand' }, 'صفّ الدلال'),
+      state.round ? h('div', { class: 'pill' }, `جولة ${state.roundNumber} من ${state.totalRounds}`) : null, h('div', { class: 'pill' }, state.me.name)),
+    h('main', { class: 'stage narrow' }, content()));
+  }
+
+  PLAY_GAMES.dallal = { render, won: s => s.me.score > 0 };
+})();

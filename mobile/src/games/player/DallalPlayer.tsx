@@ -1,0 +1,70 @@
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { RoomText as Text } from '../../components/Majlis';
+import { Banner, Button, Card, Pill } from '../../components/UI';
+import { COLORS, FONTS } from '../../theme';
+import type { PlayerGameProps } from './Top10Player';
+
+type Pot = { id: string; color: string; name: string; symbol: string };
+type Move = (id: string, direction: number) => void;
+
+function PotRow({ pots, move, paused }: { pots: Pot[]; move?: Move; paused?: boolean }) {
+  return <View style={styles.list}>{pots.map((pot, i) => (
+    <View key={pot.id} style={[styles.slot, { borderStartColor: pot.color }]}>
+      <Text style={styles.index}>{i + 1}</Text>
+      <Text style={[styles.name, { color: pot.color }]}>{pot.symbol} {pot.name}</Text>
+      {move && <>
+        <Button title="قدّم" size="sm" disabled={paused || i === 0} onPress={() => move(pot.id, -1)} />
+        <Button title="أخّر" size="sm" disabled={paused || i === pots.length - 1} onPress={() => move(pot.id, 1)} />
+      </>}
+    </View>
+  ))}</View>;
+}
+
+export function DallalRound({ state, move, agree, submit }: {
+  state: any; move: Move; agree?: (value: boolean) => void; submit: () => void;
+}) {
+  const { round, phase, me } = state;
+  if (phase === 'lobby') return <Card><Text style={styles.heading}>حيّاك {me?.name}</Text>
+    <Text style={styles.body}>إذا بدأ المضيف بتوصلك قرينتك هنا. اقرأها للشلة عشان تصفّون الدلال الأربع.</Text></Card>;
+  if (phase === 'final') return <Card><Text style={styles.heading}>نتيجة الشلة</Text>
+    <Text style={styles.body}>حلّيتوا {state.solved} من {state.completed} جولات مكتملة</Text></Card>;
+  if (phase === 'reveal') return <View style={styles.list}>
+    <Banner kind={round.won ? 'good' : 'bad'} text={round.won ? 'صح عليكم! صفّيتوها' : 'راحت هالجولة'} />
+    <Text style={styles.heading}>الصف الصحيح</Text><PotRow pots={round.solution} />
+    {!round.won && <><Text style={styles.heading}>الصف اللي سلّمتوه</Text><PotRow pots={round.order} /></>}
+    <Card><Text style={styles.heading}>قرائن الجولة</Text>
+      {round.clues.map((c: string) => <Text key={c} style={styles.body}>{c}</Text>)}</Card>
+  </View>;
+  return <View style={styles.list}>
+    <Pill text={`جولة ${round.number} من ${round.total}`} />
+    {agree && <Card><Text style={styles.heading}>قرينتك الخاصة</Text>
+      {me.clues.map((c: string) => <Text key={c} style={styles.body}>{c}</Text>)}</Card>}
+    <Text style={styles.heading}>صفّ الشلة</Text>
+    <PotRow pots={round.order} move={move} paused={round.paused} />
+    <Text style={styles.body}>{round.paused ? 'بانتظار لاعب ثانٍ يكمل الصف' : `وافق ${round.agreedCount} من ${round.activeCount}`}</Text>
+    <Text style={styles.small}>أي حركة تغيّر الصف وتلغي الموافقات السابقة.</Text>
+    {agree && <Button title={me.agreed ? 'تراجع عن موافقتي' : 'موافق على هذا الصف'} variant={me.agreed ? 'default' : 'primary'}
+      disabled={round.paused} onPress={() => agree(!me.agreed)} />}
+    <Button title="سلّموا الصف النهائي" variant="primary" disabled={!round.canSubmit} onPress={submit} />
+  </View>;
+}
+
+export function DallalPlayer({ state, emit, toast }: PlayerGameProps) {
+  const send = async (action: string, fields = {}) => {
+    const res = await emit('player:party-action', { game: 'dallal', action, step: state.step, ...fields });
+    if (!res.ok) toast(res.error || 'تعذّر تنفيذ الإجراء');
+  };
+  return <DallalRound state={state} move={(id, direction) => send('move', { id, direction })}
+    agree={agree => send('agree', { agree })} submit={() => send('submit')} />;
+}
+
+const styles = StyleSheet.create({
+  list: { gap: 9 },
+  slot: { flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8, borderRadius: 12, borderStartWidth: 4, backgroundColor: 'rgba(255,255,255,.07)' },
+  index: { color: COLORS.muted, fontFamily: FONTS.bold, fontSize: 16 },
+  name: { flex: 1, fontFamily: FONTS.bold, fontSize: 17, textAlign: 'right' },
+  heading: { color: COLORS.text, fontFamily: FONTS.extraBold, fontSize: 22, textAlign: 'right' },
+  body: { color: COLORS.text, fontFamily: FONTS.medium, fontSize: 17, textAlign: 'right', lineHeight: 28 },
+  small: { color: COLORS.muted, fontFamily: FONTS.medium, fontSize: 14, textAlign: 'right' },
+});

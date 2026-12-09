@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { RoomText as Text } from '../../components/Majlis';
 import { Ionicons } from '@expo/vector-icons';
 import { Banner, Button, Card, Pill, TeamScoreboard, TimerBadge } from '../../components/UI';
 import { COLORS, FONTS } from '../../theme';
@@ -280,7 +281,7 @@ export function SeenHost({ state, act }: HostGameProps) {
         <Banner kind="info" text={phase === 'steal' ? `فرصة سرقة لـ${teamLabel(active, names)}` : `${teamLabel(active, names)} يجاوب`} />
         <TimerBadge endsAt={current.endsAt} />
         <Card style={styles.centerCard}>
-          <Text style={styles.question}>{current.question}</Text>
+          <Text style={styles.question}>{typeof current.question === 'string' ? current.question : current.question?.q}</Text>
           <Pressable onPress={() => setShowAns((v) => !v)} style={styles.ansBox}>
             <Text style={styles.muted}>{showAns ? 'الجواب' : 'اضغط لكشف الجواب'}</Text>
             {showAns ? <Text style={styles.ansText}>{current.answer}</Text> : null}

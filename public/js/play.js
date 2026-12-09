@@ -21,6 +21,7 @@ let screenKey = ''; // the game screens use this to skip redraws that change not
 let lastScene = null; // "game:phase:round", or 'join': a new one slides in
 
 connectionBanner(socket);
+Majlis.mount();
 sfx.dock();
 
 socket.on('connect', () => {
@@ -34,6 +35,7 @@ socket.on('player:state', (next) => {
   const prev = state;
   state = next;
   syncClock(next.serverTime);
+  announceGamePick(prev, next);
   render();
   playSounds(prev, next);
 });
@@ -218,6 +220,14 @@ function drawGame() {
   useTeamNames(state.settings?.teamNames);
   useAvatars(state.avatars);
   window.syncPlayRemote?.(state.code);
+  if (state.gamePick) {
+    screenKey = '';
+    app.replaceChildren(h('main', { class: 'narrow' }, gamePickCard(state, false, async (event, payload) => {
+      const res = await emit(socket, event, payload);
+      if (!res.ok) toast(res.error);
+    }), leaveButton));
+    return;
+  }
   ui.render();
   if (!leaveButton.isConnected) app.querySelector('.topbar').append(leaveButton);
   placeNightMe();

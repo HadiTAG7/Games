@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { MajlisControls, RoomText as Text, useMajlis } from '../components/Majlis';
 import { Socket } from 'socket.io-client';
 import { Ionicons } from '@expo/vector-icons';
 import { Banner, Button, Card, NightCrownModal, Pill } from '../components/UI';
@@ -11,6 +12,7 @@ import { fetchRoomGroupNames } from '../lib/api';
 import { toLatinDigits } from '../lib/format';
 import { haptics } from '../lib/haptics';
 import { PlayerSession } from '../types';
+import { GamePickCard, useGamePickResult } from '../components/GamePickCard';
 
 import { Top10Player } from '../games/player/Top10Player';
 import { HerdPlayer } from '../games/player/HerdPlayer';
@@ -27,7 +29,14 @@ import { FakerPlayer } from '../games/player/FakerPlayer';
 import { MysteryPlayer } from '../games/player/MysteryPlayer';
 import { ScalePlayer } from '../games/player/ScalePlayer';
 
+import { FazaaPlayer } from '../games/player/FazaaPlayer';
+import { DallalPlayer } from '../games/player/DallalPlayer';
+import { AuctionPlayer } from '../games/player/AuctionPlayer';
+
 const PLAYER_COMPONENTS: Record<string, React.ComponentType<any>> = {
+  fazaa: FazaaPlayer,
+  dallal: DallalPlayer,
+  auction: AuctionPlayer,
   scale: ScalePlayer,
   mystery: MysteryPlayer,
   faker: FakerPlayer,
@@ -61,7 +70,9 @@ export function PlayerRoomScreen({
   const [name, setName] = useState('');
   const [groupNames, setGroupNames] = useState<string[]>([]);
   const [session, setSession] = useState<PlayerSession | null>(null);
+  const sessionRef = useRef<PlayerSession | null>(null);
   const [state, setState] = useState<any>(null);
+  useGamePickResult(state, toast);
   const [error, setError] = useState('');
   const [joining, setJoining] = useState(false);
 
@@ -80,6 +91,7 @@ export function PlayerRoomScreen({
     if (!res.ok) {
       if (saved) await savePlayerSession(null, roomCode);
       setSession(null);
+      sessionRef.current = null;
       setError(res.error || 'ما قدرنا ندخل الغرفة');
       haptics.error();
       return;
@@ -91,6 +103,7 @@ export function PlayerRoomScreen({
       name: res.name,
     };
     setSession(nextSession);
+    sessionRef.current = nextSession;
     await savePlayerSession(nextSession);
     await setLastPlayerName(res.name);
     haptics.success();
@@ -116,9 +129,9 @@ export function PlayerRoomScreen({
 
     socket.on('connect', async () => {
       setConnected(true);
-      const targetCode = session?.code || initialCode;
+      const targetCode = sessionRef.current?.code || initialCode;
       if (/^\d{4}$/.test(targetCode)) {
-        const saved = session || (await getPlayerSession(targetCode));
+        const saved = sessionRef.current || (await getPlayerSession(targetCode));
         if (saved) {
           await joinRoom(targetCode, saved.name, saved);
         }
@@ -134,7 +147,8 @@ export function PlayerRoomScreen({
 
     socket.on('player:kicked', async () => {
       haptics.error();
-      await savePlayerSession(null, code);
+      await savePlayerSession(null, sessionRef.current?.code || code);
+      sessionRef.current = null;
       setSession(null);
       setState(null);
       setError('المضيف طلعك من الغرفة');
@@ -166,11 +180,12 @@ export function PlayerRoomScreen({
   };
 
   const theme = themeForGame(state?.gameType);
+  const { contrast } = useMajlis();
   const meta = state?.gameType ? GAME_BY_ID[state.gameType] : null;
   const GameComponent = state?.gameType ? PLAYER_COMPONENTS[state.gameType] : null;
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.bg }]}>
+    <View style={[styles.root, { backgroundColor: contrast ? '#090a0e' : theme.bg }]}>
       {/* Topbar */}
       <View style={styles.topbar}>
         <Button
@@ -191,6 +206,7 @@ export function PlayerRoomScreen({
       {!connected ? <Banner kind="bad" icon="cloud-offline-outline" text="انقطع الاتصال… جاري المحاولة" /> : null}
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <MajlisControls />
         {!session || !state ? (
           <Card style={styles.joinCard}>
             <Text style={styles.h1}>ادخل الغرفة</Text>
@@ -238,6 +254,12 @@ export function PlayerRoomScreen({
               onPress={() => joinRoom(code, name.trim())}
             />
           </Card>
+        ) : state.gamePick ? (
+          <GamePickCard poll={state.gamePick} send={async (event, payload) => {
+            const result = await emit(event, payload);
+            if (!result.ok && result.error) toast(result.error);
+            return result;
+          }} />
         ) : GameComponent ? (
           <GameComponent
             state={state}

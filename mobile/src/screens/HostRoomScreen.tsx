@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, ScrollView, StyleSheet, View } from 'react-native';
+import { MajlisControls, RoomText as Text, useMajlis, usePublicNarration } from '../components/Majlis';
 import { Socket } from 'socket.io-client';
 import QRCode from 'react-native-qrcode-svg';
 import { Banner, Button, Card, NightCrownModal, Pill } from '../components/UI';
@@ -9,6 +10,7 @@ import { createRoomSocket, emitAck, syncClock } from '../lib/socket';
 import { getHostSession, saveHostSession } from '../lib/storage';
 import { haptics } from '../lib/haptics';
 import { HostJoinInfo } from '../types';
+import { GamePickCard, useGamePickResult } from '../components/GamePickCard';
 
 import { HostLobby } from '../games/host/HostLobby';
 import {
@@ -25,7 +27,14 @@ import {
 } from '../games/host/HostGamesParty';
 import { FeudHost, LettersHost, SeenHost, TimeHost } from '../games/host/HostGamesTeam';
 
+import { FazaaHost } from '../games/host/FazaaHost';
+import { DallalHost } from '../games/host/DallalHost';
+import { AuctionHost } from '../games/host/AuctionHost';
+
 const HOST_COMPONENTS: Record<string, React.ComponentType<any>> = {
+  fazaa: FazaaHost,
+  dallal: DallalHost,
+  auction: AuctionHost,
   scale: ScaleHost,
   mystery: MysteryHost,
   faker: FakerHost,
@@ -59,8 +68,12 @@ export function HostRoomScreen({
   const [connected, setConnected] = useState(false);
   const [info, setInfo] = useState<HostJoinInfo | null>(null);
   const [state, setState] = useState<any>(null);
+  useGamePickResult(state, toast);
   const [remoteModal, setRemoteModal] = useState(false);
-  const isRemote = Boolean(remoteConnect);
+  const isRemote = info?.isRemote ?? Boolean(remoteConnect);
+  const { contrast } = useMajlis();
+  const publicScreen = connected && !isRemote && state?.code === info?.code && !state?.night?.crowned && !state?.gamePick;
+  const notice = usePublicNarration(info?.code, publicScreen ? state?.publicPrompt : null);
 
   const act = async (event: string, payload?: Record<string, any>) => {
     const res = await emitAck(socketRef.current, event, payload);
@@ -74,12 +87,12 @@ export function HostRoomScreen({
   useEffect(() => {
     const socket = createRoomSocket(serverUrl);
     socketRef.current = socket;
+    let currentHost: { code: string; hostToken: string } | null = remoteConnect ?? null;
 
     socket.on('connect', async () => {
-      setConnected(true);
       let res: any = null;
-      if (remoteConnect) {
-        res = await emitAck(socket, 'host:resume', remoteConnect);
+      if (currentHost) {
+        res = await emitAck(socket, 'host:resume', currentHost);
       } else if (!initialGame) {
         const saved = await getHostSession();
         if (saved && !saved.remote) {
@@ -100,11 +113,14 @@ export function HostRoomScreen({
       }
       setInfo({
         code: res.code,
+        isRemote: res.isRemote ?? Boolean(remoteConnect),
         hostToken: res.hostToken,
         joinUrl: res.joinUrl,
         remoteUrl: res.remoteUrl,
       });
-      await saveHostSession({ code: res.code, hostToken: res.hostToken, remote: isRemote });
+      setConnected(true);
+      currentHost = { code: res.code, hostToken: res.hostToken };
+      await saveHostSession({ code: res.code, hostToken: res.hostToken, remote: res.isRemote ?? Boolean(remoteConnect) });
     });
 
     socket.on('disconnect', () => setConnected(false));
@@ -136,7 +152,7 @@ export function HostRoomScreen({
   const GameComponent = state?.gameType ? HOST_COMPONENTS[state.gameType] : null;
 
   return (
-    <View style={[styles.root, { backgroundColor: theme.bg }]}>
+    <View style={[styles.root, { backgroundColor: contrast ? '#090a0e' : theme.bg }]}>
       <View style={styles.topbar}>
         <Button
           size="sm"
@@ -165,15 +181,20 @@ export function HostRoomScreen({
       {!connected ? <Banner kind="bad" icon="cloud-offline-outline" text="انقطع الاتصال… جاري المحاولة" /> : null}
 
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+        <MajlisControls host={!isRemote} />
+        {notice ? <Banner text={notice} /> : null}
         {!state || !info ? (
           <Card style={styles.center}>
             <Text style={styles.muted}>جاري فتح الغرفة…</Text>
           </Card>
+        ) : state.gamePick ? (
+          <GamePickCard poll={state.gamePick} host send={act} />
         ) : state.phase === 'lobby' ? (
           <HostLobby state={state} info={info} act={act} serverUrl={serverUrl} isRemote={isRemote} />
         ) : GameComponent ? (
           <GameComponent state={state} info={info} act={act} serverUrl={serverUrl} isRemote={isRemote} />
         ) : null}
+        {info && state?.phase === 'final' && !state.gamePick && <GamePickCard host send={act} />}
       </ScrollView>
 
       {/* Remote Host QR Modal */}

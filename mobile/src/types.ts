@@ -12,6 +12,7 @@ export interface HostSession {
 }
 
 export interface HostJoinInfo {
+  isRemote?: boolean;
   code: string;
   hostToken: string;
   joinUrl: string;

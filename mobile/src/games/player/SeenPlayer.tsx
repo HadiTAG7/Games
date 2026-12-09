@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { RoomText as Text } from '../../components/Majlis';
 import { Ionicons } from '@expo/vector-icons';
 import { Banner, Card, Pill, TeamScoreboard, TimerBadge } from '../../components/UI';
 import { COLORS, FONTS } from '../../theme';
@@ -74,7 +75,7 @@ export function SeenPlayer({ state }: PlayerGameProps) {
         <TimerBadge endsAt={current?.endsAt} />
         <Card style={styles.centerCard}>
           <Pill text={`${current.category?.name} · ${current.value}`} />
-          <Text style={styles.question}>{current.question}</Text>
+          <Text style={styles.question}>{typeof current.question === 'string' ? current.question : current.question?.q}</Text>
         </Card>
         <TeamScoreboard score={state.score} teamNames={names} myTeam={team} />
       </View>

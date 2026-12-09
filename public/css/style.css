@@ -142,6 +142,27 @@
   --accent: #2dd4bf;
   --accent-ink: #042522;
 }
+[data-theme="fazaa"] {
+  --bg: #082924;
+  --glow1: #135d55;
+  --glow2: #123f42;
+  --accent: #5eead4;
+  --accent-ink: #082924;
+}
+[data-theme="dallal"] {
+  --bg: #2c1b12;
+  --glow1: #79492c;
+  --glow2: #523525;
+  --accent: #fcd68d;
+  --accent-ink: #2c1b12;
+}
+[data-theme="auction"] {
+  --bg: #300f23;
+  --glow1: #76264a;
+  --glow2: #491b3b;
+  --accent: #fda4af;
+  --accent-ink: #300f23;
+}
 [data-theme="scale"] {
   --bg: #0d1230;
   --glow1: #4f46e5;
@@ -965,6 +986,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .standings .rank { width: 32px; text-align: center; font-weight: 800; font-size: 18px; }
 .standings .name { flex: 1; font-weight: 700; }
 .standings .gain { color: var(--good); font-weight: 700; }
+.standings .gain.loss { color: var(--bad); }
 .standings .score { font-size: 22px; font-weight: 800; min-width: 40px; text-align: center; }
 details.card summary { cursor: pointer; font-weight: 700; }
 details.card[open] summary { margin-bottom: 10px; }
@@ -3190,3 +3212,10 @@ body.has-play-remote .sound-dock {
 .bank-audio-adder {
   margin: 10px 0;
 }
+.game-pick-card { display: grid; gap: .75rem; }
+.game-pick-card h1, .game-pick-card h2, .game-pick-card p { margin: 0; }
+.game-pick-card .actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.game-pick-options { display: grid; gap: .55rem; }
+.game-pick-options > * { display: flex; align-items: center; gap: .65rem; padding: .75rem; }
+.game-pick-options .pill { margin-inline-start: auto; }
+.game-pick-row { border: 1px solid var(--line); border-radius: .8rem; }

@@ -3,12 +3,12 @@ import {
   Modal,
   Pressable,
   StyleSheet,
-  Text,
   TextStyle,
   View,
   ViewStyle,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { RoomText as Text, useMajlis } from './Majlis';
 import { COLORS, FONTS } from '../theme';
 import { secondsLeft } from '../lib/socket';
 import { haptics } from '../lib/haptics';
@@ -45,8 +45,10 @@ export function Card({
   style?: ViewStyle | ViewStyle[];
   bg?: string;
 }) {
+  const { contrast } = useMajlis();
   return (
-    <View style={[styles.card, bg ? { backgroundColor: bg } : null, style]}>
+    <View style={[styles.card, bg ? { backgroundColor: bg } : null, style,
+      contrast && { backgroundColor: '#15161b', borderColor: '#969ba7' }]}>
       {children}
     </View>
   );
@@ -71,6 +73,7 @@ export function Button({
   style?: ViewStyle | ViewStyle[];
   accent?: string;
 }) {
+  const { contrast } = useMajlis();
   const bg =
     variant === 'primary'
       ? accent || COLORS.accent
@@ -86,10 +89,10 @@ export function Button({
                 ? 'transparent'
                 : 'rgba(255,255,255,0.12)';
   const fg =
-    variant === 'primary' || variant === 'good'
+    variant === 'primary' || variant === 'good' || (contrast && ['red', 'blue', 'danger'].includes(variant))
       ? COLORS.accentInk
       : COLORS.text;
-  const borderColor = variant === 'ghost' ? COLORS.border : 'transparent';
+  const borderColor = contrast ? '#969ba7' : variant === 'ghost' ? COLORS.border : 'transparent';
 
   return (
     <Pressable
@@ -220,7 +223,7 @@ export function StandingsList({
               {row.name}
             </Text>
             {showGain && row.gained ? (
-              <Text style={styles.standingGain}>+{row.gained}</Text>
+              <Text style={[styles.standingGain, row.gained < 0 && { color: COLORS.bad }]}>{row.gained > 0 ? '+' : ''}{row.gained}</Text>
             ) : null}
             <Text style={styles.standingScore}>{row.score}</Text>
           </View>

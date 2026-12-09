@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102d26">
+<meta name="description" content="جهّزوا العزيمة من جوالاتكم. كل طلب عند لاعب وزرّه عند لاعب ثاني. نادوا على الشلة قبل انتهاء الدقيقة.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="/css/style.css">
+<title>فزعة · ألعاب الشلة</title>
+<style>
+  .fz-phones { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 1rem; margin: 0; }
+  .fz-phone { min-height: 13rem; border: 2px solid var(--line); border-radius: 1.6rem; padding: 1rem; background: var(--card); display: flex; flex-direction: column; justify-content: center; gap: .7rem; text-align: center; }
+  .fz-phone small { color: var(--muted); }
+  .fz-phone strong { color: var(--accent); font-size: 1.5rem; }
+  .fz-phone span { padding: .4rem; border: 1px solid var(--line); border-radius: .6rem; }
+  .fz-phone .fz-hit { color: var(--good); border-color: currentColor; }
+</style>
+</head>
+<body data-theme="fazaa">
+<main class="landing">
+  <nav class="landing-nav">
+    <a href="/">→ كل الألعاب</a>
+    <a href="/play">عندك رقم غرفة؟ ادخل</a>
+  </nav>
+  <header class="landing-hero">
+    <div class="landing-intro">
+      <p class="landing-kicker">لعبة تعاونية · العزيمة</p>
+      <h1>فزعة</h1>
+      <p class="landing-tagline">جوالك يقول «بخّر المجلس» والمبخرة عند نورة. نادِ عليها، واسمع مين يحتاج الدلّة اللي عندك.</p>
+      <ul class="landing-facts"><li><b>٣+</b><span>لاعبين</span></li><li><b>٦٠</b><span>ثانية للعزيمة</span></li><li><b>٣</b><span>جولات</span></li></ul>
+      <a class="btn primary big" href="/host?new=1&amp;game=fazaa">أنشئ غرفة فزعة</a>
+    </div>
+    <div class="landing-visual">
+      <div class="fz-phones" aria-label="مثال لطلب على جوال وزرّه على جوال ثاني">
+        <div class="fz-phone"><small>جوال فهد · ينادي</small><strong>بخّر المجلس!</strong></div>
+        <div class="fz-phone"><small>جوال نورة · تضغط</small><span>التمر</span><span class="fz-hit">المبخرة ✓</span><span>الفناجيل</span></div>
+      </div>
+    </div>
+  </header>
+  <section class="landing-section">
+    <h2>طريقة اللعب</h2>
+    <ol class="landing-steps">
+      <li><b>نادِ بطلبك</b><p>كل جوال يعرض طلبًا واحدًا. اقرأه بصوت يسمعه اللي حولك، وزرّه بيكون عند واحد منهم.</p></li>
+      <li><b>اسمع باقي الشلة</b><p>عندك ثلاثة أزرار. إذا سمعت طلبًا يخصّ أحد أزرارك، اضغطه. يتسجّل الطلب ويوصل لصاحبه طلب جديد.</p></li>
+      <li><b>جهّزوا العزيمة</b><p>الشاشة تعرض الوقت والطلبات الجاهزة والأخطاء. حقّقوا الهدف قبل انتهاء الدقيقة أو بلوغ حد الأخطاء عشان تكسبون نقطة سهرة لكل مشارك.</p></li>
+    </ol>
+  </section>
+</main>
+</body>
+</html>

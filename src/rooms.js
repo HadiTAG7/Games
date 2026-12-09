@@ -1,7 +1,9 @@
 'use strict';
 
 const crypto = require('crypto');
+const { publicPrompt } = require('./majlis');
 const { GameError } = require('./errors');
+const { GamePick } = require('./game-pick');
 const { HerdGame } = require('./games/herd');
 const { TimeGame } = require('./games/time');
 const { SeenGame } = require('./games/seen');
@@ -16,6 +18,9 @@ const { Top10Game } = require('./games/top10');
 const { FakerGame } = require('./games/faker');
 const { MysteryGame } = require('./games/mystery');
 const { ScaleGame } = require('./games/scale');
+const { FazaaGame } = require('./games/fazaa');
+const { DallalGame } = require('./games/dallal');
+const { AuctionGame } = require('./games/auction');
 const herdViews = require('./games/herd-views');
 const timeViews = require('./games/time-views');
 const seenViews = require('./games/seen-views');
@@ -55,6 +60,9 @@ const GAMES = {
   faker: { Game: FakerGame, views: fakerViews, name: 'الممثل', emoji: '🎬' },
   mystery: { Game: MysteryGame, views: mysteryViews, name: 'خمن المجهول', emoji: '🔍' },
   scale: { Game: ScaleGame, views: scaleViews, name: 'المقياس', emoji: '🧭' },
+  fazaa: { Game: FazaaGame, views: require('./games/fazaa-views'), name: 'فزعة', emoji: '🤝', needsContent: false },
+  dallal: { Game: DallalGame, views: require('./games/dallal-views'), name: 'صفّ الدلال', emoji: '☕', needsContent: false },
+  auction: { Game: AuctionGame, views: require('./games/auction-views'), name: 'المزاد', emoji: '🔨', needsContent: false },
 };
 
 const AVATAR_ICONS = ['ghost', 'bot', 'flame', 'rocket', 'crown', 'star', 'sparkles', 'gem', 'zap', 'heart', 'compass', 'dices'];
@@ -104,10 +112,11 @@ class Room {
     this.group = null; // { id, name, histories: { game: GroupHistory }, scores: Map(nameKey → ranking row) }
     this.gameType = 'herd';
     this.game = this.createGame('herd');
+    this.gamePick = new GamePick(this);
     this.touch();
   }
 
-  createGame(type) {
+  createGame(type, playerIds = this.players.keys()) {
     const { Game } = GAMES[type];
     const game = new Game({
       categories: this.content[type] ?? [],
@@ -116,11 +125,33 @@ class Room {
       onSurvey: (r) => this.onSurvey(r),
       groupHistory: this.historyFor(type),
     });
-    for (const id of this.players.keys()) game.addPlayer(id);
+    for (const id of playerIds) game.addPlayer(id);
+    game.onConnectionsChanged?.(new Set(this.connectedIds()));
     return game;
   }
 
-  /** Switch games between games; everyone stays in the room. */
+  startPickedGame(type, connectedIds, settings) {
+    if (!['lobby', 'final'].includes(this.game.phase)) throw new GameError('خلّص اللعبة الحالية أول');
+    if (!this.games().some((g) => g.id === type)) throw new GameError('اللعبة غير متاحة');
+    // Stage the winner first. A failed start leaves the original final/lobby intact.
+    const next = this.createGame(type, connectedIds);
+    try {
+      next.setBanks?.(this.bankContent[type] ?? []);
+      if (settings) next.updateSettings(settings);
+      next.start();
+      // A returning phone keeps its identity and follows the game's mid-match join rules.
+      for (const id of this.players.keys()) if (!this.isConnected(id)) next.addPlayer(id);
+      next.onConnectionsChanged?.(new Set(connectedIds));
+    } catch (err) {
+      next.dispose();
+      throw err;
+    }
+    this.settleNight();
+    this.game.dispose();
+    this.game = next;
+    this.gameType = type;
+  }
+
   /** The games this room can play: the ones whose questions are loaded. */
   games() {
     return Object.entries(GAMES)
@@ -263,8 +294,10 @@ class Room {
   kick(playerId) {
     if (!this.players.has(playerId)) throw new GameError('اللاعب مو موجود');
     this.players.delete(playerId);
+    this.gamePick.removePlayer(playerId);
     this.night.remove(playerId);
     this.game.removePlayer(playerId);
+    this.game.onConnectionsChanged?.(new Set(this.connectedIds()));
     this.maybeAutoReveal();
     this.maybeFinishVote();
     this.maybeCloseOutsiderVote();
@@ -279,6 +312,7 @@ class Room {
 
   connect(playerId, socketId) {
     this.players.get(playerId)?.sockets.add(socketId);
+    this.game.onConnectionsChanged?.(new Set(this.connectedIds()));
   }
 
   connectRemote(socketId) {
@@ -295,6 +329,7 @@ class Room {
 
   disconnect(playerId, socketId) {
     this.players.get(playerId)?.sockets.delete(socketId);
+    this.game.onConnectionsChanged?.(new Set(this.connectedIds()));
     this.maybeAutoReveal();
     this.maybeFinishVote();
     this.maybeCloseOutsiderVote();
@@ -497,13 +532,15 @@ class Room {
 
   /* ---------- Views ---------- */
 
-  commonView(role) {
+  commonView(role, playerId) {
     return {
       role,
       code: this.code,
       gameType: this.gameType,
       games: this.games(),
       serverTime: Date.now(),
+      gamePick: this.gamePick.view(playerId),
+      lastGamePick: this.gamePick.lastResult,
       playerCount: this.players.size,
       avatars: Object.fromEntries([...this.players.values()].map((p) => [p.id, p.avatar])),
       night: this.night.view(this.playerList()),
@@ -513,8 +550,10 @@ class Room {
 
   // The room's own fields come last, so a game's view can't shadow them (say, «night»).
   hostView() {
+    const view = GAMES[this.gameType].views.hostView(this);
     return {
-      ...GAMES[this.gameType].views.hostView(this),
+      ...view,
+      publicPrompt: publicPrompt(this.gameType, view),
       ...this.commonView('host'),
       myBanks: this.banksView(),
       myGroup: this.groupView(),
@@ -524,7 +563,7 @@ class Room {
   }
 
   playerView(playerId) {
-    return { ...GAMES[this.gameType].views.playerView(this, playerId), ...this.commonView('player'), groupMe: this.groupMe(playerId) };
+    return { ...GAMES[this.gameType].views.playerView(this, playerId), ...this.commonView('player', playerId), groupMe: this.groupMe(playerId) };
   }
 
   /** The player's place in the group's ranking: { rank, points, of }, or null. */
@@ -537,6 +576,7 @@ class Room {
   }
 
   dispose() {
+    this.gamePick.clear();
     this.game.dispose();
   }
 }

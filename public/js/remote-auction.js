@@ -1,0 +1,51 @@
+/* global h, state, act, timerEl, standingsList */
+'use strict';
+
+function rmAuction({ state: view = state, tapStep: send = act } = {}) {
+  const { round: r, phase, step } = view;
+  if (!r) return [];
+  const button = (label, action, options = {}) => h('button', {
+    type: 'button', class: 'btn big ' + (options.primary ? 'primary' : ''), disabled: options.disabled,
+    onclick: () => {
+      if (options.confirm && !window.confirm(options.confirm)) return;
+      send('host:party-action', { game: 'auction', action, step }, step);
+    },
+  }, label);
+  const card = (...children) => h('section', { class: 'card center' }, ...children);
+  const controls = (...children) => h('div', { class: 'actions rm-pad' }, ...children);
+  const category = h('h2', { class: 'question' }, r.category);
+  if (phase === 'bidding') return [
+    card(h('p', { class: 'muted' }, 'المزايدة السرّية'), category,
+      h('p', {}, 'كم إجابة مختلفة تقدر تقول في ٣٠ ثانية؟'),
+      h('span', { class: 'pill' }, `وصلت ${r.bidCount} من ${r.playerCount} مزايدات`)),
+    controls(button('اقفل المزاد واكشف أعلى رقم', 'close', { primary: true, disabled: !r.bidCount }),
+      button('تخطّ الجولة', 'void', { confirm: 'تتخطى الجولة بدون نقاط؟' })),
+  ];
+  if (phase === 'predicting') return [
+    card(category, h('h1', {}, `${r.bidder.name} يتحدّى بـ ${r.target}`),
+      r.tied ? h('p', {}, 'تعادل أعلى رقم وفاز اللي ثبّت مزايدته أول') : null,
+      h('p', {}, 'البقية يتوقعون من جوالاتهم قبل ما يبدأ العدّ.'),
+      h('span', { class: 'pill' }, `وصل ${r.predictionCount} من ${r.predictorCount} توقعات`)),
+    controls(button('ابدأ الـ٣٠ ثانية', 'go', { primary: true,
+      confirm: r.predictionCount < r.predictorCount ? 'باقي توقعات. تبدأ التحدي وتقفل التوقعات؟' : null }),
+      button('تخطّ الجولة', 'void', { confirm: 'تتخطى الجولة بدون نقاط؟' })),
+  ];
+  if (phase === 'challenge') return [
+    card(category, h('p', {}, `الدور على ${r.bidder.name}`), timerEl(r.endsAt),
+      h('h1', { dir: 'ltr' }, `${r.count} / ${r.target}`),
+      h('p', {}, 'احسب كل إجابة صحيحة ومختلفة مرة واحدة.')),
+    controls(button('✓ إجابة صحيحة', 'correct', { primary: true }),
+      button('تراجع عن آخر إجابة', 'undo', { disabled: !r.count }),
+      button('استسلم اللاعب', 'give-up', { confirm: 'تنهي التحدي وتحسبه محاولة غير ناجحة؟' })),
+  ];
+  if (phase === 'reveal') return [
+    card(category, h('h1', {}, r.success === null ? 'جولة بدون نقاط' : r.success ? 'وفّى بالمزايدة!' : 'ما لحق على العدد'),
+      r.success !== null ? h('p', {}, `${r.bidder.name} ذكر ${r.count} من ${r.target}`) : null,
+      r.success !== null && r.predictions.length ? h('ul', { class: 'chips' }, r.predictions.map(p =>
+        h('li', { class: 'chip' }, `${p.name} · ${p.value ? 'يقدر' : 'ما يقدر'} · +${p.points}`))) : null),
+    standingsList(view.standings),
+    controls(h('button', { class: 'btn primary big', onclick: () => send('host:next', { step }, step) },
+      view.roundNumber >= view.totalRounds ? 'النتيجة النهائية' : 'الجولة الجاية')),
+  ];
+  return [];
+}

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Alert, Image, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, Share, StyleSheet, View } from 'react-native';
+import { RoomText as Text } from '../../components/Majlis';
 import QRCode from 'react-native-qrcode-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, Card, Pill, StandingsList } from '../../components/UI';
@@ -8,6 +9,7 @@ import { COLORS, FONTS } from '../../theme';
 import { haptics } from '../../lib/haptics';
 import { teamLabel } from '../../lib/format';
 import { EmitFn, HostJoinInfo } from '../../types';
+import { GamePickCard } from '../../components/GamePickCard';
 
 export interface HostGameProps {
   state: any;
@@ -52,6 +54,9 @@ export function HostLobby({ state, info, act, serverUrl }: HostGameProps) {
 
   const canStart = (() => {
     const count = state.players?.length ?? 0;
+    if (['fazaa', 'dallal', 'auction'].includes(state.gameType)) {
+      return state.players.filter((p: { connected: boolean }) => p.connected).length >= state.rules.minPlayers;
+    }
     if (state.gameType === 'seen' && state.settings?.phones === false) {
       return (state.settings?.categories?.length ?? 0) === 6;
     }
@@ -79,6 +84,7 @@ export function HostLobby({ state, info, act, serverUrl }: HostGameProps) {
       </Card>
 
       {/* Game Switcher */}
+      <GamePickCard host send={act} />
       <Card>
         <Text style={styles.h2}>اختر اللعبة (الكل يتنقل معك)</Text>
         <View style={styles.gameGrid}>
@@ -171,6 +177,19 @@ export function HostLobby({ state, info, act, serverUrl }: HostGameProps) {
       {/* Quick Per-Game Settings */}
       <Card>
         <Text style={styles.h2}>إعدادات {meta?.name ?? ''}</Text>
+
+        {['dallal', 'auction'].includes(state.gameType) && (
+          <View style={styles.settingBlock}>
+            <Text style={styles.label}>عدد الجولات</Text>
+            <View style={styles.chipsWrap}>
+              {state.roundsOptions.map((n: number) => (
+                <Button key={n} title={String(n)} size="sm" accent={meta?.accent}
+                  variant={state.settings.rounds === n ? 'primary' : 'default'}
+                  onPress={() => act('host:settings', { rounds: n })} />
+              ))}
+            </View>
+          </View>
+        )}
 
         {state.gameType === 'top10' || state.gameType === 'letters' ? (
           <View style={styles.settingBlock}>

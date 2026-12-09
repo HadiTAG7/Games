@@ -55,11 +55,35 @@ const GAME_ICONS = {
   scale: 'compass',
 };
 function gameLogo(id, size = '') {
+  const symbol = { fazaa: 'zap', dallal: 'list-ordered', auction: 'gavel' }[id];
+  if (symbol) {
+    return h('span', { class: `game-logo${size ? ` ${size}` : ''}`, 'data-theme': id }, icon(symbol));
+  }
   if (GAME_ICONS[id]) {
     return h('span', { class: `game-logo has-art${size ? ` ${size}` : ''}`, 'data-theme': id },
       h('img', { class: 'game-logo-art', src: `/covers/${id}.webp`, alt: '', loading: 'lazy' }));
   }
   return h('span', { class: `game-logo${size ? ` ${size}` : ''}`, 'data-theme': id }, icon('dices'));
+}
+
+/** Primary actions shared by the host's compact remote and the player-side host dock. */
+function cooperativeRemoteAction(s) {
+  const next = { label: 'الجولة الجاية', icon: 'play', event: 'host:next' };
+  if (s.gameType === 'fazaa') {
+    if (s.phase === 'roundOver') return next;
+    if (s.phase === 'playing' && !s.round.waiting) {
+      return s.round.hostPaused
+        ? { label: 'كمّل الجولة', icon: 'play', action: 'resume' }
+        : { label: 'إيقاف مؤقت', icon: 'pause', action: 'pause' };
+    }
+  }
+  if (s.gameType === 'dallal') {
+    if (s.phase === 'reveal') return next;
+    if (s.phase === 'arrange' && s.round.canSubmit) {
+      return { label: 'اعتمد ترتيب الشلة', icon: 'circle-check', action: 'submit' };
+    }
+  }
+  return null;
 }
 
 /* ---------- Player avatars ---------- */
@@ -289,7 +313,7 @@ function standingsList(rows, { highlightId = null, showGain = true } = {}) {
   return h('ol', { class: 'standings' }, rows.map((row) => h('li', { class: row.id === highlightId ? 'me' : null },
     h('span', { class: 'rank' }, row.score > 0 ? rankBadge(row.rank) : row.rank),
     h('span', { class: 'name' }, avatarBadge(row.avatar || row.id, 'sm'), ' ', row.name),
-    showGain && row.gained ? h('span', { class: 'gain' }, `+${row.gained}`) : null,
+    showGain && row.gained ? h('span', { class: row.gained < 0 ? 'gain loss' : 'gain', dir: 'ltr' }, `${row.gained > 0 ? '+' : ''}${row.gained}`) : null,
     h('span', { class: 'score', 'data-bump': `score-${row.id}` }, row.score),
   )));
 }

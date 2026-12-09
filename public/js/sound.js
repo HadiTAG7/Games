@@ -11,6 +11,11 @@ const sfx = (() => {
   let prefs = { on: true, music: false, ...storage(PREFS_KEY) };
   let ctx = null;
   let master = null;
+  let ducked = false;
+  function duck(on) {
+    ducked = on;
+    if (master) master.gain.value = on ? 0.10 : 0.9;
+  }
   let noiseBuffer = null;
 
   function audio() {
@@ -19,7 +24,7 @@ const sfx = (() => {
       if (!Ctx) return null;
       ctx = new Ctx();
       master = ctx.createGain();
-      master.gain.value = 0.9;
+      master.gain.value = ducked ? 0.10 : 0.9;
       master.connect(ctx.destination);
     }
     if (ctx.state === 'suspended') ctx.resume().catch(() => {});
@@ -182,6 +187,7 @@ const sfx = (() => {
   function save(patch) {
     prefs = { ...prefs, ...patch };
     storage(PREFS_KEY, prefs);
+    document.dispatchEvent(new Event('majlis:sound'));
     syncMusic();
     renderDock();
   }
@@ -218,6 +224,6 @@ const sfx = (() => {
     renderDock();
   }
 
-  const api = { play, countdown, music, dock, timerTicks: false, enabled: () => prefs.on };
+  const api = { play, countdown, music, dock, duck, timerTicks: false, enabled: () => prefs.on };
   return api;
 })();

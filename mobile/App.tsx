@@ -16,6 +16,7 @@ import { getHapticsEnabled, getServerUrl, setHapticsEnabled, setServerUrl } from
 import { setHapticsState } from './src/lib/haptics';
 import { ParsedQR } from './src/lib/format';
 import { QRScannerModal } from './src/components/QRScannerModal';
+import { MajlisProvider } from './src/components/Majlis';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { PlayerRoomScreen } from './src/screens/PlayerRoomScreen';
 import { HostRoomScreen } from './src/screens/HostRoomScreen';
@@ -100,7 +101,7 @@ export default function App() {
   }
 
   return (
-    <SafeAreaProvider>
+    <MajlisProvider><SafeAreaProvider>
       <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
         <StatusBar style="light" />
 
@@ -169,7 +170,7 @@ export default function App() {
           </View>
         ) : null}
       </SafeAreaView>
-    </SafeAreaProvider>
+    </SafeAreaProvider></MajlisProvider>
   );
 }
 

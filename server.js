@@ -438,7 +438,7 @@ io.on('connection', (socket) => {
     const remoteUrl = `${publicBaseUrl(socket.handshake)}/host?code=${room.code}&token=${room.remoteToken}&remote=1`;
     const remoteQrSvg = await QRCode.toString(remoteUrl, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
     io.to(hostChannel(room.code)).emit('host:state', room.hostView());
-    return { code: room.code, hostToken, ...info, remoteUrl, remoteQrSvg };
+    return { code: room.code, hostToken, ...info, remoteUrl, remoteQrSvg, isRemote: !canBindOwner };
   }
 
   function currentRoom(role) {
@@ -454,6 +454,9 @@ io.on('connection', (socket) => {
   const hostAction = (event, action) => {
     on(event, (payload) => {
       const room = currentRoom('host');
+      if (room.gamePick.poll && !['host:pick-resolve', 'host:pick-cancel', 'host:kick'].includes(event)) {
+        throw new GameError('أنهِ تصويت «وش نلعب؟» أول');
+      }
       action(room, payload);
       broadcast(room);
     });
@@ -474,8 +477,28 @@ io.on('connection', (socket) => {
   });
 
   // Shared by every game.
+  hostAction('host:pick-open', (room, { quick }) => room.gamePick.open(quick === true));
+  hostAction('host:pick-resolve', (room, { id, choice }) => room.gamePick.resolve(id, choice));
+  hostAction('host:pick-cancel', (room, { id }) => room.gamePick.cancel(id));
+  on('player:pick-vote', ({ id, choice }) => {
+    const room = currentRoom('player');
+    room.gamePick.vote(id, socket.data.playerId, choice);
+    broadcast(room);
+  });
   hostAction('host:game-type', (room, { gameType }) => room.setGameType(gameType));
   hostAction('host:settings', (room, settings) => room.game.updateSettings(settings));
+  hostAction('host:party-action', (room, payload) => {
+    const game = room.gameOf(payload.game);
+    if (!game.hostAction) throw new GameError('الإجراء غير متاح في هذي اللعبة');
+    game.hostAction(payload.action, payload, room);
+  });
+  on('player:party-action', (payload) => {
+    const room = currentRoom('player');
+    const game = room.gameOf(payload.game);
+    if (!game.playerAction) throw new GameError('الإجراء غير متاح في هذي اللعبة');
+    game.playerAction(socket.data.playerId, payload.action, payload, room);
+    broadcast(room);
+  });
   hostAction('host:start', (room, options) => room.game.start(options));
   hostAction('host:next', (room, { step }) => room.game.next(step));
   hostAction('host:end', (room) => room.game.finish());

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { RoomText as Text } from '../../components/Majlis';
 import { Banner, Button, Card, Pill, StandingsList, TimerBadge } from '../../components/UI';
 import { COLORS, FONTS } from '../../theme';
 import { haptics } from '../../lib/haptics';

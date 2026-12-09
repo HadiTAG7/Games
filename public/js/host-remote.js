@@ -1006,7 +1006,26 @@ function rmFinal() {
   ];
 }
 
+function cooperativeRemote() {
+  const game = state.games.find((item) => item.id === state.gameType);
+  const control = cooperativeRemoteAction(state);
+  const round = state.round;
+  const rows = [statusCard(game.name,
+    state.gameType === 'dallal' && state.phase === 'arrange'
+      ? 'رتّبوا الدلال واتفقوا على الحل من جوالاتكم'
+      : round?.waiting ? 'بانتظار رجوع اللاعبين' : `الجولة ${state.roundNumber}`,
+    round?.endsAt ? timerEl(round.endsAt) : null)];
+  if (control) rows.push(h('button', {
+    type: 'button', class: 'btn primary big',
+    onclick: () => sendStep(control.event ?? 'host:party-action', { game: state.gameType, action: control.action }),
+  }, icon(control.icon), ' ', control.label));
+  return rows;
+}
+
 const REMOTE_GAMES = {
+  fazaa: cooperativeRemote,
+  dallal: cooperativeRemote,
+  auction: () => rmAuction({ state, tapStep }),
   herd: rmHerd,
   time: rmTime,
   seen: rmSeen,

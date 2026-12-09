@@ -106,12 +106,15 @@ function connectForRoom(code) {
 /* ---------- Smart 1-Tap Quick Action (shown on the collapsed bar) ---------- */
 
 function quickAction() {
-  if (!hs) return null;
+  if (!hs || hs.gamePick) return null;
   const g = hs.gameType;
   const p = hs.phase;
 
   if (p === 'lobby') return { label: 'ابدأ اللعبة', icon: 'play', run: () => rAct('host:start', {}) };
   if (p === 'final') return { label: 'لعبة جديدة', icon: 'repeat', run: () => rAct('host:restart', {}) };
+
+  const coop = cooperativeRemoteAction(hs);
+  if (coop) return { ...coop, run: () => rStep(coop.event ?? 'host:party-action', { game: g, action: coop.action }) };
 
   if (g === 'herd') {
     if (p === 'question') return { label: 'اكشف الأجوبة', icon: 'eye', run: () => rAct('host:reveal') };
@@ -237,9 +240,11 @@ function secretBox(answer) {
 function sheetControls() {
   const g = hs.gameType;
   const p = hs.phase;
+  if (hs.gamePick) return [gamePickCard(hs, true, rAct)];
 
   if (p === 'lobby') {
     return [
+      gamePickCard(hs, true, rAct),
       h('p', { class: 'muted center pr-sub' }, `اللاعبين في الغرفة: ${hs.playerCount} · اختر اللعبة لتبديلها للكل:`),
       h('div', { class: 'pr-games' }, hs.games.map((gm) => h('button', {
         type: 'button',
@@ -253,6 +258,7 @@ function sheetControls() {
 
   if (p === 'final') {
     return [
+      gamePickCard(hs, true, rAct),
       g === 'scam' && hs.standings?.length > 1
         ? h('button', { type: 'button', class: 'btn big', onclick: () => rStep('host:sc-spin') }, icon('gavel'), ' دوّر دولاب العقاب')
         : null,
@@ -263,6 +269,7 @@ function sheetControls() {
     ];
   }
 
+  if (g === 'auction') return rmAuction({ state: hs, tapStep: rStep });
   const rows = [];
   const qa = quickAction();
   if (qa) {
