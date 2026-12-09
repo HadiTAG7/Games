@@ -457,9 +457,14 @@ function banksBox() {
       h('a', { href: `/account?next=${encodeURIComponent('/host')}` }, 'سجّل دخول'), ' وترجع لنفس الغرفة.');
   }
   const on = mine.list.filter((b) => b.on).map((b) => b.id);
+  const ready = mine.list.filter((b) => b.playable).map((b) => b.id);
+  const allOn = ready.length > 0 && ready.every((id) => on.includes(id));
   return h('div', { class: 'banks-box' },
     h('div', { class: 'field-head' },
       h('span', {}, h('b', {}, icon('library'), ' بنوكي'), h('small', { class: 'muted' }, ` · ${mine.owner}`)),
+      ready.length > 1 ? h('button', {
+        type: 'button', class: 'link-btn small', id: 'banks-all', onclick: () => act('host:banks', { ids: allOn ? [] : ready }),
+      }, icon(allOn ? 'x' : 'circle-check'), allOn ? ' إلغاء الكل' : ' تحديد الكل') : null,
       h('button', { type: 'button', class: 'link-btn small', onclick: () => act('host:banks-refresh') }, icon('refresh-cw'), ' تحديث'),
       h('a', { class: 'link-btn small', href: '/account', target: '_blank' }, 'حسابي')),
     mine.list.length
