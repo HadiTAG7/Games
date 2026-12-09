@@ -1,9 +1,9 @@
 'use strict';
 
 // The MCP server (POST /mcp): tools an AI (Claude, ChatGPT…) uses to fill
-// question banks. Stateless: a fresh server per request. The OAuth token
-// only lets the app in; whose banks it fills comes from the conversation's
-// link (links.js), since one connection can be shared by several people.
+// question banks. Stateless: a fresh server per request. The banks it fills
+// are those of the account that connected the app, unless the conversation
+// linked another account (links.js), for a connection several people share.
 
 const { McpServer } = require('@modelcontextprotocol/sdk/server/mcp.js');
 const { StreamableHTTPServerTransport } = require('@modelcontextprotocol/sdk/server/streamableHttp.js');
@@ -25,7 +25,7 @@ const INSTRUCTIONS = [
   CHOICE_RULE,
   NARRATION_RULE,
   'This server adds question banks to the user\'s account on «ألعاب الشلة» (Alab Al-Shilla), a party-games site for Saudi friend groups.',
-  'Every conversation must first be linked to the person\'s own account: call link_account, show them the link_url, wait until they say they have logged in, call check_link and tell them which account it is, then pass that link_id with every bank tool. Never reuse a link_id from another conversation.',
+  'The tools work straight away in the account that connected this app: do not ask the person to log in or open a link. Before the first change in a conversation, call check_link with no arguments and tell them which account you are saving to. Only if they say that is not their account, call link_account, show them the link_url, wait until they say they have logged in, call check_link with that link_id, then pass that link_id with every bank tool for the rest of the conversation. Call link_account at most once per conversation, and never reuse a link_id from another conversation.',
   'Call games_guide first to learn each game\'s format and rules. Before adding to an existing bank, call get_bank to avoid duplicates. Use search_media to find real YouTube audio clips, direct MP3 audio, or Wikimedia images — never guess media URLs from memory.',
   'Write in simple Saudi Arabic, keep answers short and unambiguous, and send items in batches of up to 200 (30 pictures, 15 direct audio clips).',
 ].join(' ');
@@ -55,7 +55,8 @@ ${LETTERS_GUIDE_SECTION}
 - Limits: ${banks.LIMITS.banks} banks per account, ${banks.LIMITS.items} items per bank, ${banks.LIMITS.perCall} items per call, ${banks.LIMITS.perDay} items per day.
 
 ## Tools
-- link_account / check_link: link this conversation to the person's own account first (every bank tool needs the link_id).
+- check_link: which account this conversation saves to (the one that connected the app, unless a link_id says otherwise). No login is needed.
+- link_account: only when the person wants a different account than that one; then every bank tool takes the link_id.
 - search_media: search YouTube (verified embeddable clips for blind audio), Archive.org (direct MP3 audio), or Wikimedia Commons (direct images). No link_id required.
 - list_my_banks / get_bank: see what's there.
 - add_seen_questions, add_letters_questions, add_herd_questions, add_outsider_words, add_time_cards, add_auction_challenges, add_fazaa_buttons, add_dallal_sets: add to a bank (bank_id), or create one (bank_name, emoji).
@@ -70,7 +71,7 @@ const failure = (message) => ({ isError: true, content: [{ type: 'text', text: m
 
 /** This conversation's link to the person's account (from link_account). */
 const linkArg = {
-  link_id: z.string().max(100).describe('This conversation\'s link_id from link_account (after the person logged in on the link).'),
+  link_id: z.string().max(100).optional().describe('Leave out to work in the account that connected this app. Pass it only when this conversation called link_account for a different account and the person logged in on that link.'),
 };
 /** Where new items go: an existing bank, or a new one with this name. */
 const target = {
@@ -102,7 +103,13 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
       return failure('Server error, try again.');
     }
   };
-  const accountOf = (args) => linkedAccount(store, args.link_id, grantAccountId);
+  // A link_id is never ignored: a bad one fails instead of quietly saving to the connecting account.
+  const accountOf = async (args) => {
+    if (args.link_id) return linkedAccount(store, args.link_id, grantAccountId);
+    if (!(await store.getAccount(grantAccountId))) throw new GameError('The account that connected this app is gone. Call link_account so the person can log in.');
+    return grantAccountId;
+  };
+  const usernameOf = async (accountId) => (await store.getAccount(accountId))?.username ?? null;
   const add = (game, listKey, toItems = (x) => x, after = null) => run(async (args) => {
     const accountId = await accountOf(args);
     if (!args.bank_id && !args.bank_name) throw new GameError('Give bank_name to create a new bank, or bank_id to add to an existing one.');
@@ -111,7 +118,7 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
       game, bankId: args.bank_id ?? null, name: args.bank_name, emoji: args.emoji, items,
     }, content()[game] ?? []);
     const extra = after ? await after({ out, items, accountId }) : {};
-    return { ...out, ...extra, account_page: `${baseUrl}/account`, how_to_play: 'Open a room on the site while logged in and switch the bank on under «📚 بنوكي».' };
+    return { ...out, ...extra, account: await usernameOf(accountId), account_page: `${baseUrl}/account`, how_to_play: 'Open a room on the site while logged in and switch the bank on under «📚 بنوكي».' };
   });
   const write = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false };
   const read = { readOnlyHint: true, openWorldHint: false };
@@ -164,8 +171,8 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
   }, run(async ({ query, kind, limit }) => searchMedia({ query, kind: kind ?? 'youtube', limit: limit ?? 6 })));
 
   server.registerTool('link_account', {
-    title: 'اربط حسابك',
-    description: 'Start here in every conversation: makes a link for the person to open and log in with their own «ألعاب الشلة» account. Show them link_url, then call check_link once they say they\'re done, and pass link_id with every bank tool.',
+    title: 'اربط حساب ثاني',
+    description: 'Not needed normally: the tools already work in the account that connected this app. Call this only when the person says that account is not theirs (a shared connection) or the tools say the connecting account is gone. Makes a link for them to open and log in with their own «ألعاب الشلة» account. Show them link_url, call check_link with the link_id once they say they\'re done, and pass that link_id with every bank tool. At most once per conversation.',
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   }, run(async () => {
     const client = clientId ? await store.getClient(clientId) : null;
@@ -180,10 +187,11 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
 
   server.registerTool('check_link', {
     title: 'مين مربوط؟',
-    description: 'Whether the person has logged in on this conversation\'s link, and with which account. Tell them the username before adding anything.',
+    description: 'Which «ألعاب الشلة» account this conversation saves to. With no link_id: the account that connected this app. With a link_id from link_account: whether the person has logged in on that link, and with which account. Tell them the username before adding anything.',
     inputSchema: linkArg,
     annotations: read,
   }, run(async ({ link_id: linkId }) => {
+    if (!linkId) return { linked: true, username: await usernameOf(await accountOf({})), via: 'connection' };
     const link = await findLink(store, linkId, grantAccountId);
     if (!link) throw new GameError('This link has expired or isn\'t this conversation\'s. Call link_account for a new one.');
     if (!link.accountId) {
@@ -198,7 +206,10 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
     description: 'The linked account\'s question banks: id, game, name, item count, and whether each is ready to play.',
     inputSchema: linkArg,
     annotations: read,
-  }, run(async (args) => ({ banks: (await store.listBanks(await accountOf(args))).map(banks.summary) })));
+  }, run(async (args) => {
+    const accountId = await accountOf(args);
+    return { account: await usernameOf(accountId), banks: (await store.listBanks(accountId)).map(banks.summary) };
+  }));
 
   server.registerTool('get_bank', {
     title: 'محتوى بنك',

@@ -278,7 +278,15 @@ test('MCP: an AI app registers, the user allows it, links the conversation, and 
   ]);
   assert.match((await client.callTool({ name: 'games_guide', arguments: {} })).content[0].text, /سين جيم/);
 
-  // Nothing goes into an account before the conversation is linked.
+  // With no link, the conversation works in the account that connected the app: no second login.
+  assert.deepEqual(json(await client.callTool({ name: 'check_link', arguments: {} })), { linked: true, username: 'reem', via: 'connection' });
+  const direct = json(await client.callTool({ name: 'add_outsider_words', arguments: { bank_name: 'بدون ربط', words: ['مخيم', 'شاليه', 'مزرعة', 'ديوانية'] } }));
+  assert.deepEqual([direct.added, direct.account], [4, 'reem']);
+  const mine = json(await client.callTool({ name: 'list_my_banks', arguments: {} }));
+  assert.deepEqual([mine.account, mine.banks.map((b) => b.name)], ['reem', ['بدون ربط']]);
+  assert.deepEqual(json(await client.callTool({ name: 'delete_bank', arguments: { bank_id: direct.bank.id } })), { deleted: true });
+
+  // A link_id that isn't good is refused, never swapped for the connecting account.
   const questions = [200, 200, 400, 400, 600, 600].map((value, i) => ({ value, q: `سؤال عن الدوري ${i}`, a: `جواب ${i}` }));
   const unlinked = await client.callTool({ name: 'add_seen_questions', arguments: { link_id: 'nope', bank_name: 'x', questions } });
   assert.equal(unlinked.isError, true);
@@ -396,9 +404,12 @@ test('a shared connection: each conversation works in the account of whoever lin
   assert.deepEqual(json(await client.callTool({ name: 'check_link', arguments: { link_id: link } })), { linked: true, username: 'dana' });
   const words = ['استراحة', 'مخيم', 'ديوانية', 'كشتة'];
   const added = json(await client.callTool({ name: 'add_outsider_words', arguments: { link_id: link, bank_name: 'أماكننا', words } }));
-  assert.equal(added.added, 4);
+  assert.deepEqual([added.added, added.account], [4, 'dana']);
   assert.deepEqual((await dana.get('/api/account/banks')).json.banks.map((b) => b.name), ['أماكننا'], 'in Dana\'s account');
   assert.deepEqual((await hessa.get('/api/account/banks')).json.banks, [], 'not in Hessa\'s');
+  // Without the link, the same connection is Hessa's own.
+  assert.equal(json(await client.callTool({ name: 'check_link', arguments: {} })).username, 'hessa');
+  assert.deepEqual(json(await client.callTool({ name: 'list_my_banks', arguments: {} })), { account: 'hessa', banks: [] });
 
   // A link works once, and only for the connection that made it.
   const code = link;

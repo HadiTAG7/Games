@@ -1,9 +1,9 @@
 'use strict';
 
-// «اربط حسابك»: every MCP conversation works in the account of whoever opens
-// its link and logs in. An app's OAuth connection can be shared (one Claude
-// account for a few people, or a connection set up once for an organization),
-// so the connection alone doesn't say whose banks to fill; the link does.
+// «اربط حسابك»: an MCP conversation works in the account that connected the
+// app, with no extra login. An app's OAuth connection can be shared (one
+// Claude account for a few people), so someone else can ask for a link, open
+// it and log in: that conversation then works in their account instead.
 // The AI gets a link_id from link_account, shows the person the link, and
 // passes the link_id with every bank tool.
 
@@ -16,8 +16,8 @@ const { GameError } = require('./errors');
 const WAIT_MS = 15 * 60 * 1000; // to open the link and log in
 const LINKED_MS = 30 * 24 * 60 * 60 * 1000; // a linked conversation keeps working this long
 
-const NOT_LINKED = 'This conversation is not linked to the person\'s account yet. Call link_account, show them the link_url, '
-  + 'and once they say they\'ve logged in, call check_link; then pass that link_id with every bank tool.';
+const NOT_LINKED = 'This link_id has expired or isn\'t this conversation\'s. Tell the person, then either leave link_id out to work in the '
+  + 'account that connected this app (check_link without link_id says which one), or call link_account for a new link to their own account.';
 
 /** A new link for one conversation, waiting for someone to open it and log in. Returns its id (the secret in the link). */
 async function createLink(store, { grantAccountId, clientName = null }) {
