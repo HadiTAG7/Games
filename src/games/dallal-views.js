@@ -1,12 +1,12 @@
 'use strict';
 
-const { POTS, MIN_PLAYERS, ROUNDS, describeClue } = require('./dallal');
+const { MIN_PLAYERS, ROUNDS, describeClue } = require('./dallal');
 
-const pieces = order => order.map(id => ({ ...POTS.find(p => p.id === id) }));
 
 function hostView(room) {
   const { game } = room;
   const r = game.round;
+  const pieces = order => order.map(id => ({ ...r.pieces.find(p => p.id === id) }));
   return {
     phase: game.phase,
     step: game.step,
@@ -27,7 +27,7 @@ function hostView(room) {
       agreedCount: r.agreed.size,
       canSubmit: game.canSubmit(),
       paused: r.active.length < MIN_PLAYERS,
-      ...(game.phase === 'reveal' && { won: r.won, solution: pieces(r.solution), clues: r.clues.map(describeClue) }),
+      ...(game.phase === 'reveal' && { won: r.won, solution: pieces(r.solution), clues: r.clues.map(clue => describeClue(clue, r.pieces)) }),
     },
   };
 }
@@ -41,7 +41,7 @@ function playerView(room, id) {
     ...view,
     me: {
       id, name: room.nameOf(id), score: mine?.score ?? 0, rank: mine?.rank ?? null,
-      clues: playing ? (game.round.hands.get(id) ?? []).map(describeClue) : [],
+      clues: playing ? (game.round.hands.get(id) ?? []).map(clue => describeClue(clue, game.round.pieces)) : [],
       agreed: playing && game.round.agreed.has(id),
     },
   };

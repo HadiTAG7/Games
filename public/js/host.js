@@ -472,7 +472,7 @@ function banksBox() {
         onclick: () => act('host:banks', { ids: b.on ? on.filter((id) => id !== b.id) : [...on, b.id] }),
       }, h('span', {}, b.name), h('small', { class: 'category-count' }, b.count))))
       : h('p', { class: 'hint' }, 'ما عندك بنوك لهاللعبة. سوّ واحد من ', h('a', { href: '/account', target: '_blank' }, 'حسابك'), '، أو اطلب من الذكاء الاصطناعي.'),
-    on.length ? h('p', { class: 'hint' }, icon('circle-check'), ' البنوك المختارة انضافت للفئات.') : null,
+    on.length ? h('p', { class: 'hint' }, icon('circle-check'), ' البنوك المختارة انضافت للعبة.') : null,
   );
 }
 

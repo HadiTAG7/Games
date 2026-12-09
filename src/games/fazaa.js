@@ -22,11 +22,21 @@ const CHORES = [
   ['الكراسي', 'صفّ الكراسي'], ['الثلج', 'هات الثلج'], ['السماعة', 'شغّل السماعة'],
 ];
 
-function dealControls(count, random) {
+/** The host's own scene first; the built-in one only fills what a small bank can't cover. */
+function choresFor(count, own, random) {
+  if (!own.length) return CHORES;
+  if (own.length >= count) return own;
+  const taken = new Set(own.flat());
+  const spare = CHORES.filter(([label, call]) => !taken.has(label) && !taken.has(call));
+  return [...own, ...shuffle(spare, random).slice(0, count - own.length)];
+}
+
+function dealControls(count, random, own = []) {
+  const chores = choresFor(count, own, random);
   const deck = [];
   for (let table = 1; deck.length < count; table++) {
-    const suffix = count > CHORES.length ? ` · طاولة ${table}` : '';
-    const cards = CHORES.map(([label, call], index) => ({
+    const suffix = count > chores.length ? ` · طاولة ${table}` : '';
+    const cards = chores.map(([label, call], index) => ({
       id: `${table}-${index}`, label: label + suffix, call: call + suffix,
     }));
     deck.push(...shuffle(cards, random).slice(0, count - deck.length));
@@ -41,6 +51,7 @@ class FazaaGame {
     this.onTimeout = onTimeout;
     this.players = new Set();
     this.online = new Set();
+    this.bankChores = [];
     this.settings = { rounds: ROUNDS, seconds: SECONDS };
     this.step = 0;
     this.reset();
@@ -74,6 +85,19 @@ class FazaaGame {
     // The three sixty-second rounds use the same rules for every room.
   }
 
+  /** «بنوكي»: the host's own scenes. A button or call that repeats across banks is kept once. */
+  setBanks(list) {
+    if (!['lobby', 'final'].includes(this.phase)) throw new GameError('ما تقدر تغيّر البنوك أثناء اللعب');
+    const labels = new Set();
+    const calls = new Set();
+    this.bankChores = list.flatMap((scene) => scene.chores).filter(([label, call]) => {
+      if (labels.has(label) || calls.has(call)) return false;
+      labels.add(label);
+      calls.add(call);
+      return true;
+    });
+  }
+
   start() {
     if (this.phase !== 'lobby') throw new GameError('اللعبة بدأت');
     this.beginRound();
@@ -95,7 +119,7 @@ class FazaaGame {
 
   deal(active) {
     const ids = shuffle(active, this.random);
-    const deck = dealControls(ids.length * BUTTONS, this.random);
+    const deck = dealControls(ids.length * BUTTONS, this.random, this.bankChores);
     const stations = new Map();
     if (ids.length >= MIN_PLAYERS) {
       ids.forEach((id, i) => {

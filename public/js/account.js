@@ -21,6 +21,9 @@ const NEEDS = {
   herd: 'يحتاج 3 أسئلة على الأقل',
   outsider: 'يحتاج 4 كلمات على الأقل',
   time: 'يحتاج 15 بطاقة على الأقل',
+  auction: 'يحتاج 3 تحدّيات على الأقل',
+  fazaa: 'يحتاج 9 أزرار على الأقل',
+  dallal: 'يحتاج طقم واحد على الأقل',
 };
 
 async function api(path, body) {
@@ -134,6 +137,9 @@ function itemText(game, item) {
     case 'letters': return `${item.letter} · ${item.q} ← ${item.a}`;
     case 'herd': return `${item.mode === 'same' ? 'مع القطيع' : 'عكس القطيع'}: ${item.q}`;
     case 'outsider': return item.word;
+    case 'auction': return item.prompt;
+    case 'fazaa': return `${item.button} ← ${item.call}`;
+    case 'dallal': return item.things.join(' · ');
     default: return item.type === 'image' ? `← ${item.answer}` : `${item.face} ← ${item.answer}`;
   }
 }
@@ -282,7 +288,7 @@ function bankRow(bank) {
     h('div', { class: 'review-actions' },
       h('button', { type: 'button', class: 'btn small', onclick: () => { if (open.has(bank.id)) open.delete(bank.id); else open.add(bank.id); render(); } },
         open.has(bank.id) ? 'إخفاء' : 'عرض'),
-      bank.game !== 'time' ? h('button', { type: 'button', class: 'btn small', onclick: () => share(bank) }, icon('send'), ' أرسله للكل') : null,
+      !['time', 'auction', 'fazaa', 'dallal'].includes(bank.game) ? h('button', { type: 'button', class: 'btn small', onclick: () => share(bank) }, icon('send'), ' أرسله للكل') : null,
       h('button', {
         type: 'button',
         class: 'btn small danger',

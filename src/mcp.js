@@ -58,7 +58,8 @@ ${LETTERS_GUIDE_SECTION}
 - link_account / check_link: link this conversation to the person's own account first (every bank tool needs the link_id).
 - search_media: search YouTube (verified embeddable clips for blind audio), Archive.org (direct MP3 audio), or Wikimedia Commons (direct images). No link_id required.
 - list_my_banks / get_bank: see what's there.
-- add_seen_questions, add_letters_questions, add_herd_questions, add_outsider_words, add_time_cards: add to a bank (bank_id), or create one (bank_name, emoji).
+- add_seen_questions, add_letters_questions, add_herd_questions, add_outsider_words, add_time_cards, add_auction_challenges, add_fazaa_buttons, add_dallal_sets: add to a bank (bank_id), or create one (bank_name, emoji).
+- Games not listed above have no account banks.
 - remove_from_bank, delete_bank: clean up.
 
 The user plays a bank by opening a room on the site while logged in and switching it on under «📚 بنوكي». Their account page: ${baseUrl}/account`;
@@ -91,7 +92,7 @@ const audioClip = {
 };
 
 function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
-  const server = new McpServer({ name: 'alab-al-shilla', title: 'ألعاب الشلة', version: '1.0.0' }, { instructions: INSTRUCTIONS });
+  const server = new McpServer({ name: 'alab-al-shilla', title: 'ألعاب الشلة', version: '1.1.0' }, { instructions: INSTRUCTIONS });
   const run = (fn) => async (args) => {
     try {
       return text(await fn(args));
@@ -293,6 +294,36 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
     },
     annotations: { ...write, openWorldHint: true },
   }, add('time', 'cards'));
+
+  server.registerTool('add_auction_challenges', {
+    title: 'أضف تحدّيات «المزاد»',
+    description: 'Add challenges to a «المزاد» bank: categories players secretly bid on naming as many of as they can aloud in 30 seconds. Each is a short Arabic category with 10+ well-known answers the host can judge on the spot («أندية سعودية», «أكلات تبدأ بحرف الميم»): the category only, with no question mark, number or answers. Ready with 3+ challenges; 10+ is better. The room plays the bank\'s challenges before the site\'s own.',
+    inputSchema: { ...target, challenges: z.array(z.string().max(60)).min(1).max(banks.LIMITS.perCall) },
+    annotations: write,
+  }, add('auction', 'challenges', (challenges) => challenges.map((prompt) => ({ prompt }))));
+
+  server.registerTool('add_fazaa_buttons', {
+    title: 'أضف أزرار «فزعة»',
+    description: 'Add buttons to a «فزعة» bank: one scene the group prepares together (كشتة, سفرة المطار, ليلة العيد…), named by bank_name. Each phone shows 3 buttons and a call for a button on someone else\'s phone, so players shout over each other: every button and every call must be distinct and easy to tell apart by ear. Ready with 9+ buttons; 24+ covers 8 players. Returns covers_players: how many phones the bank fills before the built-in scene tops it up.',
+    inputSchema: {
+      ...target,
+      buttons: z.array(z.object({
+        button: z.string().max(20).describe('The 1–2 word label on the phone button: a thing in the scene, e.g. «الحطب».'),
+        call: z.string().max(32).describe('The short order shouted to get it pressed, 2–4 words about that thing, e.g. «ولّع الحطب».'),
+      })).min(1).max(banks.LIMITS.perCall),
+    },
+    annotations: write,
+  }, add('fazaa', 'buttons', (x) => x, async ({ out }) => ({ covers_players: Math.floor(out.bank.count / 3) })));
+
+  server.registerTool('add_dallal_sets', {
+    title: 'أضف أطقم «صفّ الدلال»',
+    description: 'Add sets to a «صفّ الدلال» bank. Each set is exactly four short, different names (the friends\' own names, four dishes, four cities…) that replace the four coloured pots for one round. The game picks the hidden order and writes the clues itself («فهد قبل نورة مباشرة»), so send only the names, with no order and no clues. Ready with 1+ set; 5+ gives a full game without repeats.',
+    inputSchema: {
+      ...target,
+      sets: z.array(z.array(z.string().max(16)).length(4).describe('Four short names (1–2 words each), all different.')).min(1).max(banks.LIMITS.perCall),
+    },
+    annotations: write,
+  }, add('dallal', 'sets', (sets) => sets.map((things) => ({ things }))));
 
   server.registerTool('remove_from_bank', {
     title: 'احذف من بنك',

@@ -17,13 +17,20 @@ class AuctionGame {
     this.players = new Set();
     this.connected = null;
     this.used = new Set();
+    this.bankChallenges = [];
     this.settings = { rounds: 5 };
     this.step = 0;
     this.restart();
   }
 
   setGroupHistory(history) { this.history = history ?? NO_HISTORY; }
-  unitCount() { return categories.length; }
+  unitCount() { return categories.length + this.bankChallenges.length; }
+
+  /** «بنوكي»: the host's own challenges, played before the site's. */
+  setBanks(list) {
+    if (!['lobby', 'final'].includes(this.phase)) throw new GameError('ما تقدر تغيّر البنوك أثناء اللعب');
+    this.bankChallenges = [...new Set(list.flatMap((c) => c.challenges))];
+  }
 
   updateSettings({ rounds } = {}) {
     if (this.phase !== 'lobby') throw new GameError('تقدر تغيّر الإعدادات قبل بداية اللعبة');
@@ -65,8 +72,13 @@ class AuctionGame {
   startRound() {
     const roster = new Set(this.eligiblePlayers());
     if (roster.size < RULES.minPlayers) throw new GameError('تحتاجون لاعبين متصلين على الأقل');
-    if (this.used.size === categories.length) this.used.clear();
-    const pool = preferNew(categories.filter(c => !this.used.has(c)), 1, this.history, c => c, categories);
+    const unused = list => list.filter(c => !this.used.has(c));
+    let section = unused(this.bankChallenges).length ? this.bankChallenges : categories;
+    if (!unused(section).length) {
+      this.used.clear();
+      section = this.bankChallenges.length ? this.bankChallenges : categories;
+    }
+    const pool = preferNew(unused(section), 1, this.history, c => c, section);
     const category = pool[Math.floor(this.random() * pool.length)];
     this.used.add(category);
     this.history.add([category]);

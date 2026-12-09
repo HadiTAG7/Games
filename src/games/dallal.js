@@ -38,9 +38,14 @@ function permutations(ids) {
 }
 const ORDERS = permutations(POTS.map(p => p.id));
 
-function describeClue({ relation, first, second }) {
+/** The four pieces of a round: the pots, or a bank's set wearing their colours and symbols. */
+const piecesOf = set => (set ? POTS.map((pot, i) => ({ ...pot, name: set[i] })) : POTS);
+
+function describeClue({ relation, first, second }, set) {
+  // Also called as an Array.map callback, which passes an index here.
+  const pieces = Array.isArray(set) ? set : POTS;
   const label = id => {
-    const pot = POTS.find(p => p.id === id);
+    const pot = pieces.find(p => p.id === id);
     return `${pot.name} ${pot.symbol}`;
   };
   const a = label(first);
@@ -48,7 +53,7 @@ function describeClue({ relation, first, second }) {
   switch (relation) {
     case 'before': return `${a} قبل ${b}.`;
     case 'next': return `${a} قبل ${b} مباشرة.`;
-    case 'gap': return `بين ${a} و${b} دلّة واحدة بالضبط.`;
+    case 'gap': return pieces === POTS ? `بين ${a} و${b} دلّة واحدة بالضبط.` : `بين ${a} و${b} واحد بالضبط.`;
     case 'adjacent': return `${a} بجانب ${b}.`;
     case 'apart': return `${a} و${b} مو جنب بعض.`;
   }
@@ -61,6 +66,8 @@ class DallalGame {
     this.players = new Map();
     this.connected = null;
     this.deck = [];
+    this.bankSets = [];
+    this.setDeck = [];
     this.lastSolution = null;
     this.step = 0;
     this.restart();
@@ -101,6 +108,19 @@ class DallalGame {
     }
   }
 
+  /** «بنوكي»: the host's own sets of four; each round lines up one of them. */
+  setBanks(list) {
+    if (!['lobby', 'final'].includes(this.phase)) throw new GameError('ما تقدر تغيّر البنوك أثناء اللعب');
+    this.bankSets = list.flatMap((c) => c.sets);
+    this.setDeck = [];
+  }
+
+  nextSet() {
+    if (!this.bankSets.length) return null;
+    if (!this.setDeck.length) this.setDeck = shuffle(this.bankSets, this.random);
+    return this.setDeck.pop();
+  }
+
   updateSettings({ rounds } = {}) {
     if (!['lobby', 'final'].includes(this.phase)) throw new GameError('غيّر عدد الجولات من اللوبي');
     if (rounds !== undefined && !ROUNDS.includes(Number(rounds))) throw new GameError('عدد الجولات غير متاح');
@@ -127,7 +147,8 @@ class DallalGame {
       relation, first: solution[a], second: solution[b],
     }));
     const drafts = ORDERS.filter(order => order !== solution);
-    this.round = { solution, clues, order: [...drafts[Math.floor(this.random() * drafts.length)]], won: null };
+    const order = [...drafts[Math.floor(this.random() * drafts.length)]];
+    this.round = { solution, clues, order, won: null, pieces: piecesOf(this.nextSet()) };
     this.roundNumber++;
     this.phase = 'arrange';
     this.deal(active);

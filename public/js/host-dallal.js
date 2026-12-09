@@ -1,4 +1,4 @@
-/* global $, h, act, state, app, field, joinCard, gamePicker, kickButton, groupBox, endGame, HOST_GAMES */
+/* global $, h, act, state, app, field, joinCard, gamePicker, kickButton, groupBox, banksBox, endGame, HOST_GAMES */
 'use strict';
 (() => {
   function button(label, onClick, primary = false, disabled = false) {
@@ -15,6 +15,7 @@
       h('ul', { id: 'players', class: 'chips' }),
       field('عدد الجولات', h('select', { id: 'dallal-rounds', onchange: e => act('host:settings', { rounds: Number(e.target.value) }) },
         state.roundsOptions.map(n => h('option', { value: n }, n)))),
+      banksBox(),
       groupBox(),
       h('p', {}, 'كل جوال فيه جزء من الحل. اقرأوا قرائنكم لبعض، وحرّكوا الدلال لين تتفقون على صف واحد. لكم تسليم واحد بكل جولة.'),
       h('button', { id: 'start', class: 'btn primary big', onclick: () => act('host:start', {}) }, 'ابدأ صفّ الدلال'),

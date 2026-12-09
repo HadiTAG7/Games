@@ -55,7 +55,7 @@ function shareEntries(bank, { subcategory } = {}) {
       if (!subcategory) throw new GameError('اختر القسم اللي تروح له الأسئلة');
       return textOnly.map(({ mode, q, choices, narration, source }) => ({ subcategory, mode, q, choices, narration, source }));
     case 'outsider': return textOnly.map(({ word }) => ({ category: NEW, newName: bank.name, newEmoji: bank.emoji, word }));
-    default: throw new GameError('بنوك «تحدي الوقت» ما تنرسل للكل حالياً');
+    default: throw new GameError(`بنوك «${banks.GAMES[bank.game].name}» ما تنرسل للكل حالياً`);
   }
 }
 

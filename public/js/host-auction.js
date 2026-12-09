@@ -1,4 +1,4 @@
-/* global h, $, state, app, act, gamePicker, joinCard, groupBox, kickButton, field, icon, standingsList, rmAuction, HOST_GAMES, endGame */
+/* global h, $, state, app, act, gamePicker, joinCard, groupBox, banksBox, kickButton, field, icon, standingsList, rmAuction, HOST_GAMES, endGame */
 'use strict';
 
 (() => {
@@ -7,7 +7,7 @@
       state.roundsOptions.map(n => h('option', { value: n }, n + ' جولات')));
     return h('main', { class: 'lobby' }, joinCard(), h('section', { class: 'card' },
       gamePicker(), h('h2', {}, 'اللاعبين'), h('ul', { id: 'players', class: 'chips' }),
-      field('عدد الجولات', rounds), groupBox(),
+      field('عدد الجولات', rounds), banksBox(), groupBox(),
       h('details', { class: 'rules' }, h('summary', {}, 'طريقة اللعب'),
         h('p', {}, 'كل لاعب يزايد سرّاً على عدد الإجابات اللي يقدر يقولها في ٣٠ ثانية. أعلى رقم يفوز، وعند التعادل يفوز أول من ثبّت الرقم.'),
         h('p', {}, 'البقية يتوقعون إذا يقدر. المضيف يحسب الإجابات الصحيحة المختلفة. قيمة المزاد ١٠٠ نقطة لكل إجابة وعد فيها اللاعب. يكسبها إذا وفّى ويخسرها إذا ما لحق. التوقّع الصحيح بـ١٠٠ نقطة.')),

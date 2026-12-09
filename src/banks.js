@@ -45,6 +45,8 @@ const audioOf = (input) => {
   }
   return null;
 };
+const AUCTION_BUILT_IN = require('../data/auction-categories.json');
+const DALLAL_PIECES = 4;
 const AUDIO_EXT_URL = /^https?:\/\/.+\.(mp3|m4a|ogg|wav|webm)(\?.*)?$/i;
 // Emoji only (with joiners and variation selectors), no letters or digits.
 const isEmojiOnly = (text) => /^[\p{Extended_Pictographic}\p{Emoji_Component}‍️\s]+$/u.test(text) && !/[\p{L}\p{N}]/u.test(text.replace(/[#*0-9]️?⃣/gu, ''));
@@ -215,6 +217,63 @@ const GAMES = {
       const [face, answer] = parts;
       return { type: face && isEmojiOnly(face) ? 'emoji' : 'text', face, answer };
     }),
+  },
+
+  auction: {
+    name: 'المزاد',
+    emoji: '🔨',
+    unit: 'تحدّي',
+    describe: 'The bank is a pack of «عدّد» challenges. Each item: { prompt } — a short Arabic category that players bid on naming as many of as they can aloud in 30 seconds, e.g. «أندية سعودية» or «أكلات تبدأ بحرف الميم». Write the category only: no question mark, no number and no answers. It needs at least 10 well-known answers that a host can judge on the spot (bids run from 1 to 30), so avoid categories that need looking up. Playable from 3 challenges; 10 or more is better.',
+    paste: 'كل تحدّي في سطر (فئة يعدّدون منها بصوت عالي)\nأندية سعودية\nأكلات شعبية\nدول آسيوية',
+    check(input) {
+      const prompt = need(custom.clean(input.prompt, 60), 'التحدّي ناقص');
+      return { item: { prompt } };
+    },
+    dupKey: (item) => key(item.prompt),
+    publicKeys: () => AUCTION_BUILT_IN.map(key),
+    playable: (items) => items.length >= 3,
+    toContent: (bank) => ({ id: `bank-${bank.id}`, name: bank.name, emoji: bank.emoji, bank: true, challenges: bank.items.map((i) => i.prompt) }),
+    parseText: (text) => custom.lines(text).map((prompt) => ({ prompt })),
+  },
+
+  fazaa: {
+    name: 'فزعة',
+    emoji: '🤝',
+    unit: 'زر',
+    describe: 'The bank is one scene the group prepares together (كشتة, سفرة المطار, ليلة العيد…). Each item: { button, call } — button: the 1–2 word label on a phone button, a thing in the scene (e.g. «الحطب»); call: the short order another player shouts to get it pressed, 2–4 words naming what to do with that thing (e.g. «ولّع الحطب»). Players shout over each other, so every button and every call must be distinct and easy to tell apart by ear: no two buttons for the same thing, no near-synonyms. Each phone holds 3 buttons, so playable from 9 buttons (3 players); 24 or more covers 8 players without borrowing from the built-in scene.',
+    paste: 'كل سطر: الزر | النداء\nالحطب | ولّع الحطب\nالخيمة | انصب الخيمة\nالشاهي | صبّ الشاهي',
+    check(input) {
+      const button = need(custom.clean(input.button, 20), 'اسم الزر ناقص');
+      const call = need(custom.clean(input.call, 32), 'النداء ناقص');
+      return { item: { button, call } };
+    },
+    dupKey: (item) => key(item.button),
+    publicKeys: () => [],
+    playable: (items) => items.length >= 9,
+    toContent: (bank) => ({ id: `bank-${bank.id}`, name: bank.name, emoji: bank.emoji, bank: true, chores: bank.items.map((i) => [i.button, i.call]) }),
+    parseText: (text) => custom.lines(text).map((line) => {
+      const [button, call] = custom.splitLine(line) ?? [];
+      return { button, call };
+    }),
+  },
+
+  dallal: {
+    name: 'صفّ الدلال',
+    emoji: '☕',
+    unit: 'طقم',
+    describe: 'Each item is one set of exactly four things the group lines up instead of the four coloured pots: { things: [four short names] }, e.g. the friends\' own names or four dishes. The game writes the clues itself («فهد قبل نورة مباشرة», «فهد بجانب ريم») and picks the hidden order at random, so there is no real-world order to get right. Names must be short (1–2 words), all different, and read naturally inside such a sentence. One set is used per round. Playable from 1 set; 5 or more gives a full game without repeats.',
+    paste: 'كل سطر طقم من أربع أشياء بينها «|»\nفهد | نورة | سلمان | ريم\nكبسة | جريش | مندي | مطازيز',
+    check(input) {
+      const things = (Array.isArray(input.things) ? input.things : []).map((t) => custom.clean(t, 16)).filter(Boolean);
+      if (things.length !== DALLAL_PIECES) throw new GameError('الطقم لازم يكون أربع أشياء بالضبط');
+      if (new Set(things.map(key)).size !== DALLAL_PIECES) throw new GameError('الأشياء الأربعة لازم تكون مختلفة');
+      return { item: { things } };
+    },
+    dupKey: (item) => item.things.map(key).sort().join('|'),
+    publicKeys: () => [],
+    playable: (items) => items.length >= 1,
+    toContent: (bank) => ({ id: `bank-${bank.id}`, name: bank.name, emoji: bank.emoji, bank: true, sets: bank.items.map((i) => i.things) }),
+    parseText: (text) => custom.lines(text).map((line) => ({ things: line.split(/[|،,]/).map((t) => t.trim()).filter(Boolean) })),
   },
 };
 
@@ -444,6 +503,12 @@ function pastePrompt(game) {
       '- تجنّب الأسئلة البدائية المملة (مثل «عكس فوق» أو «العدد اللي بعد الاثنين» أو «عاصمة فرنسا» المباشرة).',
       '- الجواب كلمة واحدة أو كلمتين واضحة وتبدأ بالحرف المطلوب (بعد حذف «ال» التعريف)، ولا تسرّب الجواب داخل السؤال.',
     ].join('\n');
+  } else if (game === 'auction') {
+    extra = 'اكتب 12 إلى 20 فئة يعدّد منها اللاعب بصوت عالي في 30 ثانية (مثل «أندية سعودية»). كل فئة لازم يكون لها 10 إجابات معروفة على الأقل والمضيف يقدر يحكم عليها على طول. اكتب اسم الفئة بس، بدون علامة استفهام وبدون أرقام أو إجابات.';
+  } else if (game === 'fazaa') {
+    extra = 'اكتب 24 زر لمشهد واحد تجهّزه الشلة (كشتة، سفرة المطار، ليلة العيد…). الزر اسم شيء من كلمة أو كلمتين، والنداء أمر قصير من كلمتين إلى أربع ينادي به لاعب ثاني. خلّ كل زر وكل نداء مختلف وواضح بالسمع، وبدون شيئين متشابهين.';
+  } else if (game === 'dallal') {
+    extra = 'اكتب 5 إلى 10 أطقم، كل طقم أربع أشياء من نفس النوع بأسماء قصيرة (كلمة أو كلمتين) ومختلفة. اللعبة تكتب القرائن وتختار الترتيب لحالها، فما فيه ترتيب صحيح تكتبه.';
   }
   return [
     `اكتب لي بنك أسئلة للعبة «${spec.name}» في موقع ألعاب الشلة (لعبة جماعية لشلة سعودية).`,

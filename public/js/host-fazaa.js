@@ -1,4 +1,4 @@
-/* global $, h, act, state, app, joinCard, gamePicker, kickButton, groupBox, endGame, timerEl, confetti, icon, sfx, HOST_GAMES */
+/* global $, h, act, state, app, joinCard, gamePicker, kickButton, groupBox, banksBox, endGame, timerEl, confetti, icon, sfx, HOST_GAMES */
 'use strict';
 
 (() => {
@@ -10,6 +10,7 @@
       h('h2', {}, 'عزيمة الشلة'),
       h('p', {}, state.rules.instructions),
       h('p', { class: 'muted' }, state.rules.scoring),
+      banksBox(),
       groupBox(),
       h('button', { id: 'start', class: 'btn primary big', onclick: () => act('host:start') }, 'ابدأ فزعة'),
       h('p', { id: 'start-hint', class: 'hint center' }),

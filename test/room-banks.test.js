@@ -90,3 +90,69 @@ test('banks only change between games, and a room without a login shows the link
   guest.setGameType('mafia');
   assert.equal(guest.hostView().myBanks, null, 'no banks in مافيا');
 });
+
+test('the party games play the host\'s banks: «المزاد» challenges, a «فزعة» scene and «صفّ الدلال» sets', async () => {
+  const store = new FileAccounts(fs.mkdtempSync(path.join(os.tmpdir(), 'room-banks-')));
+  const { id: accountId } = await store.createAccount('saud', 's');
+  const add = async (game, name, items) => (await banks.addItems(store, accountId, { game, name, items })).bank;
+  const made = {
+    auction: await add('auction', 'أنمي', ['شخصيات ون بيس', 'أنميات رياضية', 'أفلام غيبلي'].map((prompt) => ({ prompt }))),
+    fazaa: await add('fazaa', 'كشتة', Array.from({ length: 9 }, (_, i) => ({ button: `غرض ${i}`, call: `هات غرض ${i}` }))),
+    dallal: await add('dallal', 'شلتنا', [{ things: ['فهد', 'نورة', 'سلمان', 'ريم'] }]),
+  };
+  const room = new RoomManager(content).create();
+  room.ownerId = accountId;
+  room.bankList = (await store.listBanks(accountId)).map(banks.summary);
+  const players = ['سعود', 'هند', 'ريما', 'تركي'].map((name) => room.join({ name }).id);
+  const switchOn = async (game) => room.useBanks(await banks.playableContent(store, accountId, game, [made[game].id]));
+
+  // «المزاد»: the bank's challenges come before the site's own, then the site's fill the rest.
+  room.setGameType('auction');
+  assert.deepEqual(room.hostView().myBanks.list.map((b) => [b.name, b.on]), [['أنمي', false]]);
+  await switchOn('auction');
+  room.game.onConnectionsChanged(new Set(players));
+  room.game.updateSettings({ rounds: 5 });
+  room.game.start();
+  const drawn = [room.game.round.category];
+  for (let i = 0; i < 3; i++) {
+    room.game.resolve(null);
+    room.game.next();
+    drawn.push(room.game.round.category);
+  }
+  assert.deepEqual([...drawn.slice(0, 3)].sort(), ['أفلام غيبلي', 'أنميات رياضية', 'شخصيات ون بيس'].sort());
+  assert.ok(require('../data/auction-categories.json').includes(drawn[3]), 'then the site\'s own');
+  await assert.rejects(switchOn('auction'), /خلّص/);
+  room.game.finish();
+
+  // «فزعة»: three phones get exactly the scene's nine buttons; a fourth borrows from the built-in scene.
+  room.setGameType('fazaa');
+  await switchOn('fazaa');
+  room.game.onConnectionsChanged(new Set(players.slice(0, 3)));
+  room.game.start();
+  const labels = () => [...room.game.round.stations.values()].flatMap((s) => s.buttons.map((b) => b.label));
+  assert.deepEqual(labels().sort(), Array.from({ length: 9 }, (_, i) => `غرض ${i}`));
+  assert.match(room.game.round.stations.get(players[0]).order.control.call, /^هات غرض \d$/);
+  room.game.finish();
+  room.game.restart();
+  room.game.onConnectionsChanged(new Set(players));
+  room.game.start();
+  assert.equal(labels().filter((l) => l.startsWith('غرض')).length, 9, 'the whole scene is dealt');
+  assert.equal(new Set(labels()).size, 12, 'and three built-in buttons, with no tables');
+  room.game.finish();
+
+  // «صفّ الدلال»: the set's names wear the pots' colours, on the board and in the clues.
+  room.setGameType('dallal');
+  await switchOn('dallal');
+  room.game.onConnectionsChanged(new Set(players));
+  room.game.start();
+  const host = room.hostView();
+  assert.deepEqual(host.round.order.map((p) => p.name).sort(), ['ريم', 'سلمان', 'فهد', 'نورة']);
+  assert.equal(new Set(host.round.order.map((p) => p.color)).size, 4);
+  const clues = players.flatMap((id) => room.playerView(id).me.clues);
+  assert.ok(clues.length >= 4 && clues.every((c) => /فهد|نورة|سلمان|ريم/.test(c) && !/الحمراء|دلّة/.test(c)), clues.join(' '));
+  room.game.finish();
+  room.game.restart();
+  room.useBanks([]);
+  room.game.start();
+  assert.ok(room.hostView().round.order.some((p) => p.name === 'الحمراء'), 'switched off: the pots are back');
+});

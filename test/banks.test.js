@@ -83,6 +83,11 @@ test('pasted text: one line per item in each game\'s format', () => {
   assert.deepEqual(GAMES.herd.parseText('عكس | يوم من أيام الأسبوع\nاذكر لون'), [{ mode: 'different', q: 'يوم من أيام الأسبوع' }, { mode: 'same', q: 'اذكر لون' }]);
   assert.deepEqual(GAMES.outsider.parseText('مخيم، استراحة\nشاليه').map((i) => i.word), ['مخيم', 'استراحة', 'شاليه']);
   assert.deepEqual(GAMES.time.parseText('🦁👑 | الأسد الملك\nعاصمة اليابان | طوكيو').map((i) => i.type), ['emoji', 'text']);
+  assert.deepEqual(GAMES.auction.parseText('1. أندية سعودية\n2. دول آسيوية\n3. أكلات شعبية'), [{ prompt: 'أندية سعودية' }, { prompt: 'دول آسيوية' }, { prompt: 'أكلات شعبية' }]);
+  assert.deepEqual(GAMES.fazaa.parseText('الحطب | ولّع الحطب'), [{ button: 'الحطب', call: 'ولّع الحطب' }]);
+  assert.deepEqual(GAMES.dallal.parseText('فهد | نورة | سلمان | ريم\nكبسة، جريش، مندي، مطازيز').map((i) => i.things.length), [4, 4]);
+  assert.throws(() => GAMES.dallal.check({ things: ['فهد', 'نورة', 'سلمان'] }), /أربع/);
+  assert.throws(() => GAMES.fazaa.check({ button: 'الحطب' }), /النداء/);
 });
 
 test('adding to a bank: new or existing, bad items reported, ready to play once enough', async () => {
