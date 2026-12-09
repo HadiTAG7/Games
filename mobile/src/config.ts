@@ -35,24 +35,6 @@ export const DEFAULT_SERVER_URL = 'https://herd-game-hf2y.onrender.com';
 
 export const GAME_CATALOG: GameMeta[] = [
   {
-    id: 'fazaa', name: 'فزعة',
-    tagline: 'نادِ بالأمر وفزّع للي يحتاج زرّك',
-    modeLabel: 'تعاون', countLabel: 'تحدّي الوقت', icon: 'flash-outline',
-    accent: '#5eead4', bg: '#082924', card: '#10413b',
-  },
-  {
-    id: 'dallal', name: 'صفّ الدلال',
-    tagline: 'كل واحد معه دليل، والترتيب عليكم',
-    modeLabel: 'تعاون', countLabel: 'لغز ترتيب', icon: 'reorder-four-outline',
-    accent: '#fcd68d', bg: '#2c1b12', card: '#492d20',
-  },
-  {
-    id: 'auction', name: 'المزاد',
-    tagline: 'زايد بعدد الأجوبة ووفّ بوعدك',
-    modeLabel: 'منافسة', countLabel: 'مزايدة سرّية', icon: 'hammer-outline',
-    accent: '#fda4af', bg: '#300f23', card: '#4a1d37',
-  },
-  {
     id: 'scale',
     name: 'المقياس',
     tagline: 'تلميح واحد ومؤشر يختبر تفكيركم',
@@ -223,6 +205,24 @@ export const GAME_CATALOG: GameMeta[] = [
     bg: '#210d17',
     card: '#361626',
     cover: true,
+  },
+  {
+    id: 'fazaa', name: 'فزعة',
+    tagline: 'نادِ بالأمر وفزّع للي يحتاج زرّك',
+    modeLabel: 'تعاون', countLabel: 'تحدّي الوقت', icon: 'flash-outline',
+    accent: '#5eead4', bg: '#082924', card: '#10413b', cover: true,
+  },
+  {
+    id: 'dallal', name: 'صفّ الدلال',
+    tagline: 'كل واحد معه دليل، والترتيب عليكم',
+    modeLabel: 'تعاون', countLabel: 'لغز ترتيب', icon: 'reorder-four-outline',
+    accent: '#fcd68d', bg: '#2c1b12', card: '#492d20', cover: true,
+  },
+  {
+    id: 'auction', name: 'المزاد',
+    tagline: 'زايد بعدد الأجوبة ووفّ بوعدك',
+    modeLabel: 'منافسة', countLabel: 'مزايدة سرّية', icon: 'hammer-outline',
+    accent: '#fda4af', bg: '#300f23', card: '#4a1d37', cover: true,
   },
 ];
 

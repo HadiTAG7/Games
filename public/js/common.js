@@ -53,12 +53,11 @@ const GAME_ICONS = {
   faker: 'clapperboard',
   mystery: 'search',
   scale: 'compass',
+  fazaa: 'zap',
+  dallal: 'list-ordered',
+  auction: 'gavel',
 };
 function gameLogo(id, size = '') {
-  const symbol = { fazaa: 'zap', dallal: 'list-ordered', auction: 'gavel' }[id];
-  if (symbol) {
-    return h('span', { class: `game-logo${size ? ` ${size}` : ''}`, 'data-theme': id }, icon(symbol));
-  }
   if (GAME_ICONS[id]) {
     return h('span', { class: `game-logo has-art${size ? ` ${size}` : ''}`, 'data-theme': id },
       h('img', { class: 'game-logo-art', src: `/covers/${id}.webp`, alt: '', loading: 'lazy' }));
