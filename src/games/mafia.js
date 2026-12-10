@@ -8,6 +8,10 @@
 // someone out; the mayor's vote counts twice. «الانتحاري» plays for himself:
 // voted out, he wins alone and the game ends.
 //
+// With «مافيا التسكيت» on and two or more mafia, one of them silences instead
+// of killing: each night they pick someone who may neither talk nor vote the
+// next day. The others kill as usual; once they're all out, the silencer kills.
+//
 // The night's outcome and the vote's are told as a story first (mafia-story.js);
 // they only take effect once it's told, so no screen gives them away early.
 //
@@ -32,10 +36,13 @@ function autoMafia(count) {
   return 1;
 }
 
+/** The roles on the mafia's side: the killers and the silencer. */
+const MAFIA_SIDE = ['mafia', 'silencer'];
+
 /** Did this role win? The jester is on nobody's side. */
 function wonWith(role, winner) {
   if (role === 'jester' || winner === 'jester') return role === winner;
-  return (role === 'mafia') === (winner === 'mafia');
+  return MAFIA_SIDE.includes(role) === (winner === 'mafia');
 }
 
 class MafiaGame {
@@ -47,6 +54,7 @@ class MafiaGame {
       mafia: 0, // 0 = automatic by player count
       roles: { doctor: true, police: true, sniper: true, mayor: true, jester: true },
       revealOnDeath: true,
+      silencer: false, // «مافيا التسكيت»: with two or more mafia, one silences instead of killing
       discussSeconds: 180,
       nightSeconds: 60,
     };
@@ -68,6 +76,8 @@ class MafiaGame {
     this.endsAt = null;
     this.lastSaved = null;
     this.bulletUsed = false;
+    this.silenced = null; // who may neither talk nor vote today
+    this.lastSilenced = null;
     this.checks = []; // the police's answers: [{ night, target, mafia }]
     for (const id of this.players.keys()) this.players.set(id, { role: null, alive: true });
   }
@@ -109,6 +119,7 @@ class MafiaGame {
     if (DISCUSS_OPTIONS.includes(Number(patch.discussSeconds))) s.discussSeconds = Number(patch.discussSeconds);
     if (NIGHT_OPTIONS.includes(Number(patch.nightSeconds))) s.nightSeconds = Number(patch.nightSeconds);
     if (typeof patch.revealOnDeath === 'boolean') s.revealOnDeath = patch.revealOnDeath;
+    if (typeof patch.silencer === 'boolean') s.silencer = patch.silencer;
     if (patch.roles && typeof patch.roles === 'object') {
       for (const role of SPECIAL_ROLES) if (typeof patch.roles[role] === 'boolean') s.roles[role] = patch.roles[role];
     }
@@ -119,7 +130,9 @@ class MafiaGame {
   lineup(count = this.players.size) {
     const max = Math.max(1, Math.floor((count - 1) / 3));
     const mafia = Math.min(this.settings.mafia || autoMafia(count), max);
-    const lineup = { mafia };
+    // With the silencer on, one of two or more mafia silences instead of killing.
+    const split = this.settings.silencer && mafia >= 2;
+    const lineup = split ? { mafia: mafia - 1, silencer: 1 } : { mafia };
     let town = count - mafia;
     // Special roles go out while at least one plain citizen is left.
     for (const role of SPECIAL_ROLES) {
@@ -157,7 +170,25 @@ class MafiaGame {
   }
 
   isMafia(id) {
-    return this.roleOf(id) === 'mafia';
+    return MAFIA_SIDE.includes(this.roleOf(id));
+  }
+
+  /** Who kills tonight: the killers alive, or once they're all out, the silencer. */
+  killers() {
+    const mafia = this.mafiaAlive();
+    const killers = mafia.filter((id) => this.roleOf(id) === 'mafia');
+    return killers.length ? killers : mafia;
+  }
+
+  isKiller(id) {
+    return this.killers().includes(id);
+  }
+
+  /** The silencer, while a killer is alive to do the killing. */
+  silencer() {
+    const mafia = this.mafiaAlive();
+    if (!mafia.some((id) => this.roleOf(id) === 'mafia')) return null;
+    return mafia.find((id) => this.roleOf(id) === 'silencer') ?? null;
   }
 
   mayor() {
@@ -171,6 +202,7 @@ class MafiaGame {
     this.ensureTold();
     this.dayNumber += 1;
     this.night = { picks: new Map(), confirmed: new Set(), ending: false };
+    this.silenced = null;
     this.announcement = null;
     this.story = null;
     this.vote = null;
@@ -195,7 +227,8 @@ class MafiaGame {
       return;
     }
     if (target === playerId) throw new GameError('اختر أحد غيرك');
-    if (role === 'mafia' && this.isMafia(target)) throw new GameError('هذا من المافيا معك');
+    if (this.isMafia(playerId) && this.isMafia(target)) throw new GameError('هذا من المافيا معك');
+    if (playerId === this.silencer() && target === this.lastSilenced) throw new GameError('ما تقدر تسكّت نفس الشخص ليلتين ورا بعض');
   }
 
   pick(playerId, target = null) {
@@ -207,7 +240,7 @@ class MafiaGame {
       this.checks.push({ night: this.dayNumber, target, mafia: this.isMafia(target) });
     }
     // Pointing somewhere else than what the mafia agreed on undoes everyone's «اعتمد».
-    if (this.isMafia(playerId) && target !== this.mafiaPlan().agreed) this.night.confirmed.clear();
+    if (this.isKiller(playerId) && target !== this.mafiaPlan().agreed) this.night.confirmed.clear();
     this.night.picks.set(playerId, target);
   }
 
@@ -223,7 +256,7 @@ class MafiaGame {
    * mafia's pick counts straight away.
    */
   mafiaPlan() {
-    const mafia = this.mafiaAlive();
+    const mafia = this.killers();
     const picks = this.night?.picks ?? new Map();
     const pointed = mafia.filter((id) => picks.get(id));
     const targets = new Set(pointed.map((id) => picks.get(id)));
@@ -237,7 +270,7 @@ class MafiaGame {
   /** «🔪 اعتمد»: a mafia confirms the person they all point at. */
   confirmPick(playerId) {
     if (this.phase !== 'night') throw new GameError('مو وقت الليل');
-    if (!this.isMafia(playerId) || !this.players.get(playerId).alive) throw new GameError('هذا للمافيا بس');
+    if (!this.isKiller(playerId)) throw new GameError(this.isMafia(playerId) ? 'أنت تسكّت الليلة، والقتل لربعك' : 'هذا للمافيا بس');
     const plan = this.mafiaPlan();
     if (!plan.team) return; // alone, the pick already counts
     if (!plan.agreed || this.night.picks.get(playerId) !== plan.agreed) throw new GameError('اتفقوا على نفس الشخص أول');
@@ -247,7 +280,7 @@ class MafiaGame {
   /** Done for tonight: picked, or for a mafia with a team, confirmed the agreed victim. */
   hasActed(id) {
     if (!this.night.picks.has(id)) return false;
-    if (!this.isMafia(id)) return true;
+    if (!this.isKiller(id)) return true;
     const plan = this.mafiaPlan();
     return !plan.team || (plan.locked && plan.confirmed.includes(id));
   }
@@ -282,19 +315,23 @@ class MafiaGame {
     const { victim } = plan;
     const [doctor] = byRole('doctor');
     const saved = doctor ? picks.get(doctor) ?? null : null;
+    const silencer = this.silencer();
+    const hushed = silencer ? picks.get(silencer) ?? null : null;
+    this.lastSilenced = hushed;
     const [sniper] = byRole('sniper');
     const shot = sniper && !this.bulletUsed ? picks.get(sniper) ?? null : null;
     if (shot) this.bulletUsed = true;
     this.lastSaved = saved;
     const attacked = [...new Set([victim, shot].filter(Boolean))];
     const deaths = attacked.filter((id) => id !== saved);
+    const silenced = hushed && !deaths.includes(hushed) ? hushed : null; // the dead have nothing left to say
     const story = nightStory({
-      dayNumber: this.dayNumber, plan: { pointed: plan.pointed.length > 0, agreed: Boolean(plan.agreed) }, victim, shot, deaths, random: this.random,
+      dayNumber: this.dayNumber, plan: { pointed: plan.pointed.length > 0, agreed: Boolean(plan.agreed) }, victim, shot, deaths, silenced, random: this.random,
     });
     this.night = null;
     this.endsAt = null;
     this.phase = 'morning';
-    this.tellStory('night', story, { deaths, saved: attacked.length > deaths.length, shot: Boolean(shot) });
+    this.tellStory('night', story, { deaths, saved: attacked.length > deaths.length, shot: Boolean(shot), silenced });
   }
 
   /** The story starts on every screen; the outcome holds until it's told (or the host skips it). */
@@ -317,7 +354,9 @@ class MafiaGame {
     if (kind === 'night') {
       const deaths = outcome.deaths.filter((id) => this.players.has(id)); // someone may have left meanwhile
       for (const id of deaths) this.players.get(id).alive = false;
+      this.silenced = outcome.silenced && this.players.get(outcome.silenced)?.alive ? outcome.silenced : null;
       this.announcement = { kind: 'morning', deaths, saved: outcome.saved, shot: outcome.shot };
+      if (this.silenced) this.announcement.silenced = this.silenced;
       this.checkWinner();
       return;
     }
@@ -359,6 +398,7 @@ class MafiaGame {
     if (this.phase !== 'vote') throw new GameError('التصويت مو مفتوح');
     const alive = this.alive();
     if (!alive.includes(playerId)) throw new GameError('أنت طالع من اللعبة');
+    if (playerId === this.silenced) throw new GameError('أنت مسكّت اليوم، ما تقدر تصوّت');
     if (target !== 'none') {
       if (target === playerId) throw new GameError('ما تقدر تصوّت على نفسك');
       if (!alive.includes(target)) throw new GameError('اختر لاعب باقي في اللعبة');
@@ -368,7 +408,7 @@ class MafiaGame {
 
   allVoted(connected) {
     const online = new Set(connected);
-    return this.alive().every((id) => this.vote.votes.has(id) || !online.has(id));
+    return this.alive().every((id) => id === this.silenced || this.vote.votes.has(id) || !online.has(id));
   }
 
   /** The most votes goes out (the mayor's count twice); a tie, or «ما نطلّع أحد» on top, and nobody does. Counted out loud first. */
@@ -461,4 +501,4 @@ class MafiaGame {
   }
 }
 
-module.exports = { MafiaGame, MIN_PLAYERS, SPECIAL_ROLES, DISCUSS_OPTIONS, NIGHT_OPTIONS, autoMafia, wonWith };
+module.exports = { MafiaGame, MIN_PLAYERS, SPECIAL_ROLES, MAFIA_SIDE, DISCUSS_OPTIONS, NIGHT_OPTIONS, autoMafia, wonWith };

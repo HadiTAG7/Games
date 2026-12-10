@@ -5,6 +5,7 @@
 
 const MF_ROLES = {
   mafia: { icon: 'swords', name: 'مافيا', goal: 'كل ليلة تأشرون على ضحية وربعكم يشوفون إشارتكم، ولما تتفقون كلكم تعتمدونها. لو ما اتفقتوا محد يموت. تفوزون لما يصير عددكم يساوي الباقين.' },
+  silencer: { icon: 'mic-off', name: 'مافيا التسكيت', goal: 'من المافيا، بس بدل القتل تسكّت: كل ليلة تختار واحد ما يتكلم ولا يصوّت باليوم الجاي، وما تسكّت نفس الشخص ليلتين ورا بعض. القتل على ربعك، ولو طلعوا كلهم تصير أنت اللي يقتل.' },
   doctor: { icon: 'stethoscope', name: 'دكتور', goal: 'كل ليلة تختار واحد تنقذه، وتقدر تنقذ نفسك. بس ما تنقذ نفس الشخص ليلتين ورا بعض.' },
   police: { icon: 'shield', name: 'شرطي', goal: 'كل ليلة تسأل عن واحد، وجوالك يقول لك بالسر إذا هو مافيا أو لا.' },
   sniper: { icon: 'crosshair', name: 'قنّاص', goal: 'عندك طلقة وحدة طول اللعبة. تطلقها بالليل على أي أحد، أو تخليها لليلة ثانية.' },
@@ -12,7 +13,7 @@ const MF_ROLES = {
   jester: { icon: 'laugh', name: 'الانتحاري', goal: 'هدفك يصوّتون عليك ويطلعونك! خلّ الكل يشك فيك بدون ما يبان إنك تبيها. لو طلعت بالتصويت تفوز لحالك، ولو متّ بالليل أو خلصت اللعبة وأنت موجود تخسر.' },
   citizen: { icon: 'user', name: 'مواطن', goal: 'ما عندك شي بالليل. ركّز بالنقاش واكشف المافيا بالتصويت.' },
 };
-const MF_ROLE_ORDER = ['mafia', 'doctor', 'police', 'sniper', 'mayor', 'jester', 'citizen'];
+const MF_ROLE_ORDER = ['mafia', 'silencer', 'doctor', 'police', 'sniper', 'mayor', 'jester', 'citizen'];
 
 const mfRole = (role) => MF_ROLES[role].name;
 /** A role with its icon, for the page. */
@@ -39,7 +40,14 @@ function mfRulesList(lineup) {
 function mfPlayers(players, { meId = null } = {}) {
   return h('ul', { class: 'chips mf-players' }, players.filter((p) => p.inGame).map((p) => h('li', {
     class: `chip${p.alive ? '' : ' dead'}${p.id === meId ? ' me' : ''}${p.connected ? '' : ' away'}`,
-  }, p.alive ? avatarBadge(p.id, 'xs') : icon('skull'), ' ', p.name, p.role ? h('small', { class: `mf-badge ${p.role}` }, ` ${mfRole(p.role)}`) : null)));
+  }, p.alive ? avatarBadge(p.id, 'xs') : icon('skull'), ' ', p.name, p.role ? h('small', { class: `mf-badge ${p.role}` }, ` ${mfRole(p.role)}`) : null,
+  p.alive && p.silenced ? h('small', { class: 'mf-badge silenced' }, ' ', icon('mic-off'), ' مسكّت') : null)));
+}
+
+/** Who the silencer hushed for today, if anyone. */
+function mfSilencedLine(players) {
+  const p = players.find((x) => x.alive && x.silenced);
+  return p ? h('p', { class: 'center mf-silenced' }, icon('mic-off'), ' ', h('b', {}, p.name), ' مسكّت اليوم: لا كلام ولا تصويت') : null;
 }
 
 const mfWho = (p) => (p.role ? `${p.name} (${mfRole(p.role)})` : p.name);
@@ -57,6 +65,7 @@ function mfAnnouncement(a, { tally: withTally = true } = {}) {
     } else {
       lines.push(h('div', { class: 'mf-safe' }, a.saved ? [icon('stethoscope'), ' محد مات الليلة، والفضل للدكتور!'] : 'محد مات الليلة'));
     }
+    if (a.silenced) lines.push(h('div', { class: 'mf-silenced' }, icon('mic-off'), ' ', h('b', {}, a.silenced.name), ' مسكّت اليوم: لا كلام ولا تصويت'));
     return h('div', { class: 'mf-announce' }, lines);
   }
   const tally = h('ol', { class: 'mf-tally' }, a.tally.map((t) => h('li', {},
@@ -131,5 +140,5 @@ function mfWinnerText(winner) {
 function mfWon(role, winner) {
   if (!role || !winner) return false;
   if (role === 'jester' || winner === 'jester') return role === winner;
-  return (role === 'mafia') === (winner === 'mafia');
+  return ['mafia', 'silencer'].includes(role) === (winner === 'mafia');
 }

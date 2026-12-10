@@ -442,6 +442,7 @@ export function MafiaHost({ state, act }: HostGameProps) {
   const { phase } = state;
   const send = (ev: string) => act(ev, { step: state.step });
   const told = !state.story || state.story.told;
+  const hushedName = (state.players ?? []).find((p: any) => p.alive && p.silenced)?.name;
 
   if (phase === 'roles') {
     return (
@@ -472,6 +473,7 @@ export function MafiaHost({ state, act }: HostGameProps) {
           <Text style={styles.h1}>{phase === 'morning' ? 'صباح الخير!' : 'نتيجة التصويت'}</Text>
           {state.announcement?.text ? <Banner kind="info" text={state.announcement.text} /> : null}
           {state.winner ? <Banner kind="good" text={mafiaWinnerText(state.winner)} /> : null}
+          {told && phase === 'morning' && hushedName ? <Banner kind="info" text={`${hushedName} مسكّت اليوم: لا كلام ولا تصويت`} /> : null}
         </Card>
         {!told ? (
           <Button title="تخطّ القصة" variant="ghost" onPress={() => send('host:mf-tell')} />
@@ -494,17 +496,19 @@ export function MafiaHost({ state, act }: HostGameProps) {
         <Card style={styles.centerCard}>
           <Text style={styles.h1}>تناقشوا: مين المافيا؟</Text>
           <TimerBadge endsAt={state.endsAt} />
+          {hushedName ? <Banner kind="info" text={`${hushedName} مسكّت اليوم: لا كلام ولا تصويت`} /> : null}
         </Card>
         <Button title="يلا نصوّت" variant="primary" size="lg" onPress={() => send('host:mf-vote')} />
       </View>
     );
   }
   if (phase === 'vote') {
-    const alive = (state.players ?? []).filter((p: any) => p.alive);
+    const alive = (state.players ?? []).filter((p: any) => p.alive && !p.silenced);
     return (
       <View style={styles.wrap}>
         <Card style={styles.centerCard}>
           <Text style={styles.h1}>صوّتوا من جوالاتكم</Text>
+          {hushedName ? <Banner kind="info" text={`${hushedName} مسكّت اليوم وما يصوّت`} /> : null}
           <Pill text={`صوّت ${state.voted?.length ?? 0} من ${alive.length}`} />
         </Card>
         <Button title="اقفل التصويت" variant="primary" size="lg" onPress={() => send('host:mf-end-vote')} />

@@ -15,7 +15,9 @@ function playersView(room, { all }) {
     const g = game.players.get(p.id);
     const inGame = Boolean(g?.role);
     const shown = inGame && (all || g.role === 'mayor' || (!g.alive && game.settings.revealOnDeath));
-    return { id: p.id, name: p.name, connected: p.connected, inGame, alive: inGame && g.alive, role: shown ? g.role : null };
+    return {
+      id: p.id, name: p.name, connected: p.connected, inGame, alive: inGame && g.alive, role: shown ? g.role : null, silenced: inGame && game.silenced === p.id,
+    };
   });
 }
 
@@ -28,7 +30,10 @@ function announcementView(room, { all }) {
     const shown = all || game.settings.revealOnDeath || game.roleOf(id) === 'mayor';
     return { id, name: room.nameOf(id), role: shown ? game.roleOf(id) : null };
   };
-  if (a.kind === 'morning') return { kind: a.kind, deaths: a.deaths.map(who), saved: a.saved, shot: a.shot };
+  if (a.kind === 'morning') {
+    const silenced = a.silenced ? { id: a.silenced, name: room.nameOf(a.silenced) } : null;
+    return { kind: a.kind, deaths: a.deaths.map(who), saved: a.saved, shot: a.shot, silenced };
+  }
   return {
     kind: a.kind,
     out: who(a.out),
@@ -87,8 +92,9 @@ function playerView(room, playerId) {
   const role = me?.role ?? null;
   const dead = Boolean(role) && !me.alive;
   const view = baseView(room, { all: game.phase === 'final' || dead });
-  const mafia = role === 'mafia';
-  const plan = mafia && game.night ? game.mafiaPlan() : null;
+  const mafia = game.isMafia(playerId);
+  const plan = mafia && game.night && game.isKiller(playerId) ? game.mafiaPlan() : null;
+  const silencer = game.night ? game.silencer() : null;
   const person = (id) => (id ? { id, name: room.nameOf(id) } : null);
   return {
     ...view,
@@ -99,11 +105,21 @@ function playerView(room, playerId) {
       inGame: Boolean(role),
       alive: Boolean(role) && me.alive,
       // The mafia see each other, and tonight who each points at and whether they've confirmed.
+      // The silencer's pick is who they silence, not a vote for the victim.
       team: mafia
-        ? [...game.players].filter(([id, p]) => p.role === 'mafia' && id !== playerId).map(([id, p]) => ({
-          id, name: room.nameOf(id), alive: p.alive, pick: person(game.night?.picks.get(id) ?? null), confirmed: Boolean(plan?.confirmed.includes(id)),
+        ? [...game.players].filter(([id]) => game.isMafia(id) && id !== playerId).map(([id, p]) => ({
+          id,
+          name: room.nameOf(id),
+          role: p.role,
+          alive: p.alive,
+          silencing: id === silencer,
+          pick: person(game.night?.picks.get(id) ?? null),
+          confirmed: Boolean(plan?.confirmed.includes(id)),
         }))
         : null,
+      silencing: playerId === silencer,
+      silenced: game.silenced === playerId,
+      lastSilenced: role === 'silencer' ? game.lastSilenced : null,
       plan: plan ? { team: plan.team, agreed: person(plan.agreed), confirmed: plan.confirmed.includes(playerId), locked: plan.locked } : null,
       picked: game.night ? game.night.picks.has(playerId) : false,
       pick: game.night ? game.night.picks.get(playerId) ?? null : null,

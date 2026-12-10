@@ -9,6 +9,7 @@ import { PlayerGameProps } from './Top10Player';
 
 const NIGHT_PROMPTS: Record<string, string> = {
   mafia: 'اختاروا ضحية الليلة',
+  silencer: 'مين تسكّت الليلة؟ ما يتكلم ولا يصوّت بكرة',
   doctor: 'مين تنقذ الليلة؟',
   police: 'مين تسأل عنه؟',
   sniper: 'تطلق على أحد؟',
@@ -19,6 +20,12 @@ const NIGHT_PROMPTS: Record<string, string> = {
 
 export function MafiaPlayer({ state, emit, toast }: PlayerGameProps) {
   const { me, phase } = state;
+  const hushed = (state.players ?? []).find((p: any) => p.alive && p.silenced);
+  const hushedBanner = me.silenced ? (
+    <Banner kind="bad" text="مافيا التسكيت سكّتك اليوم: لا تتكلم، وما تقدر تصوّت" />
+  ) : hushed ? (
+    <Banner kind="info" text={`${hushed.name} مسكّت اليوم: لا كلام ولا تصويت`} />
+  ) : null;
 
   const roleCard = () => {
     const info = MAFIA_ROLES[me.role] ?? MAFIA_ROLES.citizen;
@@ -85,9 +92,12 @@ export function MafiaPlayer({ state, emit, toast }: PlayerGameProps) {
   }
 
   if (phase === 'night') {
-    const role = me.role === 'sniper' && me.bulletUsed ? 'citizen' : me.role;
+    // The silencer kills once no killer is left; a sniper without a bullet just guesses.
+    let role = me.role;
+    if (role === 'sniper' && me.bulletUsed) role = 'citizen';
+    if (role === 'silencer' && !me.silencing) role = 'mafia';
     const others = (state.players ?? []).filter((p: any) => p.alive && (p.id !== me.id || role === 'doctor'));
-    const choices = others.filter((p: any) => !(role === 'mafia' && me.team?.some((t: any) => t.id === p.id)));
+    const choices = others.filter((p: any) => !((role === 'mafia' || role === 'silencer') && me.team?.some((t: any) => t.id === p.id)));
     const policeDone = me.role === 'police' && me.picked;
     const lastCheck = policeDone ? me.checks?.[me.checks.length - 1] : null;
     const isTeamMafia = role === 'mafia' && me.plan?.team;
@@ -130,7 +140,7 @@ export function MafiaPlayer({ state, emit, toast }: PlayerGameProps) {
                 title={p.id === me.id ? 'نفسي' : p.name}
                 variant={me.pick === p.id ? 'primary' : 'default'}
                 accent="#ef4444"
-                disabled={role === 'doctor' && p.id === me.lastSaved}
+                disabled={(role === 'doctor' && p.id === me.lastSaved) || (role === 'silencer' && p.id === me.lastSilenced)}
                 onPress={async () => {
                   const res = await emit('player:mf-pick', { target: p.id });
                   if (!res.ok) toast(res.error || 'خطأ');
@@ -158,9 +168,21 @@ export function MafiaPlayer({ state, emit, toast }: PlayerGameProps) {
 
   if (phase === 'vote') {
     const choices = (state.players ?? []).filter((p: any) => p.alive && p.id !== me.id);
+    const voters = (state.players ?? []).filter((p: any) => p.alive && !p.silenced).length;
+    if (me.silenced) {
+      return (
+        <View style={styles.wrap}>
+          <Text style={styles.h1}>التصويت</Text>
+          {hushedBanner}
+          <Text style={styles.muted}>صوّت {state.voted?.length ?? 0} من {voters}</Text>
+          {roleCard()}
+        </View>
+      );
+    }
     return (
       <View style={styles.wrap}>
         <Text style={styles.h1}>مين يطلع؟</Text>
+        {hushedBanner}
         {me.role === 'mayor' ? <Banner kind="info" text="أنت العمدة — صوتك ينحسب بصوتين" /> : null}
         <View style={styles.grid}>
           {choices.map((p: any) => (
@@ -184,7 +206,7 @@ export function MafiaPlayer({ state, emit, toast }: PlayerGameProps) {
             if (!res.ok) toast(res.error || 'خطأ');
           }}
         />
-        <Text style={styles.muted}>صوّت {state.voted?.length ?? 0} من {choices.length + 1}</Text>
+        <Text style={styles.muted}>صوّت {state.voted?.length ?? 0} من {voters}</Text>
         {roleCard()}
       </View>
     );
@@ -199,6 +221,7 @@ export function MafiaPlayer({ state, emit, toast }: PlayerGameProps) {
         {state.endsAt ? <TimerBadge endsAt={state.endsAt} /> : null}
         {state.announcement?.text ? <Banner kind="info" text={state.announcement.text} /> : null}
         {state.winner ? <Banner kind="good" text={mafiaWinnerText(state.winner)} /> : null}
+        {phase !== 'verdict' && (!state.story || state.story.told) ? hushedBanner : null}
         {roleCard()}
       </View>
     );

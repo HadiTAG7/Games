@@ -61,6 +61,7 @@ export function parseRoomQR(raw: string): ParsedQR {
 
 export const MAFIA_ROLES: Record<string, { name: string; goal: string; icon: string }> = {
   mafia: { name: 'مافيا', goal: 'تتفقون بالليل على ضحية، وتخفون أنفسكم بالنهار', icon: 'skull-outline' },
+  silencer: { name: 'مافيا التسكيت', goal: 'من المافيا: كل ليلة تسكّت واحد، ما يتكلم ولا يصوّت باليوم الجاي', icon: 'mic-off-outline' },
   doctor: { name: 'دكتور', goal: 'كل ليلة تنقذ شخص من المافيا', icon: 'medkit-outline' },
   police: { name: 'شرطي', goal: 'كل ليلة تكشف شخص: مافيا أو لا', icon: 'shield-checkmark-outline' },
   sniper: { name: 'قنّاص', goal: 'عندك طلقة وحدة بس في اللعبة كلها', icon: 'locate-outline' },

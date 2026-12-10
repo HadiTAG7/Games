@@ -32,7 +32,7 @@ ICONS = sorted(set('''
     clipboard-copy coins compass copy crosshair crown dices door-open drama ear-off eye eye-off ferris-wheel flag
     flame gamepad-2 gem ghost hand hand-coins hand-grab handshake heart hexagon hourglass house image image-off
     info joystick key-round landmark laptop library lightbulb link list list-ordered lock log-in log-out map
-    medal megaphone message-circle mic microscope monitor moon music notebook-pen party-popper pause pen-line
+    medal megaphone message-circle mic mic-off microscope monitor moon music notebook-pen party-popper pause pen-line
     pencil phone plane play plug plus pointer popcorn qr-code refresh-cw repeat rocket rotate-ccw save scroll
     search send settings shield shuffle skip-back skip-forward skull smartphone sparkles split square-pen star
     stethoscope sun swords tag thumbs-up timer timer-reset trash-2 trending-up triangle-alert trophy tv undo-2

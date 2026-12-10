@@ -64,6 +64,11 @@ const LINES = {
     'ما انسمع للمافيا حس الليلة… هدوء يخوّف.',
     'المافيا قعدوا في مكانهم الليلة… وش ناوين عليه؟',
   ],
+  silenced: [
+    'وفي زاوية ثانية… مافيا التسكيت زار {name}. اليوم ممنوع الكلام والتصويت!',
+    'وقبل الفجر… مافيا التسكيت حط شريط على فم {name}! لا كلام ولا تصويت اليوم.',
+    'ومافيا التسكيت ما نام بعد… {name} مسكّت اليوم: لا كلام ولا تصويت.',
+  ],
   sameShot: [
     'وبنفس اللحظة… دوّى صوت طلقة على نفس البيت!',
     'وكأن هذا ما يكفي… القنّاص صوّب على نفس الهدف!',
@@ -140,9 +145,10 @@ function teller(random) {
 /**
  * Tonight's story. plan: where the mafia stood ({ pointed, agreed }); victim: the
  * mafia's (if they agreed); shot: the sniper's target; deaths: who dies (the
- * attacked the doctor didn't save). A save nobody needed isn't told.
+ * attacked the doctor didn't save); silenced: who the silencer hushed (and
+ * lived). A save nobody needed isn't told.
  */
-function nightStory({ dayNumber, plan, victim, shot, deaths, random = Math.random }) {
+function nightStory({ dayNumber, plan, victim, shot, deaths, silenced = null, random = Math.random }) {
   const t = teller(random);
   const night = NIGHTS[dayNumber - 1] ?? String(dayNumber);
   const outcome = (id, byShot) => (deaths.includes(id)
@@ -165,6 +171,7 @@ function nightStory({ dayNumber, plan, victim, shot, deaths, random = Math.rando
     t.add({ kind: 'suspense', tone: 'danger', icon: 'crosshair', sound: 'heartbeat', text: t.pick('shotAt'), who: shot }, HOLD.suspense);
     outcome(shot, true);
   }
+  if (silenced) t.add({ kind: 'line', tone: 'danger', icon: 'mic-off', sound: 'heartbeat', text: t.pick('silenced'), who: silenced }, HOLD.line);
   const dawn = deaths.length === 0 ? t.pick('dawnSafe') : deaths.length === 1 ? t.pick('dawnOne') : t.pick('dawnMany');
   t.add({
     kind: 'scene', tone: deaths.length ? 'bad' : 'good', icon: 'sun', sound: deaths.length ? null : 'morning',
@@ -195,7 +202,7 @@ function voteStory({ tally, out, role, revealOnDeath, random = Math.random }) {
     t.add({ kind: 'reveal', tone: 'bad', icon: 'door-open', sound: 'wrong', text: t.pick('out'), who: out }, HOLD.reveal);
     if (revealOnDeath) {
       t.add({ kind: 'suspense', tone: 'danger', icon: 'drama', sound: 'heartbeat', text: t.pick('roleSuspense'), who: out }, HOLD.suspense);
-      const caught = role === 'mafia';
+      const caught = role === 'mafia' || role === 'silencer';
       const key = caught ? 'roleMafia' : role === 'jester' ? 'roleJester' : 'roleTown';
       t.add({ kind: 'role', tone: caught ? 'good' : 'bad', icon: caught ? 'swords' : role === 'jester' ? 'laugh' : 'user', sound: caught ? 'correct' : 'lose', text: t.pick(key), who: out, death: true }, HOLD.role);
     }

@@ -1,5 +1,5 @@
 /* global $, h, act, state, app, field, joinCard, gamePicker, kickButton, endGame, confetti, timerEl, HOST_GAMES, sfx,
-   MF_ROLES, mfRole, mfRoleTag, mfLineup, mfRulesList, mfPlayers, mfAnnouncement, mfStory, mfWinnerText, icon */
+   MF_ROLES, mfRole, mfRoleTag, mfLineup, mfRulesList, mfPlayers, mfSilencedLine, mfAnnouncement, mfStory, mfWinnerText, icon */
 'use strict';
 
 // Host screens for «مافيا». This screen is the narrator, in front of
@@ -51,6 +51,8 @@ function renderLobby() {
           state.rules.nightOptions.map((v) => h('option', { value: v, selected: v === s.nightSeconds }, v === 60 ? 'دقيقة' : `${v} ثانية`)))),
         field('لما أحد يطلع', h('select', { id: 'mf-reveal', onchange: (e) => act('host:settings', { revealOnDeath: e.target.value === 'yes' }) },
           [['yes', 'ينكشف دوره'], ['no', 'دوره يبقى سر']].map(([v, label]) => h('option', { value: v, selected: (v === 'yes') === s.revealOnDeath }, label)))),
+        field('مافيا التسكيت', h('select', { id: 'mf-silencer', onchange: (e) => act('host:settings', { silencer: e.target.value === 'yes' }) },
+          [['no', 'لا، كل المافيا يقتلون'], ['yes', 'نعم، واحد منهم يسكّت']].map(([v, label]) => h('option', { value: v, selected: (v === 'yes') === Boolean(s.silencer) }, label)))),
         h('div', { class: 'field wide' },
           h('span', {}, 'الأدوار'),
           h('div', { class: 'chips mf-role-toggles', role: 'group', 'aria-label': 'الأدوار' },
@@ -80,7 +82,9 @@ function updateLobby() {
     el.classList.toggle('picked', on);
     el.setAttribute('aria-pressed', String(on));
   });
-  $('#mf-lineup-title').textContent = `التوزيع لـ${state.players.length} لاعبين:`;
+  $('#mf-lineup-title').textContent = state.settings.silencer && !state.lineup.silencer
+    ? `التوزيع لـ${state.players.length} لاعبين (مافيا التسكيت يطلع لما يكون فيه مافيا اثنين أو أكثر):`
+    : `التوزيع لـ${state.players.length} لاعبين:`;
   $('#mf-lineup').replaceChildren(mfLineup(state.lineup));
   $('#rules-body').replaceChildren(mfRulesList(state.lineup));
   const enough = state.players.length >= state.rules.minPlayers;
@@ -150,6 +154,7 @@ function renderDiscuss() {
   return h('main', { class: 'stage narrow mf-stage' },
     h('h1', { class: 'center' }, icon('megaphone'), ' تناقشوا: مين المافيا؟'),
     timerEl(state.endsAt),
+    mfSilencedLine(state.players),
     state.mayor ? h('p', { class: 'center mf-mayor' }, icon('award'), ` العمدة: ${mayorName()}`) : null,
     mfPlayers(state.players),
     h('div', { class: 'actions' }, h('button', { class: 'btn primary big', onclick: () => send('host:mf-vote') }, 'يلا نصوّت ', icon('vote'))),
@@ -158,9 +163,10 @@ function renderDiscuss() {
 
 function renderVote() {
   const voted = new Set(state.voted);
-  const alive = state.players.filter((p) => p.alive);
+  const alive = state.players.filter((p) => p.alive && !p.silenced);
   return h('main', { class: 'stage narrow mf-stage' },
     h('h1', { class: 'center' }, icon('vote'), ' صوّتوا من جوالاتكم: مين يطلع؟'),
+    mfSilencedLine(state.players),
     h('ul', { class: 'chips os-voters' }, alive.map((p) => h('li', { class: `chip${voted.has(p.id) ? ' done' : ''}` },
       voted.has(p.id) ? [icon('circle-check'), ' '] : [icon('hourglass'), ' '], p.name))),
     h('p', { class: 'center' }, h('b', {}, `${voted.size} من ${alive.length}`), ' صوّتوا'),

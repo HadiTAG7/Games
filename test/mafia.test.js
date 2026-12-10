@@ -561,3 +561,129 @@ test('leaving during the night releases picks and ends the game if the last mafi
   assert.equal(game.winner, 'town');
   assert.equal(game.timer, null);
 });
+
+/* ---------- «مافيا التسكيت» ---------- */
+
+const SPLIT = { a: 'mafia', b: 'silencer', c: 'doctor', d: 'police', e: 'citizen', f: 'citizen', g: 'citizen', h: 'citizen' };
+
+test('the silencer: off by default; on, one of two or more mafia silences', () => {
+  const game = new MafiaGame();
+  ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].forEach((id) => game.addPlayer(id));
+  assert.equal(game.settings.silencer, false);
+  assert.equal(game.lineup().mafia, 2, 'off: both kill');
+  assert.equal(game.lineup().silencer, undefined);
+  game.updateSettings({ silencer: true });
+  assert.equal(game.lineup().mafia, 1);
+  assert.equal(game.lineup().silencer, 1);
+  game.updateSettings({ mafia: 1 });
+  assert.equal(game.lineup().mafia, 1, 'a lone mafia always kills');
+  assert.equal(game.lineup().silencer, undefined);
+  game.updateSettings({ mafia: 0 });
+  game.start();
+  const roles = [...game.players.values()].map((p) => p.role);
+  assert.equal(roles.filter((r) => r === 'silencer').length, 1);
+  assert.equal(roles.filter((r) => r === 'mafia').length, 1);
+});
+
+test('the silencer hushes someone: told in the story, no vote that day, not the same one twice', () => {
+  const game = dealt(SPLIT);
+  game.startNight();
+  assert.throws(() => game.pick('b', 'a'), /المافيا معك/, 'not a teammate');
+  assert.throws(() => game.pick('a', 'b'), /المافيا معك/);
+  game.pick('a', 'e'); // the only killer: counts at once
+  game.pick('b', 'f');
+  assert.ok(game.hasActed('a') && game.hasActed('b'));
+  assert.equal(game.mafiaPlan().victim, 'e', 'the silencer\'s pick is no vote for the victim');
+  assert.throws(() => game.confirmPick('b'), /تسكّت/);
+  game.pick('d', 'b');
+  assert.equal(game.checks.at(-1).mafia, true, 'the police see the silencer as mafia');
+  game.endNight();
+  assert.equal(game.silenced, null, 'nothing shows before the story is told');
+  assert.ok(game.story.beats.some((beat) => beat.icon === 'mic-off' && beat.who === 'f'));
+  game.tell();
+  assert.deepEqual(game.announcement, { kind: 'morning', deaths: ['e'], saved: false, shot: false, silenced: 'f' });
+  game.startVote();
+  assert.throws(() => game.castVote('f', 'a'), /مسكّت/);
+  for (const id of game.alive()) if (id !== 'f') game.castVote(id, 'none');
+  assert.ok(game.allVoted(game.alive()), 'the vote doesn\'t wait for the silenced');
+  game.endVote();
+  game.tell();
+  game.startNight();
+  assert.equal(game.silenced, null, 'a new night, a new voice');
+  assert.throws(() => game.pick('b', 'f'), /ليلتين/);
+  game.pick('b', 'g');
+});
+
+test('the silencer: a silenced victim is just dead; with the killers out, the silencer kills', () => {
+  const game = dealt(SPLIT);
+  game.startNight();
+  game.pick('a', 'e');
+  game.pick('b', 'e');
+  game.endNight();
+  game.tell();
+  assert.equal(game.announcement.silenced, undefined);
+  assert.equal(game.silenced, null);
+  game.players.get('a').alive = false;
+  game.startDiscussion();
+  game.startVote();
+  game.endVote();
+  game.tell();
+  game.startNight();
+  assert.equal(game.silencer(), null);
+  assert.deepEqual(game.killers(), ['b']);
+  game.pick('b', 'g');
+  assert.equal(game.mafiaPlan().victim, 'g');
+  game.endNight();
+  game.tell();
+  assert.deepEqual(game.announcement.deaths, ['g']);
+  assert.equal(game.announcement.silenced, undefined);
+});
+
+test('the silencer wins and loses with the mafia, and counts toward their number', () => {
+  const { wonWith } = require('../src/games/mafia');
+  assert.equal(wonWith('silencer', 'mafia'), true);
+  assert.equal(wonWith('silencer', 'town'), false);
+  const game = dealt({ a: 'mafia', b: 'silencer', c: 'citizen', d: 'citizen', e: 'citizen' });
+  game.players.get('e').alive = false;
+  game.startNight();
+  game.pick('a', 'd');
+  game.pick('b', 'c');
+  game.endNight();
+  game.tell();
+  assert.equal(game.winner, 'mafia', 'two mafia match the two left');
+});
+
+test('screens: the silencer and the killers see each other; everyone sees who is silenced once told', () => {
+  const manager = new RoomManager({ categories: [] });
+  const room = manager.create();
+  const ps = ['أحمد', 'سارة', 'فهد', 'نورة', 'خالد', 'ريم', 'سلطان', 'منى'].map((name, i) => {
+    const p = room.join({ name });
+    room.connect(p.id, `s${i}`);
+    return p;
+  });
+  room.setGameType('mafia');
+  room.game.updateSettings({ silencer: true });
+  room.game.start();
+  const roleOf = (p) => room.game.roleOf(p.id);
+  const killer = ps.find((p) => roleOf(p) === 'mafia');
+  const hush = ps.find((p) => roleOf(p) === 'silencer');
+  const town = ps.filter((p) => !['mafia', 'silencer'].includes(roleOf(p)));
+  assert.deepEqual(room.playerView(killer.id).me.team.map((t) => [t.id, t.role]), [[hush.id, 'silencer']]);
+  assert.deepEqual(room.playerView(hush.id).me.team.map((t) => t.id), [killer.id]);
+  room.game.startNight();
+  assert.equal(room.playerView(hush.id).me.silencing, true);
+  assert.equal(room.playerView(hush.id).me.plan, null);
+  assert.equal(room.playerView(killer.id).me.team[0].silencing, true);
+  assert.equal(room.playerView(killer.id).me.plan.team, false, 'the lone killer picks with one tap');
+  room.mafiaPick(killer.id, town[0].id);
+  room.mafiaPick(hush.id, town[1].id);
+  room.game.endNight();
+  assert.ok(room.hostView().players.every((row) => !row.silenced));
+  room.game.tell();
+  const host = room.hostView();
+  assert.deepEqual(host.announcement.silenced, { id: town[1].id, name: room.nameOf(town[1].id) });
+  assert.deepEqual(host.players.filter((row) => row.silenced).map((row) => row.id), [town[1].id]);
+  assert.equal(room.playerView(town[1].id).me.silenced, true);
+  assert.equal(room.playerView(town[2].id).me.silenced, false);
+  room.dispose();
+});

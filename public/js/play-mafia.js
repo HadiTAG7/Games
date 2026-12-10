@@ -1,5 +1,5 @@
 /* global $, h, emit, toast, socket, app, state, screenKey: writable, confetti, timerEl, PLAY_GAMES, sfx,
-   MF_ROLES, mfRole, mfLineup, mfRulesList, mfPlayers, mfAnnouncement, mfStory, mfWinnerText, mfWon, icon */
+   MF_ROLES, mfRole, mfLineup, mfRulesList, mfPlayers, mfSilencedLine, mfAnnouncement, mfStory, mfWinnerText, mfWon, icon */
 'use strict';
 
 // Player screens for «مافيا». Your role card shows only while you press on
@@ -25,7 +25,9 @@ function roleCard() {
     h('b', { class: 'os-card-word' }, info.name),
     h('small', {}, info.goal),
   ];
-  if (me.team?.length) face.push(h('small', { class: 'mf-team' }, `ربعك: ${me.team.map((t) => `${t.name}${t.alive ? '' : ' (مات)'}`).join(' · ')}`));
+  if (me.team?.length) {
+    face.push(h('small', { class: 'mf-team' }, `ربعك: ${me.team.map((t) => `${t.name}${t.role === 'silencer' ? ' (يسكّت)' : ''}${t.alive ? '' : ' (مات)'}`).join(' · ')}`));
+  }
   if (me.checks?.length) {
     face.push(h('small', { class: 'mf-team' }, me.checks.map((c) => `${c.name}: ${c.mafia ? 'مافيا' : 'مو مافيا'}`).join(' · ')));
   }
@@ -88,6 +90,7 @@ function renderRoles() {
 
 const NIGHT_PROMPTS = {
   mafia: 'اختاروا ضحية الليلة',
+  silencer: 'مين تسكّت الليلة؟ ما يتكلم ولا يصوّت بكرة',
   doctor: 'مين تنقذ الليلة؟',
   police: 'مين تسأل عنه؟',
   sniper: 'تطلق على أحد؟',
@@ -110,7 +113,7 @@ async function confirmPick() {
 function mafiaPlanBox() {
   const { me } = state;
   const { plan } = me;
-  const mates = me.team.filter((t) => t.alive);
+  const mates = me.team.filter((t) => t.alive && !t.silencing);
   let main;
   if (plan.locked) {
     main = [h('div', { class: 'verdict good' }, icon('circle-check'), ` اتفقتوا: الضحية ${plan.agreed.name}`), h('p', { class: 'hint' }, 'تقدرون تغيّرون لين يخلص الليل')];
@@ -129,14 +132,17 @@ function mafiaPlanBox() {
 
 function renderNight() {
   const { me } = state;
-  const role = me.role === 'sniper' && me.bulletUsed ? 'citizen' : me.role;
+  // The silencer kills once no killer is left; a sniper without a bullet just guesses.
+  let role = me.role;
+  if (role === 'sniper' && me.bulletUsed) role = 'citizen';
+  if (role === 'silencer' && !me.silencing) role = 'mafia';
   const others = state.players.filter((p) => p.alive && (p.id !== me.id || role === 'doctor'));
-  const choices = others.filter((p) => !(role === 'mafia' && me.team.some((t) => t.id === p.id)));
+  const choices = others.filter((p) => !(['mafia', 'silencer'].includes(role) && me.team.some((t) => t.id === p.id)));
   const police = me.role === 'police' && me.picked;
   const lastCheck = police ? me.checks.at(-1) : null;
   const team = role === 'mafia' && me.plan?.team;
   /** Who points at this name: me, and my teammates. */
-  const pointers = (p) => (team ? [me.pick === p.id ? 'أنا' : null, ...me.team.filter((t) => t.alive && t.pick?.id === p.id).map((t) => t.name)].filter(Boolean) : []);
+  const pointers = (p) => (team ? [me.pick === p.id ? 'أنا' : null, ...me.team.filter((t) => t.alive && !t.silencing && t.pick?.id === p.id).map((t) => t.name)].filter(Boolean) : []);
   return h('main', { class: 'stage narrow mf-stage mf-night' },
     h('h1', { class: 'center' }, icon('moon'), ` الليلة ${state.dayNumber}`),
     h('p', { class: 'center mf-prompt' }, team ? [icon('swords'), ' أشّروا على الضحية، ولما تتفقون اعتمدوا'] : NIGHT_PROMPTS[role]),
@@ -148,7 +154,7 @@ function renderNight() {
       return h('button', {
         type: 'button',
         class: `btn big os-vote-btn${me.pick === p.id ? ' picked' : ''}${marks.some((m) => m !== 'أنا') ? ' pointed' : ''}`,
-        disabled: role === 'doctor' && p.id === me.lastSaved,
+        disabled: (role === 'doctor' && p.id === me.lastSaved) || (role === 'silencer' && p.id === me.lastSilenced),
         onclick: () => pick(p.id),
       }, h('span', {}, p.id === me.id ? 'نفسي' : p.name, !team && me.pick === p.id ? [' ', icon('circle-check')] : ''),
       marks.length ? h('small', { class: 'mf-pointers' }, icon('pointer'), ` ${marks.join(' · ')}`) : null);
@@ -172,15 +178,22 @@ function renderMorning() {
     storyNow(),
     told() ? mfAnnouncement(state.announcement) : null,
     told() && state.winner ? h('div', { class: 'verdict good' }, mfWinnerText(state.winner)) : null,
+    told() ? hushedNote() : null,
     h('p', { class: 'hint center' }, told() ? 'المضيف بيبدأ النقاش.' : 'اسمعوا الراوي…'),
     roleCard(),
   );
 }
 
+/** You're silenced today: no talking, no voting. */
+const hushedNote = () => (state.me.silenced
+  ? h('div', { class: 'verdict bad' }, icon('mic-off'), ' مافيا التسكيت سكّتك اليوم: لا تتكلم ولا تلمّح، وما تقدر تصوّت')
+  : null);
+
 function renderDiscuss() {
   return h('main', { class: 'stage narrow mf-stage' },
     h('h1', { class: 'center' }, icon('megaphone'), ' تناقشوا'),
     timerEl(state.endsAt),
+    hushedNote() ?? mfSilencedLine(state.players),
     h('p', { class: 'center muted' }, 'مين تشكّون فيه؟ بعدها تصوّتون من الجوالات.'),
     mfPlayers(state.players, { meId: state.me.id }),
     roleCard(),
@@ -195,8 +208,18 @@ async function vote(target) {
 function renderVote() {
   const { me } = state;
   const choices = state.players.filter((p) => p.alive && p.id !== me.id);
+  const voters = state.players.filter((p) => p.alive && !p.silenced).length;
+  if (me.silenced) {
+    return h('main', { class: 'stage narrow mf-stage' },
+      h('h1', { class: 'center' }, icon('vote'), ' التصويت'),
+      hushedNote(),
+      h('p', { class: 'hint center' }, `صوّت ${state.voted.length} من ${voters}`),
+      roleCard(),
+    );
+  }
   return h('main', { class: 'stage narrow mf-stage' },
     h('h1', { class: 'center' }, icon('vote'), ' مين يطلع؟'),
+    mfSilencedLine(state.players),
     me.role === 'mayor' ? h('p', { class: 'center mf-mayor' }, icon('award'), ' صوتك يحسب بصوتين') : null,
     h('div', { class: 'os-vote-grid' }, choices.map((p) => h('button', {
       type: 'button',
@@ -205,7 +228,7 @@ function renderVote() {
     }, p.name, me.vote === p.id ? [' ', icon('circle-check')] : ''))),
     h('button', { type: 'button', class: `btn big ghost${me.vote === 'none' ? ' picked' : ''}`, onclick: () => vote('none') },
       me.vote === 'none' ? [icon('ban'), ' ما نطلّع أحد ', icon('circle-check')] : [icon('ban'), ' ما نطلّع أحد']),
-    h('p', { class: 'hint center' }, `صوّت ${state.voted.length} من ${choices.length + 1} · تقدر تغيّر لين يقفل التصويت`),
+    h('p', { class: 'hint center' }, `صوّت ${state.voted.length} من ${voters} · تقدر تغيّر لين يقفل التصويت`),
     roleCard(),
   );
 }
