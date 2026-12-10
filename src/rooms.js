@@ -425,6 +425,11 @@ class Room {
     this.maybeMoveMafia();
   }
 
+  mafiaHush(playerId, target) {
+    this.gameOf('mafia').hush(playerId, target);
+    this.maybeMoveMafia();
+  }
+
   mafiaConfirm(playerId) {
     this.gameOf('mafia').confirmPick(playerId);
     this.maybeMoveMafia();

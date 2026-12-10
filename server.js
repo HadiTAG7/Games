@@ -808,6 +808,12 @@ io.on('connection', (socket) => {
     broadcast(room);
   });
 
+  on('player:mf-hush', ({ target }) => {
+    const room = currentRoom('player');
+    room.mafiaHush(socket.data.playerId, target ?? null);
+    broadcast(room);
+  });
+
   on('player:mf-confirm', () => {
     const room = currentRoom('player');
     room.mafiaConfirm(socket.data.playerId);

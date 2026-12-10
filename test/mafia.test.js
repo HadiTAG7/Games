@@ -13,6 +13,7 @@ function dealt(roles) {
   Object.keys(roles).forEach((id) => game.addPlayer(id));
   game.start();
   for (const [id, role] of Object.entries(roles)) game.players.set(id, { role, alive: true });
+  game.hushing = Object.values(roles).includes('silencer');
   return game;
 }
 
@@ -614,7 +615,7 @@ test('the silencer hushes someone: told in the story, no vote that day, not the 
   game.pick('b', 'g');
 });
 
-test('the silencer: a silenced victim is just dead; with the killers out, the silencer kills', () => {
+test('the silencer: a silenced victim is just dead; with the killers out, the silencer kills and silences', () => {
   const game = dealt(SPLIT);
   game.startNight();
   game.pick('a', 'e');
@@ -629,14 +630,58 @@ test('the silencer: a silenced victim is just dead; with the killers out, the si
   game.endVote();
   game.tell();
   game.startNight();
-  assert.equal(game.silencer(), null);
+  assert.equal(game.silencer(), 'b');
   assert.deepEqual(game.killers(), ['b']);
   game.pick('b', 'g');
   assert.equal(game.mafiaPlan().victim, 'g');
+  assert.equal(game.night.hush, null, 'the pick is the kill now');
+  assert.equal(game.hasActed('b'), false, 'and the silencing is still to come');
+  assert.throws(() => game.hush('b', 'b'), /غيرك/);
+  game.hush('b', 'h');
+  assert.equal(game.hasActed('b'), true);
   game.endNight();
   game.tell();
   assert.deepEqual(game.announcement.deaths, ['g']);
-  assert.equal(game.announcement.silenced, undefined);
+  assert.equal(game.announcement.silenced, 'h');
+});
+
+test('the silencer caught: the mafia left kills and silences; with a team, one of them takes it on', () => {
+  const game = dealt(SPLIT);
+  game.players.get('b').alive = false;
+  game.startNight();
+  assert.equal(game.silencer(), 'a');
+  assert.throws(() => game.hush('c', 'e'), /التسكيت/, 'nobody else silences');
+  game.pick('a', 'e');
+  game.hush('a', 'f');
+  game.endNight();
+  game.tell();
+  assert.deepEqual(game.announcement, { kind: 'morning', deaths: ['e'], saved: false, shot: false, silenced: 'f' });
+
+  // Three mafia, the silencer out: one of the two killers silences too, and both still agree on the victim.
+  const three = dealt({ a: 'mafia', b: 'silencer', i: 'mafia', c: 'doctor', d: 'police', e: 'citizen', f: 'citizen', g: 'citizen', h: 'citizen', j: 'citizen' });
+  three.players.get('b').alive = false;
+  three.startNight();
+  assert.equal(three.silencer(), 'a');
+  assert.deepEqual(three.killers(), ['a', 'i']);
+  three.pick('a', 'e');
+  three.pick('i', 'e');
+  three.confirmPick('a');
+  three.confirmPick('i');
+  assert.equal(three.hasActed('i'), true);
+  assert.equal(three.hasActed('a'), false, 'a still has to silence someone');
+  three.hush('a', 'g');
+  assert.equal(three.hasActed('a'), true);
+  three.endNight();
+  three.tell();
+  assert.deepEqual(three.announcement.deaths, ['e']);
+  assert.equal(three.announcement.silenced, 'g');
+});
+
+test('without the silencer setting, nobody silences even with two mafia', () => {
+  const game = dealt({ a: 'mafia', b: 'mafia', c: 'doctor', d: 'police', e: 'citizen', f: 'citizen', g: 'citizen', h: 'citizen' });
+  game.startNight();
+  assert.equal(game.silencer(), null);
+  assert.throws(() => game.hush('a', 'e'), /التسكيت/);
 });
 
 test('the silencer wins and loses with the mafia, and counts toward their number', () => {

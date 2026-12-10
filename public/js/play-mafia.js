@@ -104,6 +104,24 @@ async function pick(target) {
   if (!res.ok) toast(res.error);
 }
 
+async function hush(target) {
+  const res = await emit(socket, 'player:mf-hush', { target });
+  if (!res.ok) toast(res.error);
+}
+
+/** A mafia who kills and silences too: who to silence, besides the victim. */
+function hushBox(choices) {
+  const { me } = state;
+  return h('div', { class: 'card mf-hush' },
+    h('p', { class: 'center mf-prompt' }, icon('mic-off'), ' وتسكّت مين؟ ما يتكلم ولا يصوّت بكرة'),
+    h('div', { class: 'os-vote-grid' }, choices.map((p) => h('button', {
+      type: 'button',
+      class: `btn os-vote-btn${me.hush?.id === p.id ? ' picked' : ''}`,
+      disabled: p.id === me.lastSilenced,
+      onclick: () => hush(p.id),
+    }, p.name, me.hush?.id === p.id ? [' ', icon('circle-check')] : ''))));
+}
+
 async function confirmPick() {
   const res = await emit(socket, 'player:mf-confirm', {});
   if (!res.ok) toast(res.error);
@@ -113,7 +131,7 @@ async function confirmPick() {
 function mafiaPlanBox() {
   const { me } = state;
   const { plan } = me;
-  const mates = me.team.filter((t) => t.alive && !t.silencing);
+  const mates = me.team.filter((t) => t.alive && t.killing);
   let main;
   if (plan.locked) {
     main = [h('div', { class: 'verdict good' }, icon('circle-check'), ` اتفقتوا: الضحية ${plan.agreed.name}`), h('p', { class: 'hint' }, 'تقدرون تغيّرون لين يخلص الليل')];
@@ -132,20 +150,23 @@ function mafiaPlanBox() {
 
 function renderNight() {
   const { me } = state;
-  // The silencer kills once no killer is left; a sniper without a bullet just guesses.
+  // A mafia kills, silences, or both (once the silencer or the killers are out); a sniper without a bullet just guesses.
   let role = me.role;
   if (role === 'sniper' && me.bulletUsed) role = 'citizen';
-  if (role === 'silencer' && !me.silencing) role = 'mafia';
+  if (['mafia', 'silencer'].includes(role)) role = me.killing ? 'mafia' : 'silencer';
+  const both = role === 'mafia' && me.silencing;
   const others = state.players.filter((p) => p.alive && (p.id !== me.id || role === 'doctor'));
   const choices = others.filter((p) => !(['mafia', 'silencer'].includes(role) && me.team.some((t) => t.id === p.id)));
   const police = me.role === 'police' && me.picked;
   const lastCheck = police ? me.checks.at(-1) : null;
   const team = role === 'mafia' && me.plan?.team;
   /** Who points at this name: me, and my teammates. */
-  const pointers = (p) => (team ? [me.pick === p.id ? 'أنا' : null, ...me.team.filter((t) => t.alive && !t.silencing && t.pick?.id === p.id).map((t) => t.name)].filter(Boolean) : []);
+  const pointers = (p) => (team ? [me.pick === p.id ? 'أنا' : null, ...me.team.filter((t) => t.alive && t.killing && t.pick?.id === p.id).map((t) => t.name)].filter(Boolean) : []);
+  const done = me.picked && (!both || me.hush);
   return h('main', { class: 'stage narrow mf-stage mf-night' },
     h('h1', { class: 'center' }, icon('moon'), ` الليلة ${state.dayNumber}`),
-    h('p', { class: 'center mf-prompt' }, team ? [icon('swords'), ' أشّروا على الضحية، ولما تتفقون اعتمدوا'] : NIGHT_PROMPTS[role]),
+    h('p', { class: 'center mf-prompt' }, team ? [icon('swords'), ' أشّروا على الضحية، ولما تتفقون اعتمدوا'] : both ? 'اختر ضحية الليلة' : NIGHT_PROMPTS[role]),
+    both ? h('p', { class: 'center mf-silenced' }, icon('mic-off'), ' الليلة تقتل وتسكّت بعد') : null,
     team ? mafiaPlanBox() : null,
     lastCheck ? h('div', { class: `verdict ${lastCheck.mafia ? 'bad' : 'good'}` },
       `${lastCheck.name} ${lastCheck.mafia ? 'مافيا!' : 'مو مافيا'}`) : null,
@@ -159,6 +180,7 @@ function renderNight() {
       }, h('span', {}, p.id === me.id ? 'نفسي' : p.name, !team && me.pick === p.id ? [' ', icon('circle-check')] : ''),
       marks.length ? h('small', { class: 'mf-pointers' }, icon('pointer'), ` ${marks.join(' · ')}`) : null);
     })),
+    both ? hushBox(choices) : null,
     role === 'sniper' ? h('button', {
       type: 'button',
       class: `btn big ghost${me.picked && me.pick === null ? ' picked' : ''}`,
@@ -167,7 +189,7 @@ function renderNight() {
     timerEl(state.endsAt),
     h('p', { class: 'hint center' }, team
       ? (me.plan.locked ? 'ننتظر الباقين…' : 'اتفقوا واعتمدوا قبل لا يخلص الوقت، وإلا محد يموت')
-      : (me.picked ? 'اخترت. ننتظر الباقين…' : 'اختر قبل لا يخلص الوقت')),
+      : (done ? 'اخترت. ننتظر الباقين…' : 'اختر قبل لا يخلص الوقت')),
     roleCard(),
   );
 }

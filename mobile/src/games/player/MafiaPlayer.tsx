@@ -92,10 +92,11 @@ export function MafiaPlayer({ state, emit, toast }: PlayerGameProps) {
   }
 
   if (phase === 'night') {
-    // The silencer kills once no killer is left; a sniper without a bullet just guesses.
+    // A mafia kills, silences, or both (once the silencer or the killers are out); a sniper without a bullet just guesses.
     let role = me.role;
     if (role === 'sniper' && me.bulletUsed) role = 'citizen';
-    if (role === 'silencer' && !me.silencing) role = 'mafia';
+    if (role === 'mafia' || role === 'silencer') role = me.killing ? 'mafia' : 'silencer';
+    const both = role === 'mafia' && me.silencing;
     const others = (state.players ?? []).filter((p: any) => p.alive && (p.id !== me.id || role === 'doctor'));
     const choices = others.filter((p: any) => !((role === 'mafia' || role === 'silencer') && me.team?.some((t: any) => t.id === p.id)));
     const policeDone = me.role === 'police' && me.picked;
@@ -107,6 +108,7 @@ export function MafiaPlayer({ state, emit, toast }: PlayerGameProps) {
         <Text style={styles.h1}>الليلة {state.dayNumber}</Text>
         <TimerBadge endsAt={state.endsAt} />
         <Text style={styles.sub}>{NIGHT_PROMPTS[role] ?? 'اختر'}</Text>
+        {both ? <Banner kind="info" text="الليلة تقتل وتسكّت بعد" /> : null}
 
         {isTeamMafia && me.plan ? (
           <Card>
@@ -149,6 +151,28 @@ export function MafiaPlayer({ state, emit, toast }: PlayerGameProps) {
               />
             ))}
           </View>
+        ) : null}
+
+        {both ? (
+          <Card>
+            <Text style={styles.sub}>وتسكّت مين؟ ما يتكلم ولا يصوّت بكرة</Text>
+            <View style={styles.grid}>
+              {choices.map((p: any) => (
+                <Button
+                  key={p.id}
+                  title={p.name}
+                  variant={me.hush?.id === p.id ? 'primary' : 'default'}
+                  accent="#fbbf24"
+                  disabled={p.id === me.lastSilenced}
+                  onPress={async () => {
+                    const res = await emit('player:mf-hush', { target: p.id });
+                    if (!res.ok) toast(res.error || 'خطأ');
+                  }}
+                  style={{ width: '48%' }}
+                />
+              ))}
+            </View>
+          </Card>
         ) : null}
 
         {role === 'sniper' ? (
