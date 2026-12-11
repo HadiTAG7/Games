@@ -7,6 +7,8 @@ import { apiRequest } from '../lib/api';
 import { haptics } from '../lib/haptics';
 import { AccountInfo } from '../types';
 
+type MarketBank = { id: number; name: string; author: string; game: string; count: number; owned: boolean; saved: boolean };
+
 export function AccountScreen({
   serverUrl,
   onBack,
@@ -19,6 +21,8 @@ export function AccountScreen({
   const [loading, setLoading] = useState(true);
   const [me, setMe] = useState<AccountInfo | null>(null);
   const [banks, setBanks] = useState<any[]>([]);
+  const [market, setMarket] = useState<{ banks: MarketBank[]; next: number | null } | null>(null);
+  const [saved, setSaved] = useState<{ id: number; name: string }[]>([]);
   const [groups, setGroups] = useState<any[]>([]);
   const [mode, setMode] = useState<'login' | 'signup'>('login');
   const [username, setUsername] = useState('');
@@ -34,10 +38,11 @@ export function AccountScreen({
       setMe(res.account);
       if (res.account) {
         const [b, g] = await Promise.all([
-          apiRequest<{ banks: any[] }>(serverUrl, '/api/account/banks'),
+          apiRequest<{ banks: any[]; saved?: { id: number; name: string }[] }>(serverUrl, '/api/account/banks'),
           apiRequest<{ groups: any[] }>(serverUrl, '/api/account/groups'),
         ]);
         setBanks(b.banks ?? []);
+        setSaved(b.saved ?? []);
         setGroups(g.groups ?? []);
       }
     } catch (err: any) {
@@ -71,9 +76,30 @@ export function AccountScreen({
   const logout = async () => {
     await apiRequest(serverUrl, '/api/account/logout', {}).catch(() => {});
     setMe(null);
+    setMarket(null);
     setBanks([]);
     setGroups([]);
     toast('تم تسجيل الخروج', 'ok');
+  };
+
+  const loadMarket = async (before?: number) => {
+    setBusy(true);
+    try {
+      const page = await apiRequest<{ banks: MarketBank[]; next: number | null }>(serverUrl,
+        '/api/account/market' + (before ? `?before=${before}` : ''));
+      setMarket((current) => ({ ...page, banks: before ? [...(current?.banks ?? []), ...page.banks] : page.banks }));
+    } catch (err: any) { toast(err.message); }
+    finally { setBusy(false); }
+  };
+
+  const updateMarket = async (path: string, body: { saved: boolean } | { published: boolean }) => {
+    setBusy(true);
+    try {
+      await apiRequest(serverUrl, '/api/account/' + path, body);
+      await load();
+      if (market) await loadMarket();
+    } catch (err: any) { toast(err.message); }
+    finally { setBusy(false); }
   };
 
   const deleteAccount = () => {
@@ -89,6 +115,7 @@ export function AccountScreen({
         onPress: async () => {
           try {
             await apiRequest(serverUrl, '/api/account/delete', { password: deletePw });
+            setMarket(null);
             setDeletePw('');
             setShowDelete(false);
             setMe(null);
@@ -173,13 +200,40 @@ export function AccountScreen({
               {banks.length ? (
                 banks.map((b) => (
                   <View key={b.id} style={styles.listRow}>
-                    <Text style={styles.rowTitle}>{b.name}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.rowTitle}>{b.name}</Text>
+                      <Button size="sm" variant="ghost" disabled={busy || !b.playable}
+                        title={b.published ? 'اسحب من المتجر' : 'انشر مجانًا في المتجر'}
+                        onPress={() => updateMarket(`banks/${b.id}/publication`, { published: !b.published })} />
+                    </View>
                     <Pill text={`${b.count} · ${b.playable ? 'جاهز' : 'ناقص'}`} color={b.playable ? COLORS.good : COLORS.muted} />
                   </View>
                 ))
               ) : (
                 <Text style={styles.muted}>لسا ما عندك بنوك أسئلة خاصة.</Text>
               )}
+            </Card>
+
+            <Card>
+              <Text style={styles.h2}>متجر البنوك</Text>
+              {saved.map((b) => <View key={b.id} style={styles.listRow}>
+                <Text style={styles.rowTitle}>{b.name}</Text>
+                <Button size="sm" variant="ghost" disabled={busy} title="أزل من مكتبتي"
+                  onPress={() => updateMarket(`market/${b.id}/save`, { saved: false })} />
+              </View>)}
+              <Button size="sm" disabled={busy} title={market ? 'أغلق المتجر' : 'تصفّح البنوك المجانية'}
+                onPress={() => market ? setMarket(null) : loadMarket()} />
+              {market?.banks.map((b) => <View key={b.id} style={styles.listRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowTitle}>{b.name}</Text>
+                  <Text style={styles.muted}>إعداد {b.author} · {b.count}</Text>
+                </View>
+                <Button size="sm" disabled={busy || b.owned || b.saved}
+                  title={b.owned ? 'من إعدادك' : b.saved ? 'في مكتبتك' : 'أضف لمكتبتي'}
+                  onPress={() => updateMarket(`market/${b.id}/save`, { saved: true })} />
+              </View>)}
+              {market && !market.banks.length ? <Text style={styles.muted}>ما نُشر أي بنك للحين.</Text> : null}
+              {market?.next ? <Button size="sm" title="عرض المزيد" disabled={busy} onPress={() => loadMarket(market.next!)} /> : null}
             </Card>
 
             <Card>

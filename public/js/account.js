@@ -49,6 +49,7 @@ async function copy(text, done = 'انتسخ') {
 function nav() {
   return h('nav', { class: 'landing-nav' },
     h('a', { href: '/' }, '→ الصفحة الرئيسية'),
+    h('a', { href: '/market' }, icon('library'), ' متجر البنوك'),
     h('a', { href: '/add' }, icon('pen-line'), ' أضف أسئلة للكل'),
     h('a', { href: '/privacy' }, icon('shield'), ' سياسة الخصوصية'));
 }
@@ -289,6 +290,15 @@ function bankRow(bank) {
     h('div', { class: 'review-actions' },
       h('button', { type: 'button', class: 'btn small', onclick: () => { if (open.has(bank.id)) open.delete(bank.id); else open.add(bank.id); render(); } },
         open.has(bank.id) ? 'إخفاء' : 'عرض'),
+      h('button', { type: 'button', class: 'btn small', disabled: !bank.playable && !bank.published, onclick: async (event) => {
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+          await api(`/banks/${bank.id}/publication`, { published: !bank.published });
+          toast(bank.published ? 'سحبت البنك من المتجر' : 'نُشر البنك باسمك في المتجر', 'ok');
+          await refresh();
+        } catch (err) { button.disabled = false; toast(err.message); }
+      } }, bank.published ? 'اسحب من المتجر' : 'انشر مجانًا في المتجر'),
       !['time', 'auction', 'fazaa', 'dallal'].includes(bank.game) ? h('button', { type: 'button', class: 'btn small', onclick: () => share(bank) }, icon('send'), ' أرسله للكل') : null,
       h('button', {
         type: 'button',
@@ -531,6 +541,13 @@ async function render() {
       ...groups.map(({ g, list }) => h('div', { class: 'review-group' },
         h('h3', {}, `${g.name}`),
         h('ol', { class: 'review-list' }, list.map(bankRow))))),
+    data.saved?.length ? h('section', { class: 'card contrib-card' },
+      h('h2', {}, 'من متجر البنوك'),
+      ...data.saved.map((b) => h('div', { class: 'bank-head' }, h('b', {}, b.name), h('span', { class: 'muted' }, b.gameName),
+        h('button', { type: 'button', class: 'link-btn small', onclick: async () => {
+          try { await api(`/market/${b.id}/save`, { saved: false }); await refresh(); }
+          catch (err) { toast(err.message); }
+        } }, 'أزل من مكتبتي')))) : null,
     newBankForm(),
     groupsSection(),
     await connectionsSection(),

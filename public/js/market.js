@@ -1,0 +1,81 @@
+/* global $, h, toast */
+'use strict';
+
+(() => {
+  const params = new URLSearchParams(location.search);
+  const game = $('#game');
+  const search = $('#search');
+  const more = $('#more');
+  search.value = params.get('q') || '';
+  let next = null;
+  let request = 0;
+  let filter = params.get('game') || '';
+  let query = search.value;
+
+  function card(bank, spec, loggedIn) {
+    const button = h('button', { type: 'button', class: 'btn small', disabled: bank.owned,
+      onclick: async () => {
+        if (!loggedIn) {
+          location.href = '/account?next=' + encodeURIComponent(location.pathname + location.search);
+          return;
+        }
+        button.disabled = true;
+        try {
+          const res = await fetch(`/api/account/market/${bank.id}/save`, {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ saved: !bank.saved }),
+          });
+          const result = await res.json();
+          if (!res.ok) throw new Error(result.error);
+          bank.saved = result.saved;
+          button.textContent = bank.saved ? 'أزل من مكتبتي' : 'أضف لمكتبتي';
+          toast(bank.saved ? 'انضاف لمكتبتك وتلقاه في لوبي اللعبة' : 'انشال من مكتبتك', 'ok');
+        } catch (err) { toast(err.message); }
+        finally { button.disabled = false; }
+      },
+    }, bank.owned ? 'من إعدادك' : bank.saved ? 'أزل من مكتبتي' : 'أضف لمكتبتي');
+    return h('article', { class: 'card market-card' },
+      h('img', { src: `/covers/${bank.game}.webp`, loading: 'lazy', alt: '' }),
+      h('small', {}, `${spec.name} · ${bank.count} ${spec.unit} · مجاني`),
+      h('h2', {}, bank.name), h('span', {}, 'إعداد ', h('bdi', {}, bank.author)), button);
+  }
+
+  async function load(append = false) {
+    const version = ++request;
+    const qs = new URLSearchParams({ game: filter, q: query });
+    if (append && next) qs.set('before', next);
+    more.disabled = true;
+    if (!append) { $('#list').replaceChildren(); more.hidden = true; }
+    $('#notice').textContent = 'جاري تحميل البنوك…';
+    try {
+      const res = await fetch('/api/account/market?' + qs);
+      if (!res.ok) throw new Error('تعذّر تحميل المتجر');
+      const data = await res.json();
+      if (version !== request) return;
+      if (game.options.length === 1) {
+        for (const spec of data.games) game.append(h('option', { value: spec.id }, spec.name));
+        game.value = filter;
+      }
+      for (const b of data.banks) $('#list').append(card(b, data.games.find((g) => g.id === b.game), data.loggedIn));
+      $('#notice').textContent = $('#list').childElementCount ? '' : filter || query ? 'ما لقينا بنوك بهالبحث.' : 'ما نُشر أي بنك للحين. تقدر تنشر أول بنك من «بنوكي».';
+      next = data.next;
+      more.hidden = !next;
+    } catch (err) { if (version === request) $('#notice').textContent = err.message; }
+    finally { if (version === request) more.disabled = false; }
+  }
+
+  function searchMarket() {
+    filter = game.value;
+    query = search.value.trim();
+    const url = new URL(location.href);
+    for (const [key, value] of [['game', filter], ['q', query]]) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    history.replaceState(null, '', url);
+    load();
+  }
+  $('#filters').onsubmit = (event) => { event.preventDefault(); searchMarket(); };
+  game.onchange = searchMarket;
+  more.onclick = () => load(true);
+  load();
+})();

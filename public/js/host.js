@@ -466,6 +466,7 @@ function banksBox() {
         type: 'button', class: 'link-btn small', id: 'banks-all', onclick: () => act('host:banks', { ids: allOn ? [] : ready }),
       }, icon(allOn ? 'x' : 'circle-check'), allOn ? ' إلغاء الكل' : ' تحديد الكل') : null,
       h('button', { type: 'button', class: 'link-btn small', onclick: () => act('host:banks-refresh') }, icon('refresh-cw'), ' تحديث'),
+      h('a', { class: 'link-btn small', href: `/market?game=${state.gameType}`, target: '_blank', rel: 'noopener' }, 'متجر البنوك'),
       h('a', { class: 'link-btn small', href: '/account', target: '_blank' }, 'حسابي')),
     mine.list.length
       ? h('div', { class: 'chips' }, mine.list.map((b) => h('button', {

@@ -644,3 +644,56 @@ test('MCP narration questions retain the full text and citation on both Herd scr
     assert.ok((await host.emitWithAck('host:restart', {})).ok);
   }
 });
+
+test('free market publication, borrowing in a room, and withdrawal', async (t) => {
+  const base = await startServer(t);
+  const owner = browser(base);
+  const reader = browser(base);
+  const guest = browser(base);
+  for (const [user, username] of [[owner, 'market_owner'], [reader, 'market_reader']]) {
+    assert.equal((await user.post('/api/account/signup', { username, password: 'market-test-only' })).status, 200);
+  }
+  const made = await owner.post('/api/account/banks', {
+    game: 'letters', name: 'اختبار المتجر', items: [{ q: 'في بنك المتجر من صاحب القارب؟', a: 'سلمان' }],
+  });
+  const id = made.json.bank.id;
+  const catalog = '/api/account/market?q=market_owner';
+  const publication = `/api/account/banks/${id}/publication`;
+  const save = `/api/account/market/${id}/save`;
+  assert.deepEqual((await guest.get(catalog)).json.banks, []);
+  assert.equal((await reader.post(save, { saved: true })).status, 404);
+  assert.equal((await reader.post(publication, { published: true })).status, 400);
+  assert.equal((await owner.post(publication, { published: true })).status, 200);
+  const listing = (await guest.get(catalog)).json.banks[0];
+  assert.deepEqual(listing, { id, game: 'letters', name: 'اختبار المتجر', author: 'market_owner', count: 1, owned: false, saved: false });
+  assert.deepEqual((await guest.get(catalog + '&game=herd')).json.banks, []);
+  assert.equal((await guest.post(save, { saved: true })).status, 401);
+  for (const res of await Promise.all([reader.post(save, { saved: true }), reader.post(save, { saved: true })])) {
+    assert.equal(res.status, 200);
+  }
+  assert.deepEqual((await reader.get('/api/account/banks')).json.saved.map(b => b.id), [id]);
+  assert.ok((await reader.get(catalog)).json.banks[0].saved);
+  assert.equal((await reader.post(`/api/account/banks/${id}/remove`, { ids: [1] })).status, 400);
+
+  const host = io(base, { extraHeaders: { cookie: reader.cookie }, reconnection: false, ackTimeout: 3000 });
+  t.after(() => host.close());
+  let state;
+  host.on('host:state', view => { state = view; });
+  assert.ok((await host.emitWithAck('host:create', { gameType: 'letters' })).ok);
+  assert.ok(state.myBanks.list.some(b => b.id === id));
+  assert.ok((await host.emitWithAck('host:banks', { ids: [id] })).ok);
+  assert.ok(state.myBanks.list.find(b => b.id === id).on);
+  assert.equal((await reader.post(save, { saved: false })).status, 200);
+  assert.deepEqual((await reader.get('/api/account/banks')).json.saved, []);
+  await reader.post(save, { saved: true });
+  assert.equal((await owner.post(publication, { published: false })).status, 200);
+  assert.deepEqual((await guest.get(catalog)).json.banks, []);
+  assert.deepEqual((await reader.get('/api/account/banks')).json.saved, []);
+  assert.ok((await host.emitWithAck('host:banks-refresh', {})).ok);
+  assert.deepEqual(state.myBanks.list, []);
+  await owner.post(publication, { published: true });
+  assert.deepEqual((await reader.get('/api/account/banks')).json.saved, []);
+  await owner.post(`/api/account/banks/${id}/remove`, { ids: [1] });
+  assert.deepEqual((await guest.get(catalog)).json.banks, []);
+  assert.equal((await owner.post(publication, { published: true })).status, 400);
+});

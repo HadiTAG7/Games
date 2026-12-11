@@ -63,6 +63,7 @@ class FileAccounts {
     this.d.groupPlays ??= [];
     this.d.groupMembers ??= [];
     this.d.groupScores ??= [];
+    this.d.savedBanks ??= [];
     this.d.links ??= []; // MCP conversations linked to an account (from before they existed)
     this.d.audio ??= []; // bank audio clips (from before audio questions existed)
   }
@@ -135,6 +136,8 @@ class FileAccounts {
     await this.deleteImages(images);
     const clips = this.d.audio.filter((a) => a.accountId === id).map((a) => a.id);
     await this.deleteAudio(clips);
+    const ownedBanks = new Set(this.d.banks.filter((b) => b.accountId === id).map((b) => b.id));
+    this.d.savedBanks = this.d.savedBanks.filter((s) => s.accountId !== id && !ownedBanks.has(s.bankId));
     for (const list of ['sessions', 'tokens', 'banks']) this.d[list] = this.d[list].filter((x) => x.accountId !== id);
     const groups = new Set(this.d.groups.filter((g) => g.accountId === id).map((g) => g.id));
     this.d.groups = this.d.groups.filter((g) => !groups.has(g.id));
@@ -237,6 +240,40 @@ class FileAccounts {
     this.save();
   }
 
+  async setPublished(id, published) {
+    const bank = this.d.banks.find((b) => b.id === id);
+    bank.published = published;
+    if (!published) this.d.savedBanks = this.d.savedBanks.filter((s) => s.bankId !== id);
+    this.save();
+  }
+
+  async setBankSaved(accountId, bankId, saved) {
+    const existing = this.d.savedBanks.find((s) => s.bankId === bankId && s.accountId === accountId);
+    if (saved) {
+      const bank = this.d.banks.find((b) => b.id === bankId && b.published && b.accountId !== accountId);
+      if (!bank) return false;
+      if (!existing) this.d.savedBanks.push({ accountId, bankId });
+    } else if (existing) this.d.savedBanks = this.d.savedBanks.filter((s) => s !== existing);
+    this.save();
+    return true;
+  }
+
+  async savedBankList(accountId, game = null) {
+    const ids = new Set(this.d.savedBanks.filter((s) => s.accountId === accountId).map((s) => s.bankId));
+    return this.d.banks.filter((b) => ids.has(b.id) && b.published && (!game || b.game === game)).map((b) => structuredClone(b));
+  }
+
+  async marketBanks(accountId, { game, search, before, limit }) {
+    const saved = new Set(this.d.savedBanks.filter((s) => s.accountId === accountId).map((s) => s.bankId));
+    const names = new Map(this.d.accounts.map((a) => [a.id, a.username]));
+    return this.d.banks.filter((b) => b.published && b.id < before && (!game || b.game === game)
+      && [b.name, names.get(b.accountId)].some((s) => s.toLowerCase().includes(search.toLowerCase())))
+      .sort((a, b) => b.id - a.id).slice(0, limit).map((b) => ({
+        id: b.id, name: b.name, game: b.game, count: b.items.length, author: names.get(b.accountId),
+        owned: b.accountId === accountId, saved: saved.has(b.id),
+      }));
+  }
+
   async listBanks(accountId, game = null) {
     return this.d.banks.filter((b) => b.accountId === accountId && (!game || b.game === game)).map((b) => structuredClone(b));
   }
@@ -267,6 +304,7 @@ class FileAccounts {
   }
 
   async deleteBank(id) {
+    this.d.savedBanks = this.d.savedBanks.filter((s) => s.bankId !== id);
     const before = this.d.banks.length;
     this.d.banks = this.d.banks.filter((b) => b.id !== id);
     this.save();
@@ -503,6 +541,15 @@ CREATE TABLE IF NOT EXISTS banks (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS bank_listings (
+  bank_id INTEGER PRIMARY KEY REFERENCES banks(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS saved_banks (
+  account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  bank_id INTEGER NOT NULL REFERENCES bank_listings(bank_id) ON DELETE CASCADE,
+  PRIMARY KEY (account_id, bank_id)
+);
+CREATE INDEX IF NOT EXISTS saved_banks_bank ON saved_banks(bank_id);
 CREATE TABLE IF NOT EXISTS bank_images (
   id TEXT PRIMARY KEY,
   account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -572,7 +619,7 @@ const groupRow = (r) => ({
 const GROUP_SELECT = 'SELECT g.*, a.username AS owner_name FROM play_groups g JOIN accounts a ON a.id = g.account_id';
 
 const bankRow = (r) => ({
-  id: r.id, accountId: r.account_id, game: r.game, name: r.name, emoji: r.emoji, items: r.items, nextItem: r.next_item,
+  published: Boolean(r.published), id: r.id, accountId: r.account_id, game: r.game, name: r.name, emoji: r.emoji, items: r.items, nextItem: r.next_item,
   createdAt: new Date(r.created_at).toISOString(), updatedAt: new Date(r.updated_at).toISOString(),
 });
 
@@ -757,10 +804,46 @@ class PgAccounts {
     await this.q('DELETE FROM mcp_links WHERE account_id = $1', [accountId]);
   }
 
+  async setPublished(id, published) {
+    if (published) await this.q('INSERT INTO bank_listings (bank_id) VALUES ($1) ON CONFLICT DO NOTHING', [id]);
+    else await this.q('DELETE FROM bank_listings WHERE bank_id = $1', [id]);
+  }
+
+  async setBankSaved(accountId, bankId, saved) {
+    if (!saved) {
+      await this.q('DELETE FROM saved_banks WHERE account_id = $1 AND bank_id = $2', [accountId, bankId]);
+      return true;
+    }
+    return this.transaction(async (tx) => {
+      const listing = await tx.q(`SELECT l.bank_id FROM bank_listings l JOIN banks b ON b.id = l.bank_id
+        WHERE l.bank_id = $1 AND b.account_id <> $2 FOR KEY SHARE OF l`, [bankId, accountId]);
+      if (!listing.rowCount) return false;
+      await tx.q('INSERT INTO saved_banks (account_id, bank_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [accountId, bankId]);
+      return true;
+    });
+  }
+
+  async savedBankList(accountId, game = null) {
+    const { rows } = await this.q(`SELECT b.* FROM saved_banks s JOIN banks b ON b.id = s.bank_id
+      WHERE s.account_id = $1 AND ($2::text IS NULL OR b.game = $2) ORDER BY b.id`, [accountId, game]);
+    return rows.map(bankRow);
+  }
+
+  async marketBanks(accountId, { game, search, before, limit }) {
+    const { rows } = await this.q(`SELECT b.id, b.game, b.name, jsonb_array_length(b.items) AS count, a.username AS author,
+      COALESCE(b.account_id = $1, false) AS owned, s.bank_id IS NOT NULL AS saved
+      FROM bank_listings l JOIN banks b ON b.id = l.bank_id JOIN accounts a ON a.id = b.account_id
+      LEFT JOIN saved_banks s ON s.bank_id = l.bank_id AND s.account_id = $1
+      WHERE b.id < $2 AND ($3::text IS NULL OR b.game = $3)
+      AND (strpos(lower(b.name), lower($4)) > 0 OR strpos(lower(a.username), lower($4)) > 0)
+      ORDER BY b.id DESC LIMIT $5`, [accountId, before, game, search, limit]);
+    return rows;
+  }
+
   async listBanks(accountId, game = null) {
-    const { rows } = game
-      ? await this.q('SELECT * FROM banks WHERE account_id = $1 AND game = $2 ORDER BY id', [accountId, game])
-      : await this.q('SELECT * FROM banks WHERE account_id = $1 ORDER BY id', [accountId]);
+    const { rows } = await this.q(`SELECT b.*, l.bank_id IS NOT NULL AS published FROM banks b
+      LEFT JOIN bank_listings l ON l.bank_id = b.id WHERE b.account_id = $1 AND ($2::text IS NULL OR b.game = $2)
+      ORDER BY b.id`, [accountId, game]);
     return rows.map(bankRow);
   }
 

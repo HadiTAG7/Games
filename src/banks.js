@@ -468,6 +468,7 @@ function removeItems(store, accountId, bankId, ids) {
     const gone = new Set(ids.map(Number));
     const removed = bank.items.filter((i) => gone.has(i.id));
     const updated = await tx.updateBank(bank.id, { items: bank.items.filter((i) => !gone.has(i.id)) });
+    if (!GAMES[bank.game].playable(updated.items)) await tx.setPublished(bank.id, false);
     await tx.deleteImages(removed.filter((i) => i.img).map((i) => i.img));
     await tx.deleteAudio(removed.filter((i) => i.audio).map((i) => i.audio));
     return { bank: summary(updated), removed: removed.length };
@@ -484,10 +485,23 @@ function deleteBank(store, accountId, bankId) {
   });
 }
 
+async function setPublished(store, accountId, bankId, published) {
+  return store.withBankWrite(accountId, async (tx) => {
+    const bank = await ownedBank(tx, accountId, bankId);
+    if (published && !GAMES[bank.game].playable(bank.items)) throw new GameError('كمّل البنك لين يصير جاهز للعب');
+    await tx.setPublished(bank.id, published);
+  });
+}
+
+async function library(store, accountId, game = null) {
+  const [owned, saved] = await Promise.all([store.listBanks(accountId, game), store.savedBankList(accountId, game)]);
+  return owned.concat(saved);
+}
+
 /** The account's ready banks for a game, turned into game content. */
 async function playableContent(store, accountId, game, ids) {
   const wanted = new Set(ids.map(Number));
-  return (await store.listBanks(accountId, game))
+  return (await library(store, accountId, game))
     .filter((b) => wanted.has(b.id) && GAMES[game].playable(b.items))
     .map((b) => ({ bank: summary(b), content: GAMES[game].toContent(b) }));
 }
@@ -527,4 +541,4 @@ function pastePrompt(game) {
   ].filter(Boolean).join('\n\n');
 }
 
-module.exports = { GAMES, LIMITS, addItems, removeItems, deleteBank, updateItemTiming, playableContent, summary, pastePrompt, isEmojiOnly };
+module.exports = { library, setPublished, GAMES, LIMITS, addItems, removeItems, deleteBank, updateItemTiming, playableContent, summary, pastePrompt, isEmojiOnly };

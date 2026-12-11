@@ -1,0 +1,12 @@
+.market { max-width: 960px; margin-inline: auto; text-align: start; }
+.market header { margin-block: 2rem; }
+.market header h1 { margin-bottom: .3rem; }
+.market header p, .market-card small { color: var(--muted); }
+.market-filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
+.market-filters label:first-child { flex: 2 1 14rem; }
+.market-filters label:nth-child(2) { flex: 1 1 9rem; }
+.market-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 1rem; margin-block: 1rem; }
+.market-card { display: grid; gap: .5rem; align-content: start; overflow: hidden; }
+.market-card img { width: 100%; aspect-ratio: 3 / 1; object-fit: cover; border-radius: .65rem; }
+.market-card h2 { font-size: 1.3rem; margin: 0; overflow-wrap: anywhere; }
+.market-card .btn { margin-top: .5rem; }

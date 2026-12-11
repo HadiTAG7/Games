@@ -422,7 +422,7 @@ io.on('connection', (socket) => {
       }
     }
     if (!room.ownerId) return;
-    room.bankList = (await store.listBanks(room.ownerId)).map(banks.summary);
+    room.bankList = (await banks.library(store, room.ownerId)).map(banks.summary);
     room.groupList = await lobbyGroups(store, room.ownerId);
   }
 

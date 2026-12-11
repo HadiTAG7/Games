@@ -140,10 +140,40 @@ function accountRouter({ accountsReady, content, community, games = () => [] }) 
     return res.json({ ok: true });
   }));
 
+  router.get('/market', wrap(async (req, res) => {
+    const account = await me(req);
+    const before = Number(req.query.before ?? 2147483647);
+    if (!Number.isSafeInteger(before) || before < 1 || before > 2147483647) return res.status(400).json({ error: 'صفحة غير صالحة' });
+    const list = await accounts.marketBanks(account?.id ?? null, {
+      before, limit: 25, game: String(req.query.game ?? '') || null, search: String(req.query.q ?? '').trim().slice(0, 100),
+    });
+    const page = list.slice(0, 24);
+    res.set('Cache-Control', 'private, no-store').json({
+      loggedIn: Boolean(account), banks: page, next: list.length > page.length ? page.at(-1).id : null,
+      games: Object.entries(banks.GAMES).map(([id, g]) => ({ id, name: g.name, unit: g.unit })),
+    });
+  }));
+
+  router.post('/market/:id/save', mine(async (req, res, account) => {
+    const id = Number(req.params.id);
+    const saved = req.body?.saved;
+    if (typeof saved !== 'boolean' || !Number.isInteger(id) || id <= 0 || id > 2147483647) return res.status(400).json({ error: 'طلب غير صالح' });
+    if (!await accounts.setBankSaved(account.id, id, saved)) return res.status(404).json({ error: 'البنك غير متاح للإضافة' });
+    res.json({ saved });
+  }));
+
+  router.post('/banks/:id/publication', mine(async (req, res, account) => {
+    const published = req.body?.published;
+    if (typeof published !== 'boolean') return res.status(400).json({ error: 'حدّد حالة النشر' });
+    await banks.setPublished(accounts, account.id, req.params.id, published);
+    res.json({ published });
+  }));
+
   router.get('/banks', mine(async (req, res, account) => {
     const list = await accounts.listBanks(account.id);
     res.json({
-      banks: list.map(banks.summary),
+      banks: list.map((b) => ({ ...banks.summary(b), published: Boolean(b.published) })),
+      saved: (await accounts.savedBankList(account.id)).map(banks.summary),
       games: Object.entries(banks.GAMES).map(([id, g]) => ({ id, name: g.name, emoji: g.emoji, unit: g.unit, paste: g.paste, prompt: banks.pastePrompt(id) })),
       limits: banks.LIMITS,
     });
