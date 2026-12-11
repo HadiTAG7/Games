@@ -12,6 +12,8 @@ const POTS = [
 ];
 const ROUNDS = [1, 3, 5, 7];
 const MIN_PLAYERS = 2;
+const RACE_LENGTH = 5;
+const TEAM_NAMES = ['الأحمر', 'الأزرق', 'الأخضر', 'الأصفر'];
 
 // Each triple describes a relation between two positions in the hidden order.
 // Each template has exactly one solution and needs every clue (exhaustively tested).
@@ -59,10 +61,32 @@ function describeClue({ relation, first, second }, set) {
   }
 }
 
+function deal(round, active) {
+  round.active = active;
+  round.agreed = new Set();
+  round.hands = new Map(active.map(id => [id, []]));
+  if (active.length < MIN_PLAYERS) return;
+  // Small groups split all clues. Extra phones share clues and can still edit and vote.
+  const count = Math.max(active.length, round.clues.length);
+  for (let i = 0; i < count; i++) {
+    round.hands.get(active[i % active.length]).push(round.clues[i % round.clues.length]);
+  }
+}
+
+function movePot(r, id, direction) {
+  const index = r.order.indexOf(id);
+  const dest = index + direction;
+  if (index < 0 || ![-1, 1].includes(direction) || dest < 0 || dest >= r.order.length) throw new GameError('اختر حركة متاحة');
+  [r.order[index], r.order[dest]] = [r.order[dest], r.order[index]];
+  r.agreed.clear();
+}
+
 class DallalGame {
-  constructor({ random = Math.random } = {}) {
+  constructor({ random = Math.random, now = Date.now, onTimeout = () => {} } = {}) {
     this.random = random;
-    this.settings = { rounds: 3 };
+    this.now = now;
+    this.onTimeout = onTimeout;
+    this.settings = { rounds: 3, mode: 'coop', teamCount: 2 };
     this.players = new Map();
     this.connected = null;
     this.deck = [];
@@ -88,24 +112,21 @@ class DallalGame {
 
   onConnectionsChanged(ids) {
     this.connected = new Set(ids);
+    if (this.phase === 'race') {
+      for (const team of this.race.teams) {
+        const active = team.members.filter(id => this.players.has(id) && ids.has(id));
+        if (active.length !== team.board.active.length || active.some((id, i) => id !== team.board.active[i])) {
+          deal(team.board, active);
+          team.revision = ++this.step;
+        }
+      }
+      return;
+    }
     if (this.phase !== 'arrange') return;
     const active = this.activeIds();
     if (active.length === this.round.active.length && active.every((id, i) => id === this.round.active[i])) return;
-    this.deal(active);
+    deal(this.round, active);
     this.step++;
-  }
-
-  deal(active) {
-    const { round } = this;
-    round.active = active;
-    round.agreed = new Set();
-    round.hands = new Map(active.map(id => [id, []]));
-    if (active.length < MIN_PLAYERS) return;
-    // Small groups split all clues. Extra phones share clues and can still edit and vote.
-    const count = Math.max(active.length, round.clues.length);
-    for (let i = 0; i < count; i++) {
-      round.hands.get(active[i % active.length]).push(round.clues[i % round.clues.length]);
-    }
   }
 
   /** «بنوكي»: the host's own sets of four; each round lines up one of them. */
@@ -121,38 +142,113 @@ class DallalGame {
     return this.setDeck.pop();
   }
 
-  updateSettings({ rounds } = {}) {
+  updateSettings({ rounds, mode, teamCount } = {}) {
     if (!['lobby', 'final'].includes(this.phase)) throw new GameError('غيّر عدد الجولات من اللوبي');
     if (rounds !== undefined && !ROUNDS.includes(Number(rounds))) throw new GameError('عدد الجولات غير متاح');
+    if (mode !== undefined && !['coop', 'race'].includes(mode)) throw new GameError('طور غير متاح');
+    if (teamCount !== undefined && ![2, 3, 4].includes(teamCount)) throw new GameError('اختر من فريقين إلى أربعة');
+    if (mode !== undefined) this.settings.mode = mode;
+    if (teamCount !== undefined) this.settings.teamCount = teamCount;
     if (rounds !== undefined) this.settings.rounds = Number(rounds);
   }
 
   start() {
     if (this.phase !== 'lobby') throw new GameError('اللعبة بدأت');
-    this.openRound();
+    if (this.settings.mode === 'race') this.startRace();
+    else this.openRound();
   }
 
   openRound() {
     const active = this.activeIds();
     if (active.length < MIN_PLAYERS) throw new GameError('تحتاجون لاعبين متصلين على الأقل');
+    this.round = this.drawPuzzle(active.length);
+    this.roundNumber++;
+    this.phase = 'arrange';
+    deal(this.round, active);
+    this.step++;
+  }
+
+  drawPuzzle(playerCount) {
     if (!this.deck.length) {
       this.deck = shuffle(ORDERS, this.random);
       if (this.deck.at(-1) === this.lastSolution) this.deck.reverse();
     }
     const solution = this.deck.pop();
     this.lastSolution = solution;
-    const templates = active.length >= 4 ? FOUR_CLUES : THREE_CLUES;
+    const templates = playerCount >= 4 ? FOUR_CLUES : THREE_CLUES;
     const template = templates[Math.floor(this.random() * templates.length)];
     const clues = shuffle(template, this.random).map(([relation, a, b]) => ({
       relation, first: solution[a], second: solution[b],
     }));
     const drafts = ORDERS.filter(order => order !== solution);
     const order = [...drafts[Math.floor(this.random() * drafts.length)]];
-    this.round = { solution, clues, order, won: null, pieces: piecesOf(this.nextSet()) };
-    this.roundNumber++;
-    this.phase = 'arrange';
-    this.deal(active);
-    this.step++;
+    return { solution, clues, order, won: null, pieces: piecesOf(this.nextSet()) };
+  }
+
+  startRace() {
+    const count = this.settings.teamCount;
+    const active = shuffle(this.activeIds(), this.random);
+    if (active.length < count * MIN_PLAYERS) throw new GameError('تحتاجون لاعبين متصلين على الأقل لكل فريق');
+    const teams = Array.from({ length: count }, (_, i) => ({
+      name: TEAM_NAMES[i], members: [], solved: 0, lockedUntil: null, timer: null,
+    }));
+    active.forEach((id, i) => teams[i % count].members.push(id));
+    if (this.deck.length < RACE_LENGTH) this.deck = [];
+    const puzzles = Array.from({ length: RACE_LENGTH }, () => this.drawPuzzle(Math.floor(active.length / count)));
+    this.race = { teams, puzzles, startedAt: this.now(), endedAt: null, winner: null };
+    this.phase = 'race';
+    for (const team of teams) this.openTeamBoard(team);
+  }
+
+  openTeamBoard(team) {
+    const puzzle = this.race.puzzles[team.solved];
+    team.board = { ...puzzle, order: [...puzzle.order] };
+    deal(team.board, team.members.filter(id => this.players.has(id) && (!this.connected || this.connected.has(id))));
+    team.revision = ++this.step;
+  }
+
+  raceAction(playerId, action, payload) {
+    const team = this.race.teams.find(t => t.members.includes(playerId));
+    if (!team || !team.board.hands.has(playerId)) throw new GameError('أنت خارج السباق');
+    if (team.lockedUntil > this.now()) throw new GameError('فريقك متوقف لمدة ٣٠ ثانية');
+    if (payload.step !== team.revision) throw new GameError('تغيّر الصف، راجع الترتيب الحالي');
+    const r = team.board;
+    if (r.active.length < MIN_PLAYERS) throw new GameError('بانتظار زميلك');
+    if (action === 'agree') {
+      this.setAgreement(r, playerId, payload.agree);
+      return;
+    }
+    if (action === 'move') {
+      movePot(r, payload.id, payload.direction);
+      team.revision = ++this.step;
+      return;
+    }
+    if (action !== 'submit') throw new GameError('الإجراء غير معروف');
+    if (r.agreed.size !== r.active.length) throw new GameError('لازم يوافق فريقك على الصف أول');
+    if (r.order.some((id, i) => id !== r.solution[i])) {
+      r.agreed.clear();
+      team.revision = ++this.step;
+      team.lockedUntil = this.now() + 30_000;
+      clearTimeout(team.timer);
+      team.timer = setTimeout(() => {
+        team.timer = null;
+        this.onTimeout();
+      }, 30_000);
+      team.timer.unref?.();
+      return;
+    }
+    team.solved++;
+    if (team.solved === RACE_LENGTH) {
+      this.race.winner = team.name;
+      for (const id of team.members) if (this.players.has(id)) this.players.set(id, 1);
+      this.finish();
+    } else this.openTeamBoard(team);
+  }
+
+  setAgreement(round, id, agree) {
+    if (typeof agree !== 'boolean') throw new GameError('حدّد موافقتك على الصف');
+    if (agree) round.agreed.add(id);
+    else round.agreed.delete(id);
   }
 
   canSubmit() {
@@ -168,11 +264,7 @@ class DallalGame {
   editOrSubmit(action, { id, direction }) {
     const r = this.round;
     if (action === 'move') {
-      const index = r.order.indexOf(id);
-      const dest = index + direction;
-      if (index < 0 || ![-1, 1].includes(direction) || dest < 0 || dest >= r.order.length) throw new GameError('اختر حركة متاحة');
-      [r.order[index], r.order[dest]] = [r.order[dest], r.order[index]];
-      r.agreed.clear();
+      movePot(r, id, direction);
       this.step++;
     } else if (action === 'submit') {
       if (!this.canSubmit()) throw new GameError('لازم الكل يوافق على نفس الصف أول');
@@ -195,12 +287,11 @@ class DallalGame {
   }
 
   playerAction(playerId, action, payload = {}) {
+    if (this.phase === 'race') return this.raceAction(playerId, action, payload);
     this.checkDraft(payload);
     if (!this.round.hands.has(playerId)) throw new GameError('اللاعب غير متصل');
     if (action === 'agree') {
-      if (typeof payload.agree !== 'boolean') throw new GameError('حدّد موافقتك على الصف');
-      if (payload.agree) this.round.agreed.add(playerId);
-      else this.round.agreed.delete(playerId);
+      this.setAgreement(this.round, playerId, payload.agree);
       return;
     }
     this.editOrSubmit(action, payload);
@@ -216,12 +307,16 @@ class DallalGame {
   finish() {
     if (this.phase === 'lobby') throw new GameError('اللعبة ما بدأت');
     if (this.phase === 'final') return;
+    if (this.race) this.race.endedAt = this.now();
+    this.dispose();
     this.phase = 'final';
     this.round = null;
     this.step++;
   }
 
   restart() {
+    this.dispose();
+    this.race = null;
     this.phase = 'lobby';
     this.roundNumber = 0;
     this.round = null;
@@ -238,7 +333,9 @@ class DallalGame {
   }
 
   nightPoints() { return rankedPoints(this.standings()); }
-  dispose() {}
+  dispose() {
+    for (const team of this.race?.teams ?? []) clearTimeout(team.timer);
+  }
 }
 
-module.exports = { DallalGame, POTS, MIN_PLAYERS, ROUNDS, describeClue, THREE_CLUES, FOUR_CLUES };
+module.exports = { DallalGame, POTS, RACE_LENGTH, MIN_PLAYERS, ROUNDS, describeClue, THREE_CLUES, FOUR_CLUES };

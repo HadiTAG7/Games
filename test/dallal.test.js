@@ -197,3 +197,90 @@ test('room entry, second tabs, resume, reveal, night points and replay use the p
     room.dispose();
   }
 });
+
+test('team race uses the same five puzzles with independent orders, permissions and progress', () => {
+  const room = roomWith(9);
+  const { game } = room;
+  game.updateSettings({ mode: 'race', teamCount: 3 });
+  game.setBanks([{ sets: [['شاي', 'قهوة', 'حليب', 'ماء']] }]);
+  game.start();
+  const { teams, puzzles } = game.race;
+  assert.deepEqual(teams.map(t => t.members.length), [3, 3, 3]);
+  assert.equal(new Set(puzzles.map(p => p.solution.join())).size, 5);
+  const action = (t, id, name, fields = {}) => game.playerAction(id, name, { step: t.revision, ...fields });
+  const solve = (t) => {
+    const r = t.board;
+    for (const [i, id] of r.solution.entries()) {
+      while (r.order.indexOf(id) > i) action(t, t.members[0], 'move', { id, direction: -1 });
+    }
+    for (const id of t.members) action(t, id, 'agree', { agree: true });
+    action(t, t.members[0], 'submit');
+  };
+  assert.equal(views.hostView(room).round, null);
+  for (const t of teams) assert.equal(t.board.clues, puzzles[0].clues);
+  const [a, b] = teams;
+  const phone = views.playerView(room, a.members[0]);
+  assert.equal(phone.round.solution, undefined);
+  assert.deepEqual(phone.round.order.map(p => p.name).sort(), ['قهوة', 'شاي', 'حليب', 'ماء'].sort());
+  assert.throws(() => action(b, a.members[0], 'move', { id: b.board.order[0], direction: 1 }));
+  for (let i = 0; i < 4; i++) {
+    for (const t of [a, b]) {
+      assert.deepEqual(t.board.order, puzzles[i].order);
+      assert.deepEqual(t.board.clues, puzzles[i].clues);
+      solve(t);
+    }
+  }
+  solve(b);
+  assert.equal(views.hostView(room).race.winner, b.name);
+  assert.equal(game.phase, 'final');
+  assert.deepEqual(game.nightPoints(), Object.fromEntries(b.members.map(id => [id, 3])));
+  assert.throws(() => solve(a));
+  game.restart();
+  assert.equal(game.race, null);
+  assert.equal(game.phase, 'lobby');
+});
+
+test('wrong submission freezes the entire team for exactly thirty seconds including after reconnect', () => {
+  const room = roomWith(4);
+  const { game } = room;
+  let now = 1000;
+  game.now = () => now;
+  game.updateSettings({ mode: 'race', teamCount: 3 });
+  assert.throws(() => game.start());
+  game.updateSettings({ teamCount: 2 });
+  game.start();
+  const [a, b] = game.race.teams;
+  const id = a.members[0];
+  const act = (action, fields = {}) => game.playerAction(id, action, { step: a.revision, ...fields });
+  const original = [...a.board.order];
+  for (const member of a.members) game.playerAction(member, 'agree', { agree: true, step: a.revision });
+  act('submit');
+  const until = a.lockedUntil;
+  assert.equal(until, now + 30_000);
+  game.onConnectionsChanged(new Set(room.ids.filter(p => p !== id)));
+  game.onConnectionsChanged(new Set(room.ids));
+  now = until - 1;
+  for (const member of a.members) {
+    const phone = views.playerView(room, member);
+    assert.equal(phone.me.lockedUntil, until);
+    assert.equal(phone.round, null);
+    assert.deepEqual(phone.me.clues, []);
+  }
+  assert.throws(() => act('move', { id: original[0], direction: 1 }));
+  assert.throws(() => act('agree', { agree: true }));
+  assert.throws(() => act('submit'));
+  assert.throws(() => game.hostAction('move', { step: game.step, id: original[0], direction: 1 }));
+  game.playerAction(b.members[0], 'move', { step: b.revision, id: b.board.order[0], direction: 1 });
+  assert.deepEqual(a.board.order, original);
+  assert.equal(a.solved, 0);
+  now = until;
+  const restored = views.playerView(room, id);
+  assert.equal(restored.me.lockedUntil, null);
+  assert.ok(restored.me.clues.length);
+  assert.deepEqual(restored.round.order.map(p => p.id), original);
+  act('move', { id: original[0], direction: 1 });
+  assert.equal(a.board.agreed.size, 0);
+  game.finish();
+  assert.deepEqual(game.nightPoints(), {});
+  game.dispose();
+});

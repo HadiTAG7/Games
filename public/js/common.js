@@ -85,6 +85,15 @@ function cooperativeRemoteAction(s) {
   return null;
 }
 
+function dallalRaceBoard(race) {
+  return h('section', { class: 'card' },
+    h('h1', {}, race.winner ? `فاز الفريق ${race.winner}!` : 'سباق صفّ الدلال'),
+    race.winner ? h('p', {}, `أنهى الألغاز الخمسة في ${(race.duration / 1000).toFixed(1)} ثانية`) : null,
+    race.teams.map(t => h('section', { class: 'card' },
+      h('h2', {}, `الفريق ${t.name} · ${t.solved} / ${race.total}`), h('p', {}, t.members.join('، ')),
+      t.lockedUntil ? h('div', {}, 'الفريق متوقف', timerEl(t.lockedUntil)) : null)));
+}
+
 /* ---------- Player avatars ---------- */
 
 const AVATAR_ICONS = ['ghost', 'bot', 'flame', 'rocket', 'crown', 'star', 'sparkles', 'gem', 'zap', 'heart', 'compass', 'dices'];

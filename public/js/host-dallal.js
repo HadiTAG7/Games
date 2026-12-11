@@ -1,4 +1,4 @@
-/* global $, h, act, state, app, field, joinCard, gamePicker, kickButton, groupBox, banksBox, endGame, HOST_GAMES */
+/* global $, h, act, state, app, field, joinCard, gamePicker, kickButton, groupBox, dallalRaceBoard, banksBox, endGame, HOST_GAMES */
 'use strict';
 (() => {
   function button(label, onClick, primary = false, disabled = false) {
@@ -13,11 +13,16 @@
     return h('main', { class: 'lobby' }, joinCard(), h('section', { class: 'card' },
       gamePicker(), h('h2', {}, 'اللاعبين ', h('span', { id: 'player-count', class: 'count' })),
       h('ul', { id: 'players', class: 'chips' }),
-      field('عدد الجولات', h('select', { id: 'dallal-rounds', onchange: e => act('host:settings', { rounds: Number(e.target.value) }) },
+      field('طريقة اللعب', h('select', { id: 'dallal-mode', onchange: e => act('host:settings', { mode: e.target.value }) },
+        h('option', { value: 'coop' }, 'تعاون الشلة'), h('option', { value: 'race' }, 'سباق الفرق'))),
+      state.settings.mode === 'race'
+        ? field('عدد الفرق', h('select', { id: 'dallal-teams', onchange: e => act('host:settings', { teamCount: Number(e.target.value) }) },
+          [2, 3, 4].map(n => h('option', { value: n }, n))))
+        : field('عدد الجولات', h('select', { id: 'dallal-rounds', onchange: e => act('host:settings', { rounds: Number(e.target.value) }) },
         state.roundsOptions.map(n => h('option', { value: n }, n)))),
       banksBox(),
       groupBox(),
-      h('p', {}, 'كل جوال فيه جزء من الحل. اقرأوا قرائنكم لبعض، وحرّكوا الدلال لين تتفقون على صف واحد. لكم تسليم واحد بكل جولة.'),
+      h('p', {}, state.settings.mode === 'race' ? 'الفرق تتوزّع تلقائيًا. أول فريق يحل نفس الألغاز الخمسة يفوز. التسليم الغلط يوقف اللعب والنقاش على فريقه ٣٠ ثانية.' : 'كل جوال فيه جزء من الحل. اقرأوا قرائنكم لبعض، وحرّكوا الدلال لين تتفقون على صف واحد. لكم تسليم واحد بكل جولة.'),
       h('button', { id: 'start', class: 'btn primary big', onclick: () => act('host:start', {}) }, 'ابدأ صفّ الدلال'),
       h('p', { id: 'dallal-hint', class: 'hint center' })));
   }
@@ -26,10 +31,12 @@
     $('#players').replaceChildren(...state.players.map(p =>
       h('li', { class: `chip${p.connected ? '' : ' away'}` }, h('span', {}, p.name), kickButton(p))));
     $('#player-count').textContent = state.players.length;
-    $('#dallal-rounds').value = state.settings.rounds;
+    $('#dallal-mode').value = state.settings.mode;
+    if ($('#dallal-rounds')) $('#dallal-rounds').value = state.settings.rounds;
+    if ($('#dallal-teams')) $('#dallal-teams').value = state.settings.teamCount;
     const count = state.players.filter(p => p.connected).length;
     $('#start').disabled = count < state.rules.minPlayers;
-    $('#dallal-hint').textContent = count < state.rules.minPlayers ? 'تحتاجون لاعبين متصلين على الأقل' : '';
+    $('#dallal-hint').textContent = count < state.rules.minPlayers ? `تحتاجون ${state.rules.minPlayers} لاعبين متصلين على الأقل` : '';
   }
 
   function row(pots, editing) {
@@ -43,6 +50,8 @@
 
   function stage() {
     const r = state.round;
+    if (state.race) return h('main', { class: 'stage' }, dallalRaceBoard(state.race),
+      state.phase === 'final' ? button('العبوا من جديد', () => act('host:restart'), true) : button('إنهاء السباق', endGame));
     if (state.phase === 'final') return h('main', { class: 'stage narrow final' },
       h('h1', { class: 'center' }, 'نتيجة الشلة'), h('p', { class: 'question center' }, `حلّيتوا ${state.solved} من ${state.completed} جولات مكتملة`),
       button('العبوا من جديد', () => act('host:restart'), true));
@@ -67,5 +76,5 @@
     app.replaceChildren(header, state.phase === 'lobby' ? lobby() : stage());
   }
 
-  HOST_GAMES.dallal = { render, updateLobby };
+  HOST_GAMES.dallal = { render, updateLobby, lobbyKey: () => state.settings.mode };
 })();

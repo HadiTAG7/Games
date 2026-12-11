@@ -1,7 +1,20 @@
 'use strict';
 
-const { MIN_PLAYERS, ROUNDS, describeClue } = require('./dallal');
+const { MIN_PLAYERS, RACE_LENGTH, ROUNDS, describeClue } = require('./dallal');
 
+
+function raceView(room) {
+  const { game } = room;
+  const { race } = game;
+  return {
+    total: RACE_LENGTH, winner: race.winner,
+    duration: race.endedAt === null ? null : Math.max(0, race.endedAt - race.startedAt),
+    teams: race.teams.map(t => ({
+      name: t.name, members: t.members.filter(id => game.players.has(id)).map(id => room.nameOf(id)),
+      solved: t.solved, lockedUntil: game.phase === 'race' && t.lockedUntil > game.now() ? t.lockedUntil : null,
+    })),
+  };
+}
 
 function hostView(room) {
   const { game } = room;
@@ -11,10 +24,11 @@ function hostView(room) {
     phase: game.phase,
     step: game.step,
     settings: { ...game.settings },
-    rules: { minPlayers: MIN_PLAYERS },
+    rules: { minPlayers: MIN_PLAYERS * (game.settings.mode === 'race' ? game.settings.teamCount : 1) },
+    ...(game.race && { race: raceView(room) }),
     roundsOptions: ROUNDS,
     roundNumber: game.roundNumber,
-    totalRounds: game.settings.rounds,
+    totalRounds: game.race ? RACE_LENGTH : game.settings.rounds,
     players: room.playerList(),
     standings: game.standings().map(row => ({ ...row, name: room.nameOf(row.id) })),
     solved: game.solved,
@@ -35,6 +49,21 @@ function hostView(room) {
 function playerView(room, id) {
   const view = hostView(room);
   const { game } = room;
+  if (game.race) {
+    const team = game.race.teams.find(t => t.members.includes(id));
+    const lockedUntil = team && team.lockedUntil > game.now() ? team.lockedUntil : null;
+    const me = { id, name: room.nameOf(id), score: game.players.get(id) ?? 0, team: team?.name, lockedUntil, clues: [], agreed: false };
+    if (game.phase !== 'race' || !team || lockedUntil || !team.board.hands.has(id)) return { ...view, me };
+    const r = team.board;
+    me.clues = r.hands.get(id).map(c => describeClue(c, r.pieces));
+    me.agreed = r.agreed.has(id);
+    const paused = r.active.length < MIN_PLAYERS;
+    return { ...view, step: team.revision, roundNumber: team.solved + 1, me, round: {
+      number: team.solved + 1, total: RACE_LENGTH, paused, activeCount: r.active.length,
+      agreedCount: r.agreed.size, canSubmit: !paused && r.agreed.size === r.active.length,
+      order: r.order.map(id => r.pieces.find(p => p.id === id)),
+    } };
+  }
   const playing = game.phase === 'arrange';
   const mine = view.standings.find(row => row.id === id);
   return {

@@ -178,7 +178,20 @@ export function HostLobby({ state, info, act, serverUrl }: HostGameProps) {
       <Card>
         <Text style={styles.h2}>إعدادات {meta?.name ?? ''}</Text>
 
-        {['dallal', 'auction'].includes(state.gameType) && (
+        {state.gameType === 'dallal' && <View style={styles.settingBlock}>
+          <Text style={styles.label}>طريقة اللعب</Text>
+          <View style={styles.chipsWrap}>
+            {['coop', 'race'].map(mode => <Button key={mode} title={mode === 'race' ? 'سباق الفرق' : 'تعاون الشلة'} size="sm"
+              variant={state.settings.mode === mode ? 'primary' : 'default'} onPress={() => act('host:settings', { mode })} />)}
+          </View>
+          {state.settings.mode === 'race' && <>
+            <Text style={styles.label}>عدد الفرق · لاعبان على الأقل لكل فريق</Text>
+            <View style={styles.chipsWrap}>{[2, 3, 4].map(teamCount => <Button key={teamCount} title={String(teamCount)} size="sm"
+              variant={state.settings.teamCount === teamCount ? 'primary' : 'default'} onPress={() => act('host:settings', { teamCount })} />)}</View>
+            <Text style={styles.label}>٥ ألغاز مشتركة. الخطأ يوقف الفريق والنقاش ٣٠ ثانية.</Text>
+          </>}
+        </View>}
+        {['dallal', 'auction'].includes(state.gameType) && state.settings.mode !== 'race' && (
           <View style={styles.settingBlock}>
             <Text style={styles.label}>عدد الجولات</Text>
             <View style={styles.chipsWrap}>

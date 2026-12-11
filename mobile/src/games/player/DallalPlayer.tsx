@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { RoomText as Text } from '../../components/Majlis';
-import { Banner, Button, Card, Pill } from '../../components/UI';
+import { Banner, Button, Card, Pill, TimerBadge } from '../../components/UI';
 import { COLORS, FONTS } from '../../theme';
 import type { PlayerGameProps } from './Top10Player';
 
@@ -25,6 +25,23 @@ export function DallalRound({ state, move, agree, submit }: {
   state: any; move: Move; agree?: (value: boolean) => void; submit: () => void;
 }) {
   const { round, phase, me } = state;
+  if (state.race) {
+    if (phase !== 'final' && me?.lockedUntil) return <Card>
+      <Text style={styles.heading}>الفريق {me.team} متوقف</Text>
+      <Text style={styles.body}>الترتيب غلط. أوقفوا النقاش لين ينتهي الوقت.</Text>
+      <TimerBadge endsAt={me.lockedUntil} />
+    </Card>;
+    if (!round) return <Card>
+      <Text style={styles.heading}>{state.race.winner ? `فاز الفريق ${state.race.winner}!` : 'سباق صفّ الدلال'}</Text>
+      {state.race.winner && <Text style={styles.body}>أنهى الألغاز الخمسة في {(state.race.duration / 1000).toFixed(1)} ثانية</Text>}
+      {state.race.teams.map((t: { name: string; members: string[]; solved: number; lockedUntil: number | null }) => <View key={t.name}>
+        <Text style={styles.heading}>الفريق {t.name} · {t.solved} / {state.race.total}</Text>
+        <Text style={styles.body}>{t.members.join('، ')}</Text>
+        {t.lockedUntil ? <TimerBadge endsAt={t.lockedUntil} /> : null}
+      </View>)}
+    </Card>;
+  }
+  if (phase === 'lobby' && state.settings.mode === 'race') return <Card><Text style={styles.body}>بانتظار البداية. أول فريق يحل الألغاز الخمسة يفوز.</Text></Card>;
   if (phase === 'lobby') return <Card><Text style={styles.heading}>حيّاك {me?.name}</Text>
     <Text style={styles.body}>إذا بدأ المضيف بتوصلك قرينتك هنا. اقرأها للشلة عشان تصفّون الدلال الأربع.</Text></Card>;
   if (phase === 'final') return <Card><Text style={styles.heading}>نتيجة الشلة</Text>
@@ -40,13 +57,13 @@ export function DallalRound({ state, move, agree, submit }: {
     <Pill text={`جولة ${round.number} من ${round.total}`} />
     {agree && <Card><Text style={styles.heading}>قرينتك الخاصة</Text>
       {me.clues.map((c: string) => <Text key={c} style={styles.body}>{c}</Text>)}</Card>}
-    <Text style={styles.heading}>صفّ الشلة</Text>
+    <Text style={styles.heading}>{me?.team ? `صفّ الفريق ${me.team}` : 'صفّ الشلة'}</Text>
     <PotRow pots={round.order} move={move} paused={round.paused} />
     <Text style={styles.body}>{round.paused ? 'بانتظار لاعب ثانٍ يكمل الصف' : `وافق ${round.agreedCount} من ${round.activeCount}`}</Text>
     <Text style={styles.small}>أي حركة تغيّر الصف وتلغي الموافقات السابقة.</Text>
     {agree && <Button title={me.agreed ? 'تراجع عن موافقتي' : 'موافق على هذا الصف'} variant={me.agreed ? 'default' : 'primary'}
       disabled={round.paused} onPress={() => agree(!me.agreed)} />}
-    <Button title="سلّموا الصف النهائي" variant="primary" disabled={!round.canSubmit} onPress={submit} />
+    <Button title={me?.team ? 'سلّموا حل اللغز' : 'سلّموا الصف النهائي'} variant="primary" disabled={!round.canSubmit} onPress={submit} />
   </View>;
 }
 

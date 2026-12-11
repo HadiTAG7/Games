@@ -1,4 +1,4 @@
-/* global h, act, state, app, icon, timerEl, endGame, exitRemote, setRemoteFullView,
+/* global dallalRaceBoard, h, act, state, app, icon, timerEl, endGame, exitRemote, setRemoteFullView,
    TEAM_ORDER, TEAM_INFO, otherTeam, teamLabel, teamShort, clocksEl, spinRemaining,
    SJ_LIFELINES, sjAnswering, sjScoreboard, sjBoard, scoreboardEl, hrBoard, hrBuzzStatus, hrLastEvent,
    ffBoard, ffStrikes, ffPot, T10_LIFELINES, t10Board, t10Traps, t10EventBanner */
@@ -1007,6 +1007,7 @@ function rmFinal() {
 }
 
 function cooperativeRemote() {
+  if (state.race) return [dallalRaceBoard(state.race)];
   const game = state.games.find((item) => item.id === state.gameType);
   const control = cooperativeRemoteAction(state);
   const round = state.round;

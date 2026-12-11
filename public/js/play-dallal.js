@@ -1,4 +1,4 @@
-/* global h, emit, socket, toast, state, app, screenKey: writable, PLAY_GAMES */
+/* global h, emit, socket, toast, state, app, timerEl, dallalRaceBoard, screenKey: writable, PLAY_GAMES */
 'use strict';
 (() => {
   async function send(action, data = {}) {
@@ -20,6 +20,12 @@
 
   function content() {
     const { phase, round: r, me } = state;
+    if (state.race) {
+      if (phase === 'final') return dallalRaceBoard(state.race);
+      if (me.lockedUntil) return [h('h1', {}, `الفريق ${me.team} متوقف`), h('p', {}, 'الترتيب غلط. أوقفوا النقاش لين ينتهي الوقت.'), timerEl(me.lockedUntil)];
+      if (!r) return [h('p', {}, 'تتابع السباق. تقدر تشارك من البداية في السباق الجاي.'), dallalRaceBoard(state.race)];
+    }
+    if (phase === 'lobby' && state.settings.mode === 'race') return h('p', {}, 'بانتظار البداية. بيتحدد فريقك على جوالك، والأسرع في حل الألغاز الخمسة يفوز.');
     if (phase === 'lobby') return [h('h1', {}, `حيّاك ${me.name}`),
       h('p', {}, 'إذا بدأ المضيف بتوصلك قرينتك هنا. شاركها بصوتك مع الشلة عشان تصفّون الدلال الأربع.')];
     if (phase === 'final') return [h('h1', {}, 'نتيجة الشلة'), h('h2', {}, `حلّيتوا ${state.solved} من ${state.completed} جولات مكتملة`)];
@@ -28,12 +34,12 @@
       h('p', { class: 'hint' }, 'انتظر المضيف يكمّل')];
     return [h('section', { class: 'card' }, h('h2', {}, 'قرينتك الخاصة'),
       r.paused ? h('p', {}, 'بانتظار لاعب ثانٍ يكمل معك') : me.clues.map(c => h('p', { class: 'question' }, c))),
-      h('h2', {}, 'صفّ الشلة'), row(r.order, true),
+      h('h2', {}, me.team ? `صفّ الفريق ${me.team}` : 'صفّ الشلة'), row(r.order, true),
       h('p', { class: 'hint' }, 'أي حركة تغيّر الصف وتلغي الموافقات السابقة.'),
       h('p', { 'aria-live': 'polite' }, `وافق ${r.agreedCount} من ${r.activeCount}`),
       h('button', { type: 'button', class: 'btn primary big', disabled: r.paused,
         'aria-pressed': String(me.agreed), onclick: () => send('agree', { agree: !me.agreed }) }, me.agreed ? 'تراجع عن موافقتي' : 'موافق على هذا الصف'),
-      r.canSubmit ? h('button', { type: 'button', class: 'btn good big', onclick: () => send('submit') }, 'سلّموا الصف النهائي') : null];
+      r.canSubmit ? h('button', { type: 'button', class: 'btn good big', onclick: () => send('submit') }, me.team ? 'سلّموا حل اللغز' : 'سلّموا الصف النهائي') : null];
   }
 
   function render() {
