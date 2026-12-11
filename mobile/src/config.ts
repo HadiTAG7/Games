@@ -87,7 +87,7 @@ export const GAME_CATALOG: GameMeta[] = [
     name: 'عقلية القطيع',
     tagline: 'فكّر مثل القطيع… أو اطلع منه',
     modeLabel: 'كل واحد لحاله',
-    countLabel: '1392 سؤال',
+    countLabel: '1296 سؤال',
     icon: 'people-outline',
     accent: '#4cd964',
     bg: '#0d1d14',

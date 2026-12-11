@@ -608,17 +608,8 @@ test('the host can return from practice to fix an empty custom deck', () => {
   assert.equal(game.round.question, 'سؤال خاص');
 });
 
-test('known options work with stock and plain-text questions without suggesting answers to open prompts', () => {
-  const { choicesFor, choiceFields } = require('../src/herd-choices');
-  assert.deepEqual(choicesFor('شاي ولا قهوة؟'), ['شاي', 'قهوة']);
-  assert.deepEqual(choicesFor('تقدر تعيش أسبوع بدون جوال؟ (إيه ولا لا)'), ['إيه', 'لا']);
-  assert.deepEqual(choicesFor('رقم زوجي من 1 إلى 10'), ['2', '4', '6', '8', '10']);
-  assert.deepEqual(choicesFor('حرف من حروف كلمة «توت»'), ['ت', 'و']);
-  assert.deepEqual(choicesFor('وش تختار؟ الخيارات: ورد، ياسمين، فل'), ['ورد', 'ياسمين', 'فل']);
-  assert.deepEqual(choicesFor('وش أحلى شي سواه صاحبك؟'), []);
-  assert.deepEqual(choicesFor('يقول النص: لا يغضب، ولا يعجل. وش تعلمت منه؟'), []);
-  assert.equal(choicesFor('يوم من أيام الأسبوع').length, 7);
-  assert.equal(choicesFor('لو تسافر لكوكب ثاني، أي كوكب؟').includes('الأرض'), false);
+test('legacy bank choice metadata can still be read', () => {
+  const { choiceFields } = require('../src/herd-choices');
   assert.deepEqual(choiceFields({ choices: ' خيار أ\nخيار ب ' }).choices, ['خيار أ', 'خيار ب']);
   for (const choices of [['وحيد'], ['أ',' أ'], ['أ','ب'.repeat(41)]]) {
     assert.throws(() => choiceFields({ choices }), GameError);

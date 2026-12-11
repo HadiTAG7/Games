@@ -21,7 +21,6 @@
 
 const { normalizeAnswer } = require('../normalize');
 const { GameError } = require('../errors');
-const { choicesFor } = require('../herd-choices');
 const { readingFor } = require('../herd-prompts');
 const { shuffle } = require('../shuffle');
 const { rankedPoints } = require('../night');
@@ -294,8 +293,7 @@ class HerdGame {
           while (text !== undefined && taken.has(text)) text = pool.questions.pop();
           if (text === undefined) continue;
           taken.add(text);
-          picks.push({ text, category: pool.sub.categoryId, subcategory: pool.sub.id, reading: readingFor(pool.sub, mode, text),
-            choices: pool.sub.choicesByMode?.[mode]?.[text] ?? pool.sub.choices?.[text] });
+          picks.push({ text, category: pool.sub.categoryId, subcategory: pool.sub.id, reading: readingFor(pool.sub, mode, text) });
           break;
         }
       }
@@ -326,7 +324,7 @@ class HerdGame {
     if (this.phase !== 'lobby' && !afterPractice) throw new GameError('اللعبة بدأت');
     if (this.players.size < 2) throw new GameError('تحتاجون لاعبين اثنين على الأقل');
     const questions = practice === true
-      ? [{ text: 'اختار فاكهة من هالثلاث: تفاح، موز، برتقال', practice: true }]
+      ? [{ text: 'اذكر اسم فاكهة', practice: true }]
       : this.buildQuestions();
     if (!questions.length) throw new GameError('ما فيه أسئلة');
     this.questions = questions;
@@ -338,12 +336,11 @@ class HerdGame {
   startNextRound() {
     this.roundIndex += 1;
     const { timer } = this.settings;
-    const { text, category, subcategory, reading, choices, practice = false } = this.questions[this.roundIndex];
+    const { text, category, subcategory, reading, practice = false } = this.questions[this.roundIndex];
     if (category) this.groupHistory.add([this.playKey(text)]); // the host's own questions aren't remembered
     this.round = {
       question: text,
       reading: reading ?? null,
-      choices: Array.isArray(choices) ? choices : choicesFor(text),
       practice,
       category,
       subcategory,

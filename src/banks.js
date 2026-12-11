@@ -142,8 +142,8 @@ const GAMES = {
     name: 'عقلية القطيع',
     emoji: '🐄',
     unit: 'سؤال',
-    describe: 'Each question: { mode: "same" | "different", q, choices?, narration?, source? }. For a narration-based question in either mode, put the complete, verified Arabic text in narration and its reference in source. Ask players in q to choose one of multiple answers present in the text. "same" (مع القطيع): an open prompt where players try to give the answer most others will give, e.g. «اذكر لون من ألوان قوس قزح». "different" (عكس القطيع): a prompt with a limited set of valid answers where players try to give a correct answer nobody else gives, e.g. «يوم من أيام الأسبوع». For either mode, include every valid option in choices whenever the question has a known set. Omit choices for open-ended prompts.',
-    paste: 'كل سطر: مع | السؤال، أو: عكس | السؤال\nمع | اذكر أكلة سعودية مشهورة\nعكس | أي فاكهة تختار؟ الخيارات: تفاح، موز، برتقال',
+    describe: 'Each question: { mode: "same" | "different", q, narration?, source? }. For a narration-based question in either mode, put the complete, verified Arabic text in narration and its reference in source. Ask players in q to choose one of multiple answers present in the text. "same" (مع القطيع): an open prompt where players try to give the answer most others will give, e.g. «اذكر لون من ألوان قوس قزح». "different" (عكس القطيع): a prompt with a limited set of valid answers where players try to give a correct answer nobody else gives, e.g. «يوم من أيام الأسبوع». Players type their own answers. Do not supply answer suggestions.',
+    paste: 'كل سطر: مع | السؤال، أو: عكس | السؤال\nمع | اذكر أكلة سعودية مشهورة\nعكس | اذكر يوم من أيام الأسبوع',
     check(input) {
       const mode = ['same', 'different'].includes(input.mode) ? input.mode : null;
       if (!mode) throw new GameError('الطور لازم يكون same أو different');

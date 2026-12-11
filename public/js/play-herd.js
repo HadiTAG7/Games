@@ -93,66 +93,13 @@ function renderLobby() {
   );
 }
 
-// Keep the passage verbatim. A conjunction attached to a label stays in the
-// passage, while the answer contains only the selected label.
-function answerChoices(choices, pick) {
-  const buttons = [];
-  const found = new Set();
-  let select;
-  function button(label) {
-    const el = h('button', { type: 'button', class: 'herd-choice',
-      'aria-pressed': 'false', onclick: () => pick(label) }, label);
-    buttons.push(el);
-    return el;
-  }
-  function inText(text) {
-    if (!choices.length || choices.length > 24) return text;
-    const parts = [];
-    let pos = 0;
-    const word = /[\p{L}\p{M}\p{N}]/u;
-    const byLength = [...choices].sort((a, b) => b.length - a.length);
-    for (let i = 0; i < text.length; i++) {
-      if (i > 0 && word.test(text[i - 1]) &&
-          !('وفب'.includes(text[i - 1]) && (i === 1 || !word.test(text[i - 2])))) continue;
-      const label = byLength.find((s) => text.startsWith(s, i) && !word.test(text[i + s.length] ?? ''));
-      if (!label) continue;
-      parts.push(text.slice(pos, i), button(label));
-      found.add(label);
-      pos = i + label.length;
-      i = pos - 1;
-    }
-    return [...parts, text.slice(pos)];
-  }
-  function remaining() {
-    const rest = choices.filter((label) => !found.has(label));
-    if (!rest.length) return null;
-    if (rest.length > 24) {
-      select = h('select', { 'aria-label': 'خيارات الإجابة', onchange: () => pick(select.value) },
-        h('option', { value: '' }, 'اختر إجابة…'), rest.map((s) => h('option', { value: s }, s)));
-      return select;
-    }
-    return h('div', { class: 'herd-choices', role: 'group', 'aria-label': 'خيارات الإجابة' }, rest.map(button));
-  }
-  function sync(value) {
-    for (const el of buttons) el.setAttribute('aria-pressed', String(el.textContent === value));
-    if (select) select.value = choices.includes(value) ? value : '';
-  }
-  return { inText, remaining, sync };
-}
-
 function renderAnswerForm() {
   const used = new Set(state.me.used);
   if (draft.value !== null && used.has(draft.value)) draft.value = null;
 
   const send = h('button', { class: 'btn primary big', type: 'submit' }, editing ? 'حدّث جوابي' : 'أرسل');
-  const choices = answerChoices(state.choices ?? [], (text) => {
-    draft.text = input.value = text;
-    refresh();
-    sendDraft(true);
-  });
   const refresh = () => {
     send.disabled = !(draft.value && draft.text.trim());
-    choices.sync(draft.text);
   };
 
   const bets = h('div', { class: 'bets', role: 'group', 'aria-label': 'رقم الرهان' },
@@ -198,22 +145,18 @@ function renderAnswerForm() {
     render();
   }
 
-  const reading = herdReading(state.reading, choices.inText);
-  const question = choices.inText(state.question);
-  const options = choices.remaining();
   refresh();
   return h('main', { class: 'stage narrow' },
     h('form', { class: 'answer-form', onsubmit: submit },
       modePill(),
       timerEl(state.endsAt),
       categoryTag(state.category),
-      reading,
-      h('h1', { class: 'question' }, question),
+      herdReading(state.reading),
+      h('h1', { class: 'question' }, state.question),
       h('div', { class: 'step' }, h('span', { class: 'step-num' }, '1'), 'اختر رقم تراهن فيه'),
       bets,
       h('p', { class: 'hint' }, `كل رقم تستخدمه مرة وحدة · باقي لك ${state.maxBet - used.size} رقم`),
       h('div', { class: 'step' }, h('span', { class: 'step-num' }, '2'), MODES[state.mode].prompt),
-      options,
       input,
       send,
       h('p', { class: 'hint center' }, icon('timer'), ' لو خلص الوقت، اللي كتبته ينرسل لحاله'),

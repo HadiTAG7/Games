@@ -130,9 +130,9 @@ test('both Herd modes show the cited narration to everyone before answering', ()
   const { RoomManager } = require('../src/rooms');
   const religion = categories.find((c) => c.id === 'religion');
   const section = religion.subcategories.find((sub) => sub.id === 'religion-ali');
-  const question = section.same.find((q) => q.includes('اللي سمّتهم الرواية'));
-  assert.ok(section.different.includes(question));
-  const sample = { ...section, same: [question], different: [question] };
+  const question = 'اذكر اسمًا من الرواية';
+  const sample = { ...section, same: [question], different: [question],
+    readings: { [question]: { text: 'نص تجريبي عن ميثم بن يحيى', source: 'مثال اختبار: الكشّي' } } };
   for (const mode of MODES) {
     const room = new RoomManager({ categories: [{ ...religion, subcategories: [sample] }] }).create();
     const player = room.join({ name: 'هدى' });

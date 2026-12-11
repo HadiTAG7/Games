@@ -292,10 +292,10 @@ function categoryTag(category) {
     `${category.name}`, category.sub ? ` · ${category.sub}` : null);
 }
 
-function herdReading(reading, renderText = (text) => text) {
+function herdReading(reading) {
   if (!reading) return null;
   return h('figure', { class: 'herd-reading' },
-    h('p', {}, renderText(reading.text)),
+    h('p', {}, reading.text),
     h('figcaption', {}, reading.source));
 }
 

@@ -69,7 +69,7 @@ function renderLobby() {
   const custom = h('textarea', {
     id: 'custom',
     rows: 5,
-    placeholder: 'اكتب كل سؤال في سطر\nمثال: أي فاكهة تختار؟ الخيارات: تفاح، موز، برتقال',
+    placeholder: 'اكتب كل سؤال في سطر\nمثال: اذكر لون من ألوان قوس قزح',
     value: s.customQuestions.join('\n'),
     onchange: (e) => act('host:settings', { customQuestions: e.target.value }),
   });

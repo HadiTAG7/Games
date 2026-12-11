@@ -94,7 +94,6 @@ export function HerdPlayer({ state, emit, socket, toast }: PlayerGameProps) {
 
     const used = new Set<number>(me.used ?? []);
     const bets = Array.from({ length: state.maxBet || 15 }, (_, i) => i + 1);
-    const choices: string[] = state.choices ?? [];
 
     return (
       <View style={styles.wrap}>
@@ -140,22 +139,6 @@ export function HerdPlayer({ state, emit, socket, toast }: PlayerGameProps) {
 
         <Card>
           <Text style={styles.h2}>2. {mode.goal}</Text>
-          {choices.length > 0 && choices.length <= 24 ? (
-            <View style={styles.choicesWrap}>
-              {choices.map((c) => (
-                <Pressable
-                  key={c}
-                  onPress={() => {
-                    haptics.light();
-                    setText(c);
-                  }}
-                  style={[styles.choiceChip, text === c ? styles.choicePicked : null]}
-                >
-                  <Text style={[styles.choiceText, text === c ? { color: COLORS.accentInk } : null]}>{c}</Text>
-                </Pressable>
-              ))}
-            </View>
-          ) : null}
           <TextInput
             style={styles.input}
             value={text}
@@ -315,15 +298,6 @@ const styles = StyleSheet.create({
   betUsed: { opacity: 0.25 },
   betPicked: { backgroundColor: '#4cd964', borderColor: '#4cd964' },
   betText: { fontFamily: FONTS.extraBold, fontSize: 16, color: COLORS.text },
-  choicesWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  choiceChip: {
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: 'rgba(255,255,255,0.09)',
-  },
-  choicePicked: { backgroundColor: '#4cd964' },
-  choiceText: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.text },
   input: {
     backgroundColor: 'rgba(0,0,0,0.3)',
     borderWidth: 1,

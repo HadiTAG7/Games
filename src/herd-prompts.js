@@ -21,14 +21,10 @@ function narrationFields(input) {
 /** Add playable prompts while keeping each narration attached to its question and mode. */
 function addPrompts(section, items) {
   const result = { ...section };
-  const choicesByMode = { ...section.choicesByMode };
   const readingsByMode = { ...section.readingsByMode };
   for (const mode of ['same', 'different']) {
     const added = items.filter((i) => i.mode === mode);
     result[mode] = [...(section[mode] ?? []), ...added.map((i) => i.q)];
-    const withChoices = added.filter((item) => item.choices);
-    if (withChoices.length) choicesByMode[mode] = { ...choicesByMode[mode],
-      ...Object.fromEntries(withChoices.map((item) => [item.q, item.choices])) };
     const readings = added.filter((i) => i.narration || Object.hasOwn(section.readings ?? {}, i.q));
     if (readings.length) {
       readingsByMode[mode] = {
@@ -37,7 +33,6 @@ function addPrompts(section, items) {
       };
     }
   }
-  if (Object.keys(choicesByMode).length) result.choicesByMode = choicesByMode;
   if (Object.keys(readingsByMode).length) result.readingsByMode = readingsByMode;
   return result;
 }

@@ -18,11 +18,11 @@ const { LETTERS_CRAFT_RULE, LETTERS_GUIDE_SECTION, lettersPromptText, analyzeLet
 const { searchMedia } = require('./media');
 
 const NARRATION_RULE = 'When a question depends on a religious narration (رواية or حديث), verify a named source and show the complete Arabic wording of the narration to players before they answer, with its citation. A title, excerpt, paraphrase or list of extracted answers is insufficient. If the complete wording cannot be verified or fit, choose another verified narration that fits in full.';
-const CHOICE_RULE = 'For every Herd question in either mode with a known set of valid answers, send the complete set in choices. Use short selectable labels from the question or passage when possible, respect all exclusions in the prompt, and omit choices for open-ended questions.';
+const HERD_RULE = 'Write short prompts that players answer in their own words. Do not list or suggest possible answers.';
 const INSTRUCTIONS = [
   SEEN_CRAFT_RULE,
   LETTERS_CRAFT_RULE,
-  CHOICE_RULE,
+  HERD_RULE,
   NARRATION_RULE,
   'This server adds question banks to the user\'s account on «ألعاب الشلة» (Alab Al-Shilla), a party-games site for Saudi friend groups.',
   'The tools work straight away in the account that connected this app: do not ask the person to log in or open a link. Before the first change in a conversation, call check_link with no arguments and tell them which account you are saving to. Only if they say that is not their account, call link_account, show them the link_url, wait until they say they have logged in, call check_link with that link_id, then pass that link_id with every bank tool for the rest of the conversation. Call link_account at most once per conversation, and never reuse a link_id from another conversation.',
@@ -46,7 +46,7 @@ ${LETTERS_GUIDE_SECTION}
 ## Rules for every game
 - ${SEEN_CRAFT_RULE}
 - ${LETTERS_CRAFT_RULE}
-- ${CHOICE_RULE}
+- ${HERD_RULE}
 - ${NARRATION_RULE} In Herd use narration and source. In other games include the text and citation in the player-visible prompt when applicable.
 - Arabic, simple Saudi dialect where natural; facts must be correct and answers short (a word or a name).
 - No duplicates inside a bank; questions already in the site's own bank are skipped automatically.
@@ -271,13 +271,13 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
 
   server.registerTool('add_herd_questions', {
     title: 'أضف أسئلة «عقلية القطيع»',
-    description: 'Add prompts to a «عقلية القطيع» bank. mode "same": open prompts where everyone tries to match the majority. mode "different": prompts with a limited set of valid answers where each tries to be the only one with their answer. Include the complete choices array for any prompt with known options in either mode. For both modes, questions based on a hadith require its complete Arabic wording in narration and its citation in source. Ask players to choose from what they have just read.',
+    description: 'Add prompts to a «عقلية القطيع» bank. mode "same": open prompts where everyone tries to match the majority. mode "different": prompts with a limited set of valid answers where each tries to be the only one with their answer. Players type their own answers in both modes. For both modes, questions based on a hadith require its complete Arabic wording in narration and its citation in source. Ask players to choose from what they have just read.',
     inputSchema: {
       ...target,
       questions: z.array(z.object({
         mode: z.enum(['same', 'different']),
         q: z.string().max(200).describe('The short playable question. For a narration, ask players to choose among answers in its text.'),
-        choices: z.array(z.string().trim().min(1).max(MAX_CHOICE_LENGTH)).min(2).max(MAX_CHOICES).optional().describe(CHOICE_RULE),
+        choices: z.array(z.string().trim().min(1).max(MAX_CHOICE_LENGTH)).min(2).max(MAX_CHOICES).optional().describe("Legacy metadata for existing banks. Omit for new prompts."),
         narration: z.string().trim().min(1).max(MAX_NARRATION).optional().describe('Complete verbatim Arabic text from the cited source, shown before the question. Required for narration-based prompts.'),
         source: z.string().trim().min(1).max(MAX_SOURCE).optional().describe('Citation for narration, including book and a hadith number, chapter or page when available.'),
       })).min(1).max(banks.LIMITS.perCall),

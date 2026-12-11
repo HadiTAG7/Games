@@ -2122,16 +2122,6 @@ button.ff-slot:hover { border-color: var(--accent); }
 .sc-demo { width: 100%; max-width: 440px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .sc-demo .os-card { min-height: 220px; pointer-events: none; }
 
-.herd-choices { display: flex; flex-wrap: wrap; gap: .5rem; }
-.herd-choice {
-  font: inherit; color: var(--accent); background: transparent; cursor: pointer;
-  border: 1px solid currentColor; border-radius: .45em; padding: .26em .55em;
-}
-.question .herd-choice, .herd-reading .herd-choice {
-  padding: 0 .12em; border: 0; text-decoration: underline dotted; text-underline-offset: .18em;
-}
-.herd-choice[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-.herd-choice:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 /* ---------- «عدّدها» ---------- */
 .game-tile[data-theme="top10"] b, body[data-theme="top10"] .landing-intro h1 { view-transition-name: title-top10; }

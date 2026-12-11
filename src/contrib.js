@@ -128,7 +128,6 @@ const SPECS = {
       { key: 'mode', label: 'الطور', type: 'select',
         options: [{ value: 'same', label: 'مع القطيع (جواب الأغلبية)' }, { value: 'different', label: 'عكس القطيع (جواب ينفرد فيه)' }] },
       { key: 'q', label: 'السؤال', type: 'textarea', max: custom.MAX_QUESTION, placeholder: 'مثال: اذكر لون من ألوان قوس قزح' },
-      { key: 'choices', label: 'إذا كانت الخيارات محددة، اكتب كل خيار في سطر', type: 'textarea' },
       { key: 'narration', label: 'نص الرواية كامل (للأسئلة المبنية على رواية)', type: 'textarea', max: MAX_NARRATION },
       { key: 'source', label: 'مصدر الرواية', type: 'text', max: MAX_SOURCE },
     ],

@@ -84,7 +84,6 @@ function baseView(room) {
     isLastRound: phase !== 'lobby' && game.isLastRound(),
     question: round?.question ?? null,
     reading: round?.reading ?? null,
-    choices: round?.choices ?? [],
     practice: Boolean(round?.practice),
     category: categoryOf(room, round),
     endsAt: round?.endsAt ?? null,

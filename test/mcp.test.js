@@ -609,7 +609,7 @@ test('MCP narration questions retain the full text and citation on both Herd scr
     assert.ok((await phone.emitWithAck('player:join', { code, name: 'لاعب ' + i })).ok);
   }
   assert.ok((await host.emitWithAck('host:banks', { ids: [bank_id] })).ok);
-  for (const { mode, narration, source, choices } of passages) {
+  for (const { mode, narration, source } of passages) {
     assert.ok((await host.emitWithAck('host:settings', {
       mode, subcategories: [`bank-${bank_id}-all`], timer: 0,
     })).ok);
@@ -632,7 +632,7 @@ test('MCP narration questions retain the full text and citation on both Herd scr
     assert.deepEqual(hostState.reading, { text: narration, source });
     const playerState = await atQuestion;
     assert.deepEqual(playerState.reading, hostState.reading);
-    assert.deepEqual(playerState.choices, choices);
+    assert.equal(playerState.choices, undefined);
     assert.ok((await host.emitWithAck('host:restart', {})).ok);
   }
 });
