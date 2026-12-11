@@ -665,7 +665,7 @@ test('free market publication, borrowing in a room, and withdrawal', async (t) =
   assert.equal((await reader.post(publication, { published: true })).status, 400);
   assert.equal((await owner.post(publication, { published: true })).status, 200);
   const listing = (await guest.get(catalog)).json.banks[0];
-  assert.deepEqual(listing, { id, game: 'letters', name: 'اختبار المتجر', author: 'market_owner', count: 1, owned: false, saved: false });
+  assert.deepEqual(listing, { id, game: 'letters', category: 'عام', name: 'اختبار المتجر', author: 'market_owner', count: 1, owned: false, saved: false });
   assert.deepEqual((await guest.get(catalog + '&game=herd')).json.banks, []);
   assert.equal((await guest.post(save, { saved: true })).status, 401);
   for (const res of await Promise.all([reader.post(save, { saved: true }), reader.post(save, { saved: true })])) {
@@ -673,6 +673,25 @@ test('free market publication, borrowing in a room, and withdrawal', async (t) =
   }
   assert.deepEqual((await reader.get('/api/account/banks')).json.saved.map(b => b.id), [id]);
   assert.ok((await reader.get(catalog)).json.banks[0].saved);
+  const categoriesPath = '/api/account/market/categories';
+  assert.equal((await guest.post(categoriesPath, { name: 'الأفلام' })).status, 401);
+  assert.equal((await reader.post(categoriesPath, { name: ' ' })).status, 400);
+  const [first, second] = await Promise.all(['كأس   آسيا', ' كأس آسيا '].map(name => reader.post(categoriesPath, { name })));
+  assert.equal(first.json.name, 'كأس آسيا');
+  assert.equal(second.json.name, first.json.name);
+  const categories = (await guest.get(catalog)).json.categories;
+  assert.equal(categories.filter(name => name === first.json.name).length, 1);
+  assert.ok(categories.includes('رياضة'));
+  assert.equal((await reader.post(publication, { published: true, category: 'رياضة' })).status, 400);
+  await owner.post(publication, { published: true, category: first.json.name });
+  const byCategory = catalog + '&category=' + encodeURIComponent(first.json.name);
+  assert.equal((await reader.get(byCategory + '&game=letters')).json.banks[0].saved, true);
+  assert.deepEqual((await reader.get(byCategory + '&game=herd')).json.banks, []);
+  await owner.post(publication, { published: true, category: 'قصص محلية' });
+  await owner.post(publication, { published: true });
+  assert.deepEqual((await guest.get(byCategory)).json.banks, []);
+  assert.equal((await owner.get('/api/account/banks')).json.banks[0].category, 'قصص محلية');
+
   assert.equal((await reader.post(`/api/account/banks/${id}/remove`, { ids: [1] })).status, 400);
 
   const host = io(base, { extraHeaders: { cookie: reader.cookie }, reconnection: false, ackTimeout: 3000 });

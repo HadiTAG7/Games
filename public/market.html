@@ -22,8 +22,15 @@
   <form class="market-filters" id="filters">
     <label class="field"><span>ابحث باسم البنك أو صاحبه</span><input id="search" type="search" maxlength="100"></label>
     <label class="field"><span>اللعبة</span><select id="game"><option value="">كل الألعاب</option></select></label>
+    <label class="field"><span>التصنيف</span><select id="category"><option value="">كل التصنيفات</option></select></label>
     <button class="btn" type="submit">بحث</button>
   </form>
+  <details class="rules"><summary>أضف تصنيف</summary>
+    <form id="new-category" class="market-filters">
+      <label class="field"><span>اسم التصنيف الجديد</span><input id="category-name" type="text" maxlength="40" required></label>
+      <button class="btn" type="submit">أضف التصنيف</button>
+    </form>
+  </details>
   <p id="notice" class="muted" role="status">جاري تحميل البنوك…</p>
   <section id="list" class="market-grid" aria-label="البنوك المتاحة"></section>
   <button id="more" class="btn" type="button" hidden>عرض المزيد</button>

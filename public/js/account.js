@@ -278,6 +278,34 @@ async function bankDetails(bank, box) {
   );
 }
 
+function publicationControls(bank) {
+  const categories = data.categories ?? ['عام'];
+  const custom = h('input', { type: 'text', maxlength: 40, placeholder: 'اسم التصنيف الجديد', hidden: true });
+  const select = h('select', { 'aria-label': 'تصنيف البنك', onchange: () => {
+    custom.hidden = select.value !== '';
+    if (!custom.hidden) custom.focus();
+  } }, categories.map((name) => h('option', { value: name, selected: name === bank.category }, name)),
+  h('option', { value: '' }, '+ تصنيف جديد'));
+  const change = async (event, published) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await api(`/banks/${bank.id}/publication`, {
+        published, ...(published ? { category: select.value || custom.value.trim() } : {}),
+      });
+      toast(published ? 'انحفظ البنك في تصنيف المتجر' : 'سحبت البنك من المتجر', 'ok');
+      await refresh();
+    } catch (err) { button.disabled = false; toast(err.message); }
+  };
+  return h('details', { class: 'rules' },
+    h('summary', {}, bank.published ? `منشور في «${bank.category}»` : 'انشر مجانًا في المتجر'),
+    h('label', { class: 'field' }, h('span', {}, 'تصنيف البنك'), select),
+    custom,
+    h('button', { type: 'button', class: 'btn small primary', disabled: !bank.playable,
+      onclick: (event) => change(event, true) }, bank.published ? 'احفظ التصنيف' : 'انشر البنك'),
+    bank.published ? h('button', { type: 'button', class: 'btn small', onclick: (event) => change(event, false) }, 'اسحب من المتجر') : null);
+}
+
 function bankRow(bank) {
   const game = data.games.find((g) => g.id === bank.game);
   const details = h('div', { class: 'bank-details' });
@@ -290,15 +318,7 @@ function bankRow(bank) {
     h('div', { class: 'review-actions' },
       h('button', { type: 'button', class: 'btn small', onclick: () => { if (open.has(bank.id)) open.delete(bank.id); else open.add(bank.id); render(); } },
         open.has(bank.id) ? 'إخفاء' : 'عرض'),
-      h('button', { type: 'button', class: 'btn small', disabled: !bank.playable && !bank.published, onclick: async (event) => {
-        const button = event.currentTarget;
-        button.disabled = true;
-        try {
-          await api(`/banks/${bank.id}/publication`, { published: !bank.published });
-          toast(bank.published ? 'سحبت البنك من المتجر' : 'نُشر البنك باسمك في المتجر', 'ok');
-          await refresh();
-        } catch (err) { button.disabled = false; toast(err.message); }
-      } }, bank.published ? 'اسحب من المتجر' : 'انشر مجانًا في المتجر'),
+      publicationControls(bank),
       !['time', 'auction', 'fazaa', 'dallal'].includes(bank.game) ? h('button', { type: 'button', class: 'btn small', onclick: () => share(bank) }, icon('send'), ' أرسله للكل') : null,
       h('button', {
         type: 'button',

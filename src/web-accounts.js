@@ -8,6 +8,7 @@ const express = require('express');
 const { GameError } = require('./errors');
 const { hashPassword, checkPassword, sha256, token, USERNAME, MIN_PASSWORD } = require('./accounts');
 const banks = require('./banks');
+const { GENERAL, categoryList, categoryFor } = require('./market-categories');
 const groups = require('./groups');
 const { limiter } = require('./limits');
 const { NEW } = require('./contrib');
@@ -145,13 +146,20 @@ function accountRouter({ accountsReady, content, community, games = () => [] }) 
     const before = Number(req.query.before ?? 2147483647);
     if (!Number.isSafeInteger(before) || before < 1 || before > 2147483647) return res.status(400).json({ error: 'صفحة غير صالحة' });
     const list = await accounts.marketBanks(account?.id ?? null, {
+      category: String(req.query.category ?? '').trim() || null,
       before, limit: 25, game: String(req.query.game ?? '') || null, search: String(req.query.q ?? '').trim().slice(0, 100),
     });
     const page = list.slice(0, 24);
     res.set('Cache-Control', 'private, no-store').json({
+      categories: await categoryList(accounts),
       loggedIn: Boolean(account), banks: page, next: list.length > page.length ? page.at(-1).id : null,
       games: Object.entries(banks.GAMES).map(([id, g]) => ({ id, name: g.name, unit: g.unit })),
     });
+  }));
+
+  router.post('/market/categories', mine(async (req, res) => {
+    const name = await categoryFor(accounts, req.body?.name);
+    res.json({ name });
   }));
 
   router.post('/market/:id/save', mine(async (req, res, account) => {
@@ -165,14 +173,15 @@ function accountRouter({ accountsReady, content, community, games = () => [] }) 
   router.post('/banks/:id/publication', mine(async (req, res, account) => {
     const published = req.body?.published;
     if (typeof published !== 'boolean') return res.status(400).json({ error: 'حدّد حالة النشر' });
-    await banks.setPublished(accounts, account.id, req.params.id, published);
+    await banks.setPublished(accounts, account.id, req.params.id, published, req.body?.category);
     res.json({ published });
   }));
 
   router.get('/banks', mine(async (req, res, account) => {
     const list = await accounts.listBanks(account.id);
     res.json({
-      banks: list.map((b) => ({ ...banks.summary(b), published: Boolean(b.published) })),
+      categories: await categoryList(accounts),
+      banks: list.map((b) => ({ ...banks.summary(b), category: b.category ?? GENERAL, published: Boolean(b.published) })),
       saved: (await accounts.savedBankList(account.id)).map(banks.summary),
       games: Object.entries(banks.GAMES).map(([id, g]) => ({ id, name: g.name, emoji: g.emoji, unit: g.unit, paste: g.paste, prompt: banks.pastePrompt(id) })),
       limits: banks.LIMITS,

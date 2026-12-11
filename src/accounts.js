@@ -8,6 +8,7 @@
 // Without it, a JSON file and a folder of pictures stand in: fine on your
 // own computer, but Render wipes them on every deploy.
 
+const { GENERAL } = require('./market-categories');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -63,6 +64,7 @@ class FileAccounts {
     this.d.groupPlays ??= [];
     this.d.groupMembers ??= [];
     this.d.groupScores ??= [];
+    this.d.marketCategories ??= [];
     this.d.savedBanks ??= [];
     this.d.links ??= []; // MCP conversations linked to an account (from before they existed)
     this.d.audio ??= []; // bank audio clips (from before audio questions existed)
@@ -240,8 +242,21 @@ class FileAccounts {
     this.save();
   }
 
-  async setPublished(id, published) {
+  async ensureMarketCategory(key, name) {
+    const found = this.d.marketCategories.find((c) => c.key === key);
+    if (found) return found.name;
+    this.d.marketCategories.push({ key, name });
+    this.save();
+    return name;
+  }
+
+  async customMarketCategories() {
+    return this.d.marketCategories.map((c) => c.name);
+  }
+
+  async setPublished(id, published, category) {
     const bank = this.d.banks.find((b) => b.id === id);
+    bank.category = published ? category ?? bank.category ?? GENERAL : null;
     bank.published = published;
     if (!published) this.d.savedBanks = this.d.savedBanks.filter((s) => s.bankId !== id);
     this.save();
@@ -263,14 +278,15 @@ class FileAccounts {
     return this.d.banks.filter((b) => ids.has(b.id) && b.published && (!game || b.game === game)).map((b) => structuredClone(b));
   }
 
-  async marketBanks(accountId, { game, search, before, limit }) {
+  async marketBanks(accountId, { game, search, before, limit, category = null }) {
     const saved = new Set(this.d.savedBanks.filter((s) => s.accountId === accountId).map((s) => s.bankId));
     const names = new Map(this.d.accounts.map((a) => [a.id, a.username]));
     return this.d.banks.filter((b) => b.published && b.id < before && (!game || b.game === game)
+      && (!category || (b.category ?? GENERAL) === category)
       && [b.name, names.get(b.accountId)].some((s) => s.toLowerCase().includes(search.toLowerCase())))
       .sort((a, b) => b.id - a.id).slice(0, limit).map((b) => ({
         id: b.id, name: b.name, game: b.game, count: b.items.length, author: names.get(b.accountId),
-        owned: b.accountId === accountId, saved: saved.has(b.id),
+        category: b.category ?? GENERAL, owned: b.accountId === accountId, saved: saved.has(b.id),
       }));
   }
 
@@ -544,6 +560,12 @@ CREATE TABLE IF NOT EXISTS banks (
 CREATE TABLE IF NOT EXISTS bank_listings (
   bank_id INTEGER PRIMARY KEY REFERENCES banks(id) ON DELETE CASCADE
 );
+CREATE TABLE IF NOT EXISTS market_categories (
+  category_key TEXT PRIMARY KEY,
+  name TEXT NOT NULL
+);
+ALTER TABLE bank_listings ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT '${GENERAL}';
+CREATE INDEX IF NOT EXISTS bank_listings_category ON bank_listings(category, bank_id);
 CREATE TABLE IF NOT EXISTS saved_banks (
   account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
   bank_id INTEGER NOT NULL REFERENCES bank_listings(bank_id) ON DELETE CASCADE,
@@ -619,7 +641,7 @@ const groupRow = (r) => ({
 const GROUP_SELECT = 'SELECT g.*, a.username AS owner_name FROM play_groups g JOIN accounts a ON a.id = g.account_id';
 
 const bankRow = (r) => ({
-  published: Boolean(r.published), id: r.id, accountId: r.account_id, game: r.game, name: r.name, emoji: r.emoji, items: r.items, nextItem: r.next_item,
+  category: r.category, published: Boolean(r.published), id: r.id, accountId: r.account_id, game: r.game, name: r.name, emoji: r.emoji, items: r.items, nextItem: r.next_item,
   createdAt: new Date(r.created_at).toISOString(), updatedAt: new Date(r.updated_at).toISOString(),
 });
 
@@ -804,8 +826,20 @@ class PgAccounts {
     await this.q('DELETE FROM mcp_links WHERE account_id = $1', [accountId]);
   }
 
-  async setPublished(id, published) {
-    if (published) await this.q('INSERT INTO bank_listings (bank_id) VALUES ($1) ON CONFLICT DO NOTHING', [id]);
+  async ensureMarketCategory(key, name) {
+    const { rows } = await this.q(`INSERT INTO market_categories(category_key, name) VALUES ($1, $2)
+      ON CONFLICT (category_key) DO UPDATE SET category_key = EXCLUDED.category_key RETURNING name`, [key, name]);
+    return rows[0].name;
+  }
+
+  async customMarketCategories() {
+    const { rows } = await this.q('SELECT name FROM market_categories');
+    return rows.map((r) => r.name);
+  }
+
+  async setPublished(id, published, category) {
+    if (published) await this.q(`INSERT INTO bank_listings (bank_id, category) VALUES ($1, COALESCE($2, $3))
+      ON CONFLICT (bank_id) DO UPDATE SET category = COALESCE($2, bank_listings.category)`, [id, category ?? null, GENERAL]);
     else await this.q('DELETE FROM bank_listings WHERE bank_id = $1', [id]);
   }
 
@@ -829,19 +863,20 @@ class PgAccounts {
     return rows.map(bankRow);
   }
 
-  async marketBanks(accountId, { game, search, before, limit }) {
-    const { rows } = await this.q(`SELECT b.id, b.game, b.name, jsonb_array_length(b.items) AS count, a.username AS author,
+  async marketBanks(accountId, { game, search, before, limit, category = null }) {
+    const { rows } = await this.q(`SELECT b.id, b.game, b.name, l.category, jsonb_array_length(b.items) AS count, a.username AS author,
       COALESCE(b.account_id = $1, false) AS owned, s.bank_id IS NOT NULL AS saved
       FROM bank_listings l JOIN banks b ON b.id = l.bank_id JOIN accounts a ON a.id = b.account_id
       LEFT JOIN saved_banks s ON s.bank_id = l.bank_id AND s.account_id = $1
       WHERE b.id < $2 AND ($3::text IS NULL OR b.game = $3)
       AND (strpos(lower(b.name), lower($4)) > 0 OR strpos(lower(a.username), lower($4)) > 0)
-      ORDER BY b.id DESC LIMIT $5`, [accountId, before, game, search, limit]);
+      AND ($6::text IS NULL OR l.category = $6)
+      ORDER BY b.id DESC LIMIT $5`, [accountId, before, game, search, limit, category]);
     return rows;
   }
 
   async listBanks(accountId, game = null) {
-    const { rows } = await this.q(`SELECT b.*, l.bank_id IS NOT NULL AS published FROM banks b
+    const { rows } = await this.q(`SELECT b.*, l.category, l.bank_id IS NOT NULL AS published FROM banks b
       LEFT JOIN bank_listings l ON l.bank_id = b.id WHERE b.account_id = $1 AND ($2::text IS NULL OR b.game = $2)
       ORDER BY b.id`, [accountId, game]);
     return rows.map(bankRow);

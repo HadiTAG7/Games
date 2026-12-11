@@ -7,7 +7,7 @@ import { apiRequest } from '../lib/api';
 import { haptics } from '../lib/haptics';
 import { AccountInfo } from '../types';
 
-type MarketBank = { id: number; name: string; author: string; game: string; count: number; owned: boolean; saved: boolean };
+type MarketBank = { id: number; name: string; author: string; category: string; game: string; count: number; owned: boolean; saved: boolean };
 
 export function AccountScreen({
   serverUrl,
@@ -21,6 +21,11 @@ export function AccountScreen({
   const [loading, setLoading] = useState(true);
   const [me, setMe] = useState<AccountInfo | null>(null);
   const [banks, setBanks] = useState<any[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
+  const [filter, setFilter] = useState('');
+  const [editingBank, setEditingBank] = useState<number | null>(null);
+  const [categoryName, setCategoryName] = useState('');
+  const [newCategory, setNewCategory] = useState('');
   const [market, setMarket] = useState<{ banks: MarketBank[]; next: number | null } | null>(null);
   const [saved, setSaved] = useState<{ id: number; name: string }[]>([]);
   const [groups, setGroups] = useState<any[]>([]);
@@ -38,10 +43,11 @@ export function AccountScreen({
       setMe(res.account);
       if (res.account) {
         const [b, g] = await Promise.all([
-          apiRequest<{ banks: any[]; saved?: { id: number; name: string }[] }>(serverUrl, '/api/account/banks'),
+          apiRequest<{ banks: any[]; categories?: string[]; saved?: { id: number; name: string }[] }>(serverUrl, '/api/account/banks'),
           apiRequest<{ groups: any[] }>(serverUrl, '/api/account/groups'),
         ]);
         setBanks(b.banks ?? []);
+        setCategories(b.categories ?? []);
         setSaved(b.saved ?? []);
         setGroups(g.groups ?? []);
       }
@@ -82,22 +88,35 @@ export function AccountScreen({
     toast('تم تسجيل الخروج', 'ok');
   };
 
-  const loadMarket = async (before?: number) => {
+  const loadMarket = async (before?: number, category = filter) => {
     setBusy(true);
     try {
-      const page = await apiRequest<{ banks: MarketBank[]; next: number | null }>(serverUrl,
-        '/api/account/market' + (before ? `?before=${before}` : ''));
+      const page = await apiRequest<{ banks: MarketBank[]; next: number | null; categories: string[] }>(serverUrl,
+         `/api/account/market?category=${encodeURIComponent(category)}` + (before ? `&before=${before}` : ''));
+      setCategories(page.categories ?? []);
+      setFilter(category);
       setMarket((current) => ({ ...page, banks: before ? [...(current?.banks ?? []), ...page.banks] : page.banks }));
     } catch (err: any) { toast(err.message); }
     finally { setBusy(false); }
   };
 
-  const updateMarket = async (path: string, body: { saved: boolean } | { published: boolean }) => {
+  const updateMarket = async (path: string, body: { saved: boolean } | { published: boolean; category?: string }) => {
     setBusy(true);
     try {
       await apiRequest(serverUrl, '/api/account/' + path, body);
+      setEditingBank(null);
       await load();
       if (market) await loadMarket();
+    } catch (err: any) { toast(err.message); }
+    finally { setBusy(false); }
+  };
+
+  const addCategory = async () => {
+    setBusy(true);
+    try {
+      const { name } = await apiRequest<{ name: string }>(serverUrl, '/api/account/market/categories', { name: newCategory });
+      setNewCategory('');
+      await loadMarket(undefined, name);
     } catch (err: any) { toast(err.message); }
     finally { setBusy(false); }
   };
@@ -203,8 +222,19 @@ export function AccountScreen({
                     <View style={{ flex: 1 }}>
                       <Text style={styles.rowTitle}>{b.name}</Text>
                       <Button size="sm" variant="ghost" disabled={busy || !b.playable}
-                        title={b.published ? 'اسحب من المتجر' : 'انشر مجانًا في المتجر'}
-                        onPress={() => updateMarket(`banks/${b.id}/publication`, { published: !b.published })} />
+                        title={b.published ? `تصنيف البنك · ${b.category ?? 'عام'}` : 'انشر مجانًا في المتجر'}
+                        onPress={() => { setEditingBank(editingBank === b.id ? null : b.id); setCategoryName(b.category ?? 'عام'); }} />
+                      {editingBank === b.id ? <View>
+                        <Text style={styles.label}>اختر تصنيف أو اكتب اسم جديد</Text>
+                        <ScrollView horizontal keyboardShouldPersistTaps="handled">
+                          {categories.map((name) => <Button key={name} size="sm" title={name} onPress={() => setCategoryName(name)} />)}
+                        </ScrollView>
+                        <TextInput accessibilityLabel="تصنيف البنك" style={styles.input} value={categoryName} maxLength={40} onChangeText={setCategoryName} />
+                        <Button size="sm" title={b.published ? 'احفظ التصنيف' : 'انشر البنك'} disabled={busy || !categoryName.trim()}
+                          onPress={() => updateMarket(`banks/${b.id}/publication`, { published: true, category: categoryName })} />
+                        {b.published ? <Button size="sm" title="اسحب من المتجر" disabled={busy}
+                          onPress={() => updateMarket(`banks/${b.id}/publication`, { published: false })} /> : null}
+                      </View> : null}
                     </View>
                     <Pill text={`${b.count} · ${b.playable ? 'جاهز' : 'ناقص'}`} color={b.playable ? COLORS.good : COLORS.muted} />
                   </View>
@@ -223,16 +253,25 @@ export function AccountScreen({
               </View>)}
               <Button size="sm" disabled={busy} title={market ? 'أغلق المتجر' : 'تصفّح البنوك المجانية'}
                 onPress={() => market ? setMarket(null) : loadMarket()} />
+              {market ? <View>
+                <ScrollView horizontal keyboardShouldPersistTaps="handled">
+                  {['', ...categories].map((name) => <Button key={name} size="sm" variant={name === filter ? 'primary' : 'ghost'}
+                    title={name || 'كل التصنيفات'} disabled={busy} onPress={() => loadMarket(undefined, name)} />)}
+                </ScrollView>
+                <TextInput style={styles.input} accessibilityLabel="اسم التصنيف الجديد" placeholder="اسم التصنيف الجديد"
+                  value={newCategory} maxLength={40} onChangeText={setNewCategory} />
+                <Button size="sm" title="أضف تصنيف" disabled={busy || !newCategory.trim()} onPress={addCategory} />
+              </View> : null}
               {market?.banks.map((b) => <View key={b.id} style={styles.listRow}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.rowTitle}>{b.name}</Text>
-                  <Text style={styles.muted}>إعداد {b.author} · {b.count}</Text>
+                  <Text style={styles.muted}>{b.category} · إعداد {b.author} · {b.count}</Text>
                 </View>
                 <Button size="sm" disabled={busy || b.owned || b.saved}
                   title={b.owned ? 'من إعدادك' : b.saved ? 'في مكتبتك' : 'أضف لمكتبتي'}
                   onPress={() => updateMarket(`market/${b.id}/save`, { saved: true })} />
               </View>)}
-              {market && !market.banks.length ? <Text style={styles.muted}>ما نُشر أي بنك للحين.</Text> : null}
+              {market && !market.banks.length ? <Text style={styles.muted}>{filter ? 'ما نُشر أي بنك بهالتصنيف للحين.' : 'ما نُشر أي بنك للحين.'}</Text> : null}
               {market?.next ? <Button size="sm" title="عرض المزيد" disabled={busy} onPress={() => loadMarket(market.next!)} /> : null}
             </Card>
 

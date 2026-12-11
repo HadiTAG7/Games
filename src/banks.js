@@ -285,6 +285,8 @@ const GAMES = {
   },
 };
 
+const { categoryFor } = require('./market-categories');
+
 const perDay = limiter(LIMITS.perDay, 24 * 60 * 60 * 1000);
 
 /** A bank as the account page and the AI see it. */
@@ -485,11 +487,12 @@ function deleteBank(store, accountId, bankId) {
   });
 }
 
-async function setPublished(store, accountId, bankId, published) {
+async function setPublished(store, accountId, bankId, published, category) {
   return store.withBankWrite(accountId, async (tx) => {
     const bank = await ownedBank(tx, accountId, bankId);
     if (published && !GAMES[bank.game].playable(bank.items)) throw new GameError('كمّل البنك لين يصير جاهز للعب');
-    await tx.setPublished(bank.id, published);
+    const name = published && category !== undefined ? await categoryFor(tx, category) : undefined;
+    await tx.setPublished(bank.id, published, name);
   });
 }
 
