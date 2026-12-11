@@ -314,3 +314,127 @@ test('large Dallal races offer one team per two connected players up to room cap
   assert.deepEqual(game.race.teams.map(t => t.members.length), [3, 2, 2, 2, 2]);
   game.dispose();
 });
+
+test('mixed bank validates all written puzzles and every pictured piece', async () => {
+  const path = require('node:path');
+  const fs = require('node:fs');
+  const sharp = require('sharp');
+  const written = require('../data/dallal-challenges.json');
+  const sets = require('../data/dallal-sets.json');
+  assert.equal(Object.keys(written).length, 5);
+  for (const category of Object.values(written)) {
+    assert.equal(category.length, 10);
+    for (const q of category) {
+      assert.ok(q.prompt);
+      assert.equal(new Set(q.clues).size, 2);
+      assert.equal(new Set(q.answers).size, 4);
+    }
+  }
+  assert.equal(sets.length, 30);
+  const imagePaths = sets.flatMap(set => {
+    assert.equal(new Set(set.pieces.map(p => p.name)).size, 4);
+    return set.pieces.map(p => p.image);
+  });
+  assert.equal(new Set(imagePaths).size, 120);
+  for (const image of imagePaths) {
+    const file = path.join(__dirname, '../public', image);
+    assert.ok(fs.existsSync(file));
+    const { width, height, format } = await sharp(file).metadata();
+    assert.deepEqual([width, height, format], [224, 224, 'webp']);
+  }
+});
+
+test('mixed races deal five shared categories, keep cards private and freeze wrong answers', () => {
+  const room = roomWith(4);
+  const { game } = room;
+  let now = 1000;
+  game.now = () => now;
+  game.updateSettings({ mode: 'race', setSource: 'challenges' });
+  game.start();
+  const [a, b] = game.race.teams;
+  const categories = new Set(game.race.puzzles.map(q => q.title));
+  assert.equal(categories.size, 5);
+  for (const name of ['رياضيات', 'أنماط', 'صور']) assert.ok(categories.has(name));
+  const play = (team, action, fields, member = team.members[0]) => game.playerAction(member, action, { step: team.revision, ...fields });
+  const confirm = team => team.members.forEach(member => play(team, 'agree', { agree: true }, member));
+  assert.throws(() => play(a, 'agree', { agree: true }));
+  assert.throws(() => play(a, 'move', { id: 'red', direction: 1 }));
+  assert.throws(() => play(a, 'pick', { id: 'invalid' }));
+  play(a, 'pick', { id: a.board.order.find(id => id !== a.board.solution[0]) });
+  assert.equal(b.board.selected, null);
+  confirm(a);
+  play(a, 'submit');
+  assert.equal(a.lockedUntil, now + 30000);
+  const locked = views.playerView(room, a.members[0]);
+  assert.equal(locked.round, null);
+  assert.equal(locked.me.clueImages, undefined);
+  assert.deepEqual(locked.me.clues, []);
+  assert.throws(() => play(a, 'pick', { id: a.board.solution[0] }));
+  for (let n = 0; n < 5; n++) {
+    const r = b.board;
+    for (const id of b.members) {
+      const phone = views.playerView(room, id);
+      assert.equal(phone.round.solution, undefined);
+      assert.equal(phone.me.clues.length, 1);
+      assert.equal(phone.round.prompt, r.prompt);
+      assert.equal(phone.round.selected, null);
+      assert.deepEqual(phone.me.clueImages, r.hands.get(id)[0].images ?? []);
+    }
+    if (r.title === 'صور') {
+      const [first, second] = b.members.map(id => views.playerView(room, id).me.clueImages.map(p => p.name));
+      const wanted = r.pieces.filter(p => r.prompt.includes('الغايبة') ? !first.includes(p.name) && !second.includes(p.name)
+        : r.prompt.includes('وحدها') ? first.includes(p.name) && !second.includes(p.name) : first.includes(p.name) && second.includes(p.name));
+      assert.deepEqual(wanted.map(p => p.id), r.solution);
+    }
+    play(b, 'pick', { id: r.order.find(id => id !== r.solution[0]) });
+    confirm(b);
+    play(b, 'pick', { id: r.solution[0] });
+    assert.equal(r.agreed.size, 0);
+    confirm(b);
+    play(b, 'submit');
+    if (!n) {
+      now += 30000;
+      assert.equal(views.playerView(room, a.members[0]).round.prompt, r.prompt);
+      assert.equal(a.solved, 0);
+      play(a, 'pick', { id: a.board.solution[0] });
+    }
+  }
+  assert.equal(views.hostView(room).race.winner, b.name);
+});
+
+test('coop reveals the answer after consent and still accepts picture and personal banks', () => {
+  const room = roomWith(2);
+  const { game } = room;
+  game.updateSettings({ setSource: 'challenges' });
+  game.start();
+  const host = views.hostView(room);
+  assert.ok(host.round.prompt);
+  assert.equal(host.round.solution, undefined);
+  assert.equal(host.round.clues, undefined);
+  game.hostAction('pick', { step: game.step, id: game.round.solution[0] });
+  assert.throws(() => game.hostAction('submit', { step: game.step }));
+  agreeAll(game);
+  game.hostAction('submit', { step: game.step });
+  const result = views.hostView(room).round;
+  assert.equal(result.won, true);
+  assert.equal(result.solution[0].id, result.selected);
+  game.restart();
+  game.updateSettings({ setSource: 'pictures', rounds: 5 });
+  game.start();
+  const titles = new Set();
+  while (game.phase !== 'final') {
+    titles.add(game.round.title);
+    assert.ok(views.playerView(room, room.ids[0]).round.order.every(p => p.image));
+    assert.throws(() => game.hostAction('pick', { id: 'red', step: game.step }));
+    agreeAll(game);
+    game.hostAction('submit', { step: game.step });
+    game.next();
+  }
+  assert.equal(titles.size, 5);
+  game.restart();
+  game.updateSettings({ setSource: 'challenges' });
+  game.setBanks([{ sets: [['A', 'B', 'C', 'D']] }]);
+  game.start();
+  assert.equal(game.round.prompt, undefined);
+  assert.deepEqual(game.round.pieces.map(p => p.name), ['A', 'B', 'C', 'D']);
+});

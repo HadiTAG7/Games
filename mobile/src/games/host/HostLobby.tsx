@@ -179,6 +179,13 @@ export function HostLobby({ state, info, act, serverUrl }: HostGameProps) {
         <Text style={styles.h2}>إعدادات {meta?.name ?? ''}</Text>
 
         {state.gameType === 'dallal' && <View style={styles.settingBlock}>
+          {state.myBanks?.list?.some((b: { on: boolean }) => b.on)
+            ? <Text style={styles.label}>تلعبون بالأطقم من بنوككم المختارة.</Text>
+            : <><Text style={styles.label}>بنك الألغاز</Text>
+              <View style={styles.chipsWrap}>{['classic', 'pictures', 'challenges'].map(source => <Button key={source} size="sm"
+                title={source === 'classic' ? 'الدلال الكلاسيكية' : source === 'pictures' ? 'ترتيب الصور · ٣٠ طقمًا' : 'التحدي الشامل · ٨٠ لغزًا'}
+                variant={state.settings.setSource === source ? 'primary' : 'default'}
+                onPress={() => act('host:settings', { setSource: source })} />)}</View></>}
           <Text style={styles.label}>طريقة اللعب</Text>
           <View style={styles.chipsWrap}>
             {['coop', 'race'].map(mode => <Button key={mode} title={mode === 'race' ? 'سباق الفرق' : 'تعاون الشلة'} size="sm"

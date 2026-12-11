@@ -3,6 +3,15 @@
 const { MIN_PLAYERS, RACE_LENGTH, ROUNDS, describeClue } = require('./dallal');
 
 
+function questionFields(r) {
+  return r.prompt ? { prompt: r.prompt, selected: r.selected } : {};
+}
+
+function privateClues(r, id) {
+  const hand = r.hands.get(id) ?? [];
+  return { clues: hand.map(c => describeClue(c, r.pieces)), clueImages: hand.flatMap(c => c.images ?? []) };
+}
+
 function raceView(room) {
   const { game } = room;
   const { race } = game;
@@ -35,14 +44,14 @@ function hostView(room) {
     solved: game.solved,
     completed: game.completed,
     round: r && {
-      number: game.roundNumber,
+      ...questionFields(r), title: r.title, number: game.roundNumber,
       total: game.settings.rounds,
       order: pieces(r.order),
       activeCount: r.active.length,
       agreedCount: r.agreed.size,
       canSubmit: game.canSubmit(),
       paused: r.active.length < MIN_PLAYERS,
-      ...(game.phase === 'reveal' && { won: r.won, solution: pieces(r.solution), clues: r.clues.map(clue => describeClue(clue, r.pieces)) }),
+      ...(game.phase === 'reveal' && { won: r.won, solution: pieces(r.solution), clues: r.clues.map(clue => clue.images ? `${clue.text}: ${clue.images.map(p => p.name).join('، ')}` : describeClue(clue, r.pieces)) }),
     },
   };
 }
@@ -56,11 +65,11 @@ function playerView(room, id) {
     const me = { id, name: room.nameOf(id), score: game.players.get(id) ?? 0, team: team?.name, lockedUntil, clues: [], agreed: false };
     if (game.phase !== 'race' || !team || lockedUntil || !team.board.hands.has(id)) return { ...view, me };
     const r = team.board;
-    me.clues = r.hands.get(id).map(c => describeClue(c, r.pieces));
+    Object.assign(me, privateClues(r, id));
     me.agreed = r.agreed.has(id);
     const paused = r.active.length < MIN_PLAYERS;
     return { ...view, step: team.revision, roundNumber: team.solved + 1, me, round: {
-      number: team.solved + 1, total: RACE_LENGTH, paused, activeCount: r.active.length,
+      ...questionFields(r), title: r.title, number: team.solved + 1, total: RACE_LENGTH, paused, activeCount: r.active.length,
       agreedCount: r.agreed.size, canSubmit: !paused && r.agreed.size === r.active.length,
       order: r.order.map(id => r.pieces.find(p => p.id === id)),
     } };
@@ -71,7 +80,7 @@ function playerView(room, id) {
     ...view,
     me: {
       id, name: room.nameOf(id), score: mine?.score ?? 0, rank: mine?.rank ?? null,
-      clues: playing ? (game.round.hands.get(id) ?? []).map(clue => describeClue(clue, game.round.pieces)) : [],
+      ...(playing ? privateClues(game.round, id) : { clues: [] }),
       agreed: playing && game.round.agreed.has(id),
     },
   };

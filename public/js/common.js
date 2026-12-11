@@ -79,10 +79,19 @@ function cooperativeRemoteAction(s) {
   if (s.gameType === 'dallal') {
     if (s.phase === 'reveal') return next;
     if (s.phase === 'arrange' && s.round.canSubmit) {
-      return { label: 'اعتمد ترتيب الشلة', icon: 'circle-check', action: 'submit' };
+      return { label: s.round.prompt ? 'اعتمد جواب الشلة' : 'اعتمد ترتيب الشلة', icon: 'circle-check', action: 'submit' };
     }
   }
   return null;
+}
+
+function dallalChoices(round, send) {
+  return h('div', { class: 'actions', role: 'group', 'aria-label': round.prompt }, round.order.map(p => {
+    const selected = p.id === round.selected;
+    return h('button', { type: 'button', class: 'btn ' + (selected ? 'primary' : 'ghost'),
+      disabled: round.paused, 'aria-pressed': String(selected), onclick: () => send('pick', { id: p.id }) },
+    selected ? '✓ ' + p.name : p.name);
+  }));
 }
 
 function dallalRaceBoard(race) {

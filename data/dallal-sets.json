@@ -1,0 +1,632 @@
+[
+  {
+    "title": "المجلس",
+    "pieces": [
+      {
+        "name": "الدلّة",
+        "image": "/dallal-pieces/dallah.webp"
+      },
+      {
+        "name": "الفنجال",
+        "image": "/dallal-pieces/finjan.webp"
+      },
+      {
+        "name": "التمرة",
+        "image": "/dallal-pieces/date.webp"
+      },
+      {
+        "name": "المبخرة",
+        "image": "/dallal-pieces/incense.webp"
+      }
+    ]
+  },
+  {
+    "title": "الكشتة",
+    "pieces": [
+      {
+        "name": "الخيمة",
+        "image": "/dallal-pieces/tent.webp"
+      },
+      {
+        "name": "الفانوس",
+        "image": "/dallal-pieces/lantern.webp"
+      },
+      {
+        "name": "كيس النوم",
+        "image": "/dallal-pieces/sleeping-bag.webp"
+      },
+      {
+        "name": "البوصلة",
+        "image": "/dallal-pieces/compass.webp"
+      }
+    ]
+  },
+  {
+    "title": "النادي",
+    "pieces": [
+      {
+        "name": "كرة القدم",
+        "image": "/dallal-pieces/football.webp"
+      },
+      {
+        "name": "مضرب التنس",
+        "image": "/dallal-pieces/racket.webp"
+      },
+      {
+        "name": "علم السباق",
+        "image": "/dallal-pieces/flag.webp"
+      },
+      {
+        "name": "نظارة السباحة",
+        "image": "/dallal-pieces/goggles.webp"
+      }
+    ]
+  },
+  {
+    "title": "سلة الفواكه",
+    "pieces": [
+      {
+        "name": "التفاحة",
+        "image": "/dallal-pieces/apple.webp"
+      },
+      {
+        "name": "الموزة",
+        "image": "/dallal-pieces/banana.webp"
+      },
+      {
+        "name": "العنب",
+        "image": "/dallal-pieces/grapes.webp"
+      },
+      {
+        "name": "البطيخة",
+        "image": "/dallal-pieces/watermelon.webp"
+      }
+    ]
+  },
+  {
+    "title": "المقلمة",
+    "pieces": [
+      {
+        "name": "القلم",
+        "image": "/dallal-pieces/pencil.webp"
+      },
+      {
+        "name": "الممحاة",
+        "image": "/dallal-pieces/eraser.webp"
+      },
+      {
+        "name": "الدفتر",
+        "image": "/dallal-pieces/notebook.webp"
+      },
+      {
+        "name": "البرّاية",
+        "image": "/dallal-pieces/sharpener.webp"
+      }
+    ]
+  },
+  {
+    "title": "الفطور",
+    "pieces": [
+      {
+        "name": "البيضة",
+        "image": "/dallal-pieces/egg.webp"
+      },
+      {
+        "name": "الكرواسون",
+        "image": "/dallal-pieces/croissant.webp"
+      },
+      {
+        "name": "العسل",
+        "image": "/dallal-pieces/honey.webp"
+      },
+      {
+        "name": "الجبنة",
+        "image": "/dallal-pieces/cheese.webp"
+      }
+    ]
+  },
+  {
+    "title": "البحر",
+    "pieces": [
+      {
+        "name": "سمكة المهرج",
+        "image": "/dallal-pieces/clownfish.webp"
+      },
+      {
+        "name": "سلحفاة بحرية",
+        "image": "/dallal-pieces/sea-turtle.webp"
+      },
+      {
+        "name": "الأخطبوط",
+        "image": "/dallal-pieces/octopus.webp"
+      },
+      {
+        "name": "نجم البحر",
+        "image": "/dallal-pieces/starfish.webp"
+      }
+    ]
+  },
+  {
+    "title": "المزرعة",
+    "pieces": [
+      {
+        "name": "البقرة",
+        "image": "/dallal-pieces/cow.webp"
+      },
+      {
+        "name": "الخروف",
+        "image": "/dallal-pieces/sheep.webp"
+      },
+      {
+        "name": "الديك",
+        "image": "/dallal-pieces/rooster.webp"
+      },
+      {
+        "name": "الحصان",
+        "image": "/dallal-pieces/horse.webp"
+      }
+    ]
+  },
+  {
+    "title": "الحديقة",
+    "pieces": [
+      {
+        "name": "عبّاد الشمس",
+        "image": "/dallal-pieces/sunflower.webp"
+      },
+      {
+        "name": "إبريق الري",
+        "image": "/dallal-pieces/watering-can.webp"
+      },
+      {
+        "name": "المجرفة",
+        "image": "/dallal-pieces/trowel.webp"
+      },
+      {
+        "name": "الأصيص",
+        "image": "/dallal-pieces/plant-pot.webp"
+      }
+    ]
+  },
+  {
+    "title": "الطيور",
+    "pieces": [
+      {
+        "name": "البومة",
+        "image": "/dallal-pieces/owl.webp"
+      },
+      {
+        "name": "البطريق",
+        "image": "/dallal-pieces/penguin.webp"
+      },
+      {
+        "name": "الببغاء",
+        "image": "/dallal-pieces/parrot.webp"
+      },
+      {
+        "name": "الطاووس",
+        "image": "/dallal-pieces/peacock.webp"
+      }
+    ]
+  },
+  {
+    "title": "الصحراء",
+    "pieces": [
+      {
+        "name": "الجمل",
+        "image": "/dallal-pieces/camel.webp"
+      },
+      {
+        "name": "الصبّار",
+        "image": "/dallal-pieces/cactus.webp"
+      },
+      {
+        "name": "العقرب",
+        "image": "/dallal-pieces/scorpion.webp"
+      },
+      {
+        "name": "السحلية",
+        "image": "/dallal-pieces/lizard.webp"
+      }
+    ]
+  },
+  {
+    "title": "الحشرات",
+    "pieces": [
+      {
+        "name": "الفراشة",
+        "image": "/dallal-pieces/butterfly.webp"
+      },
+      {
+        "name": "النحلة",
+        "image": "/dallal-pieces/bee.webp"
+      },
+      {
+        "name": "الدعسوقة",
+        "image": "/dallal-pieces/ladybug.webp"
+      },
+      {
+        "name": "اليعسوب",
+        "image": "/dallal-pieces/dragonfly.webp"
+      }
+    ]
+  },
+  {
+    "title": "المطبخ",
+    "pieces": [
+      {
+        "name": "المقلاة",
+        "image": "/dallal-pieces/frying-pan.webp"
+      },
+      {
+        "name": "المصفاة",
+        "image": "/dallal-pieces/colander.webp"
+      },
+      {
+        "name": "المخفقة",
+        "image": "/dallal-pieces/whisk.webp"
+      },
+      {
+        "name": "النشّابة",
+        "image": "/dallal-pieces/rolling-pin.webp"
+      }
+    ]
+  },
+  {
+    "title": "المخبز",
+    "pieces": [
+      {
+        "name": "الرغيف",
+        "image": "/dallal-pieces/loaf.webp"
+      },
+      {
+        "name": "الكعكة",
+        "image": "/dallal-pieces/cupcake.webp"
+      },
+      {
+        "name": "البسكويت",
+        "image": "/dallal-pieces/cookie.webp"
+      },
+      {
+        "name": "الدونات",
+        "image": "/dallal-pieces/donut.webp"
+      }
+    ]
+  },
+  {
+    "title": "الخضار",
+    "pieces": [
+      {
+        "name": "الجزرة",
+        "image": "/dallal-pieces/carrot.webp"
+      },
+      {
+        "name": "الباذنجان",
+        "image": "/dallal-pieces/eggplant.webp"
+      },
+      {
+        "name": "الفلفلة",
+        "image": "/dallal-pieces/pepper.webp"
+      },
+      {
+        "name": "الملفوف",
+        "image": "/dallal-pieces/cabbage.webp"
+      }
+    ]
+  },
+  {
+    "title": "الحلويات",
+    "pieces": [
+      {
+        "name": "المصّاصة",
+        "image": "/dallal-pieces/lollipop.webp"
+      },
+      {
+        "name": "الشوكولاتة",
+        "image": "/dallal-pieces/chocolate.webp"
+      },
+      {
+        "name": "المثلجات",
+        "image": "/dallal-pieces/icecream.webp"
+      },
+      {
+        "name": "غزل البنات",
+        "image": "/dallal-pieces/cotton-candy.webp"
+      }
+    ]
+  },
+  {
+    "title": "المائدة",
+    "pieces": [
+      {
+        "name": "الصحن",
+        "image": "/dallal-pieces/plate.webp"
+      },
+      {
+        "name": "الملعقة",
+        "image": "/dallal-pieces/spoon.webp"
+      },
+      {
+        "name": "الشوكة",
+        "image": "/dallal-pieces/fork.webp"
+      },
+      {
+        "name": "الكأس",
+        "image": "/dallal-pieces/glass.webp"
+      }
+    ]
+  },
+  {
+    "title": "العطّار",
+    "pieces": [
+      {
+        "name": "القرفة",
+        "image": "/dallal-pieces/cinnamon.webp"
+      },
+      {
+        "name": "اليانسون",
+        "image": "/dallal-pieces/star-anise.webp"
+      },
+      {
+        "name": "الهيل",
+        "image": "/dallal-pieces/cardamom.webp"
+      },
+      {
+        "name": "القرنفل",
+        "image": "/dallal-pieces/clove.webp"
+      }
+    ]
+  },
+  {
+    "title": "الميناء",
+    "pieces": [
+      {
+        "name": "المرساة",
+        "image": "/dallal-pieces/anchor.webp"
+      },
+      {
+        "name": "المنارة",
+        "image": "/dallal-pieces/lighthouse.webp"
+      },
+      {
+        "name": "القارب",
+        "image": "/dallal-pieces/boat.webp"
+      },
+      {
+        "name": "طوق النجاة",
+        "image": "/dallal-pieces/lifering.webp"
+      }
+    ]
+  },
+  {
+    "title": "المطار",
+    "pieces": [
+      {
+        "name": "الطائرة",
+        "image": "/dallal-pieces/plane.webp"
+      },
+      {
+        "name": "حقيبة السفر",
+        "image": "/dallal-pieces/suitcase.webp"
+      },
+      {
+        "name": "الجواز",
+        "image": "/dallal-pieces/passport.webp"
+      },
+      {
+        "name": "برج المراقبة",
+        "image": "/dallal-pieces/control-tower.webp"
+      }
+    ]
+  },
+  {
+    "title": "المدينة",
+    "pieces": [
+      {
+        "name": "الحافلة",
+        "image": "/dallal-pieces/bus.webp"
+      },
+      {
+        "name": "الدراجة",
+        "image": "/dallal-pieces/bicycle.webp"
+      },
+      {
+        "name": "سيارة الأجرة",
+        "image": "/dallal-pieces/taxi.webp"
+      },
+      {
+        "name": "الإشارة",
+        "image": "/dallal-pieces/traffic-light.webp"
+      }
+    ]
+  },
+  {
+    "title": "الفضاء",
+    "pieces": [
+      {
+        "name": "الصاروخ",
+        "image": "/dallal-pieces/rocket.webp"
+      },
+      {
+        "name": "زحل",
+        "image": "/dallal-pieces/saturn.webp"
+      },
+      {
+        "name": "القمر",
+        "image": "/dallal-pieces/moon.webp"
+      },
+      {
+        "name": "القمر الصناعي",
+        "image": "/dallal-pieces/satellite.webp"
+      }
+    ]
+  },
+  {
+    "title": "غرفة الموسيقى",
+    "pieces": [
+      {
+        "name": "العود",
+        "image": "/dallal-pieces/oud.webp"
+      },
+      {
+        "name": "الطبلة",
+        "image": "/dallal-pieces/drum.webp"
+      },
+      {
+        "name": "الكمان",
+        "image": "/dallal-pieces/violin.webp"
+      },
+      {
+        "name": "البيانو",
+        "image": "/dallal-pieces/piano.webp"
+      }
+    ]
+  },
+  {
+    "title": "المرسم",
+    "pieces": [
+      {
+        "name": "الفرشاة",
+        "image": "/dallal-pieces/brush.webp"
+      },
+      {
+        "name": "لوحة الألوان",
+        "image": "/dallal-pieces/palette.webp"
+      },
+      {
+        "name": "الحامل",
+        "image": "/dallal-pieces/easel.webp"
+      },
+      {
+        "name": "أنبوب اللون",
+        "image": "/dallal-pieces/paint-tube.webp"
+      }
+    ]
+  },
+  {
+    "title": "الورشة",
+    "pieces": [
+      {
+        "name": "المطرقة",
+        "image": "/dallal-pieces/hammer.webp"
+      },
+      {
+        "name": "المفتاح",
+        "image": "/dallal-pieces/wrench.webp"
+      },
+      {
+        "name": "الكماشة",
+        "image": "/dallal-pieces/pliers.webp"
+      },
+      {
+        "name": "المفك",
+        "image": "/dallal-pieces/screwdriver.webp"
+      }
+    ]
+  },
+  {
+    "title": "الخياطة",
+    "pieces": [
+      {
+        "name": "المقص",
+        "image": "/dallal-pieces/scissors.webp"
+      },
+      {
+        "name": "بكرة الخيط",
+        "image": "/dallal-pieces/spool.webp"
+      },
+      {
+        "name": "الزر",
+        "image": "/dallal-pieces/button.webp"
+      },
+      {
+        "name": "شريط القياس",
+        "image": "/dallal-pieces/tape-measure.webp"
+      }
+    ]
+  },
+  {
+    "title": "الشتاء",
+    "pieces": [
+      {
+        "name": "الوشاح",
+        "image": "/dallal-pieces/scarf.webp"
+      },
+      {
+        "name": "القفّاز",
+        "image": "/dallal-pieces/mitten.webp"
+      },
+      {
+        "name": "المظلّة",
+        "image": "/dallal-pieces/umbrella.webp"
+      },
+      {
+        "name": "القبّعة",
+        "image": "/dallal-pieces/beanie.webp"
+      }
+    ]
+  },
+  {
+    "title": "الساحل",
+    "pieces": [
+      {
+        "name": "الصدفة",
+        "image": "/dallal-pieces/shell.webp"
+      },
+      {
+        "name": "الدلو",
+        "image": "/dallal-pieces/bucket.webp"
+      },
+      {
+        "name": "المجداف",
+        "image": "/dallal-pieces/paddle.webp"
+      },
+      {
+        "name": "كرسي الشاطئ",
+        "image": "/dallal-pieces/beach-chair.webp"
+      }
+    ]
+  },
+  {
+    "title": "غرفة الألعاب",
+    "pieces": [
+      {
+        "name": "المكعّب",
+        "image": "/dallal-pieces/puzzle-cube.webp"
+      },
+      {
+        "name": "النرد",
+        "image": "/dallal-pieces/die.webp"
+      },
+      {
+        "name": "الدومينو",
+        "image": "/dallal-pieces/domino.webp"
+      },
+      {
+        "name": "حصان الشطرنج",
+        "image": "/dallal-pieces/chess-knight.webp"
+      }
+    ]
+  },
+  {
+    "title": "الإلكترونيات",
+    "pieces": [
+      {
+        "name": "الكاميرا",
+        "image": "/dallal-pieces/camera.webp"
+      },
+      {
+        "name": "الفأرة",
+        "image": "/dallal-pieces/mouse.webp"
+      },
+      {
+        "name": "سماعة الرأس",
+        "image": "/dallal-pieces/headphones.webp"
+      },
+      {
+        "name": "لوحة المفاتيح",
+        "image": "/dallal-pieces/keyboard.webp"
+      }
+    ]
+  }
+]

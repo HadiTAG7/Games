@@ -5,6 +5,9 @@ const { MAX_PLAYERS } = require('../limits');
 const { shuffle } = require('../shuffle');
 const { rankedPoints } = require('../night');
 
+const { ChallengeBank } = require('./dallal-challenges');
+const PICTURE_SETS = require('../../data/dallal-sets.json');
+
 const POTS = [
   { id: 'red', name: 'الحمراء', symbol: '◆', color: '#fda4af' },
   { id: 'blue', name: 'الزرقاء', symbol: '●', color: '#7dd3fc' },
@@ -43,9 +46,14 @@ function permutations(ids) {
 const ORDERS = permutations(POTS.map(p => p.id));
 
 /** The four pieces of a round: the pots, or a bank's set wearing their colours and symbols. */
-const piecesOf = set => (set ? POTS.map((pot, i) => ({ ...pot, name: set[i] })) : POTS);
+function piecesOf(set) {
+  if (!set) return POTS;
+  return POTS.map((pot, i) => ({ ...pot, ...(Array.isArray(set) ? { name: set[i] } : set.pieces[i]) }));
+}
 
-function describeClue({ relation, first, second }, set) {
+function describeClue(clue, set) {
+  if (clue.text) return clue.text;
+  const { relation, first, second } = clue;
   // Also called as an Array.map callback, which passes an index here.
   const pieces = Array.isArray(set) ? set : POTS;
   const label = id => {
@@ -75,20 +83,34 @@ function deal(round, active) {
   }
 }
 
-function movePot(r, id, direction) {
+function solved(r) {
+  return r.prompt ? r.selected === r.solution[0] : r.order.every((id, i) => id === r.solution[i]);
+}
+
+function editAnswer(r, action, { id, direction }) {
+  if (r.prompt) {
+    if (action !== 'pick' || !r.order.includes(id)) throw new GameError('اختر جوابًا متاحًا');
+    if (r.selected === id) return false;
+    r.selected = id;
+    r.agreed.clear();
+    return true;
+  }
+  if (action !== 'move') throw new GameError('اختر حركة متاحة');
   const index = r.order.indexOf(id);
   const dest = index + direction;
   if (index < 0 || ![-1, 1].includes(direction) || dest < 0 || dest >= r.order.length) throw new GameError('اختر حركة متاحة');
   [r.order[index], r.order[dest]] = [r.order[dest], r.order[index]];
   r.agreed.clear();
+  return true;
 }
 
 class DallalGame {
   constructor({ random = Math.random, now = Date.now, onTimeout = () => {} } = {}) {
     this.random = random;
+    this.challenges = new ChallengeBank(random);
     this.now = now;
     this.onTimeout = onTimeout;
-    this.settings = { rounds: 3, mode: 'coop', teamCount: 2 };
+    this.settings = { rounds: 3, mode: 'coop', teamCount: 2, setSource: 'classic' };
     this.players = new Map();
     this.connected = null;
     this.deck = [];
@@ -139,17 +161,23 @@ class DallalGame {
   }
 
   nextSet() {
-    if (!this.bankSets.length) return null;
-    if (!this.setDeck.length) this.setDeck = shuffle(this.bankSets, this.random);
+    const sets = this.bankSets.length ? this.bankSets : this.settings.setSource === 'pictures' ? PICTURE_SETS : [];
+    if (!sets.length) return null;
+    if (!this.setDeck.length) this.setDeck = shuffle(sets, this.random);
     return this.setDeck.pop();
   }
 
-  updateSettings({ rounds, mode, teamCount } = {}) {
+  updateSettings({ rounds, mode, teamCount, setSource } = {}) {
     if (!['lobby', 'final'].includes(this.phase)) throw new GameError('غيّر عدد الجولات من اللوبي');
     if (rounds !== undefined && !ROUNDS.includes(Number(rounds))) throw new GameError('عدد الجولات غير متاح');
     if (mode !== undefined && !['coop', 'race'].includes(mode)) throw new GameError('طور غير متاح');
     if (teamCount !== undefined && (!Number.isInteger(teamCount) || teamCount < 2 || teamCount > MAX_TEAMS)) {
       throw new GameError(`اختر من فريقين إلى ${MAX_TEAMS} فريق`);
+    }
+    if (setSource !== undefined && !['classic', 'pictures', 'challenges'].includes(setSource)) throw new GameError('اختر بنك متاح');
+    if (setSource !== undefined && setSource !== this.settings.setSource) {
+      this.settings.setSource = setSource;
+      this.setDeck = [];
     }
     if (mode !== undefined) this.settings.mode = mode;
     if (teamCount !== undefined) this.settings.teamCount = teamCount;
@@ -158,6 +186,7 @@ class DallalGame {
 
   start() {
     if (this.phase !== 'lobby') throw new GameError('اللعبة بدأت');
+    if (this.settings.setSource === 'challenges' && !this.bankSets.length) this.challenges.start();
     if (this.settings.mode === 'race') this.startRace();
     else this.openRound();
   }
@@ -173,6 +202,7 @@ class DallalGame {
   }
 
   drawPuzzle(playerCount) {
+    if (!this.bankSets.length && this.settings.setSource === 'challenges') return this.challenges.draw(POTS);
     if (!this.deck.length) {
       this.deck = shuffle(ORDERS, this.random);
       if (this.deck.at(-1) === this.lastSolution) this.deck.reverse();
@@ -186,7 +216,8 @@ class DallalGame {
     }));
     const drafts = ORDERS.filter(order => order !== solution);
     const order = [...drafts[Math.floor(this.random() * drafts.length)]];
-    return { solution, clues, order, won: null, pieces: piecesOf(this.nextSet()) };
+    const set = this.nextSet();
+    return { solution, clues, order, won: null, title: set?.title, pieces: piecesOf(set) };
   }
 
   teamCountOptions() {
@@ -206,6 +237,7 @@ class DallalGame {
     }));
     active.forEach((id, i) => teams[i % count].members.push(id));
     if (this.deck.length < RACE_LENGTH) this.deck = [];
+    if (this.setDeck.length < RACE_LENGTH) this.setDeck = [];
     const puzzles = Array.from({ length: RACE_LENGTH }, () => this.drawPuzzle(Math.floor(active.length / count)));
     this.race = { teams, puzzles, startedAt: this.now(), endedAt: null, winner: null };
     this.phase = 'race';
@@ -230,14 +262,13 @@ class DallalGame {
       this.setAgreement(r, playerId, payload.agree);
       return;
     }
-    if (action === 'move') {
-      movePot(r, payload.id, payload.direction);
-      team.revision = ++this.step;
+    if (action === 'move' || action === 'pick') {
+      if (editAnswer(r, action, payload)) team.revision = ++this.step;
       return;
     }
     if (action !== 'submit') throw new GameError('الإجراء غير معروف');
     if (r.agreed.size !== r.active.length) throw new GameError('لازم يوافق فريقك على الصف أول');
-    if (r.order.some((id, i) => id !== r.solution[i])) {
+    if (!solved(r)) {
       r.agreed.clear();
       team.revision = ++this.step;
       team.lockedUntil = this.now() + 30_000;
@@ -259,6 +290,7 @@ class DallalGame {
 
   setAgreement(round, id, agree) {
     if (typeof agree !== 'boolean') throw new GameError('حدّد موافقتك على الصف');
+    if (agree && round.prompt && !round.selected) throw new GameError('اختاروا الجواب أول');
     if (agree) round.agreed.add(id);
     else round.agreed.delete(id);
   }
@@ -273,14 +305,13 @@ class DallalGame {
     if (this.round.active.length < MIN_PLAYERS) throw new GameError('بانتظار لاعب ثانٍ يكمل معك');
   }
 
-  editOrSubmit(action, { id, direction }) {
+  editOrSubmit(action, payload) {
     const r = this.round;
-    if (action === 'move') {
-      movePot(r, id, direction);
-      this.step++;
+    if (action === 'move' || action === 'pick') {
+      if (editAnswer(r, action, payload)) this.step++;
     } else if (action === 'submit') {
       if (!this.canSubmit()) throw new GameError('لازم الكل يوافق على نفس الصف أول');
-      r.won = r.order.every((id, i) => id === r.solution[i]);
+      r.won = solved(r);
       this.completed++;
       if (r.won) {
         this.solved++;
