@@ -186,7 +186,7 @@ export function HostLobby({ state, info, act, serverUrl }: HostGameProps) {
           </View>
           {state.settings.mode === 'race' && <>
             <Text style={styles.label}>عدد الفرق · لاعبان على الأقل لكل فريق</Text>
-            <View style={styles.chipsWrap}>{[2, 3, 4].map(teamCount => <Button key={teamCount} title={String(teamCount)} size="sm"
+            <View style={styles.chipsWrap}>{(state.teamCountOptions ?? [2, 3, 4]).map((teamCount: number) => <Button key={teamCount} title={String(teamCount)} size="sm"
               variant={state.settings.teamCount === teamCount ? 'primary' : 'default'} onPress={() => act('host:settings', { teamCount })} />)}</View>
             <Text style={styles.label}>٥ ألغاز مشتركة. الخطأ يوقف الفريق والنقاش ٣٠ ثانية.</Text>
           </>}

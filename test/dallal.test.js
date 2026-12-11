@@ -284,3 +284,33 @@ test('wrong submission freezes the entire team for exactly thirty seconds includ
   assert.deepEqual(game.nightPoints(), {});
   game.dispose();
 });
+
+test('large Dallal races offer one team per two connected players up to room capacity', () => {
+  const { MAX_PLAYERS } = require('../src/rooms');
+  const room = roomWith(MAX_PLAYERS);
+  const { game, ids } = room;
+  const options = () => views.hostView(room).teamCountOptions;
+  const limit = Math.floor(MAX_PLAYERS / 2);
+  assert.deepEqual(options(), Array.from({ length: limit - 1 }, (_, i) => i + 2));
+  for (const teamCount of [1, 2.5, limit + 1]) assert.throws(() => game.updateSettings({ teamCount }));
+  game.updateSettings({ mode: 'race', teamCount: limit });
+  game.onConnectionsChanged(new Set(ids.slice(0, 11)));
+  assert.deepEqual(options(), [2, 3, 4, 5, limit]);
+  assert.throws(() => game.start());
+  game.onConnectionsChanged(new Set(ids));
+  game.start();
+  const teams = game.race.teams;
+  assert.equal(new Set(teams.flatMap(t => t.members)).size, MAX_PLAYERS);
+  assert.equal(new Set(teams.map(t => t.name)).size, limit);
+  for (const team of teams) {
+    assert.equal(team.members.length, 2);
+    assert.equal(views.playerView(room, team.members[0]).me.team, team.name);
+    assert.deepEqual(team.board.clues, teams[0].board.clues);
+  }
+  game.restart();
+  game.onConnectionsChanged(new Set(ids.slice(0, 11)));
+  game.updateSettings({ teamCount: 5 });
+  game.start();
+  assert.deepEqual(game.race.teams.map(t => t.members.length), [3, 2, 2, 2, 2]);
+  game.dispose();
+});

@@ -16,4 +16,6 @@ function limiter(limit, windowMs) {
   };
 }
 
-module.exports = { limiter };
+const MAX_PLAYERS = 40;
+
+module.exports = { limiter, MAX_PLAYERS };

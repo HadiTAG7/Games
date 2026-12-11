@@ -39,7 +39,7 @@ const { normalizeAnswer } = require('./normalize');
 const { NightBoard, WIN_POINTS } = require('./night');
 const { GroupHistory, NO_HISTORY, nameKey, rankRows } = require('./groups');
 
-const MAX_PLAYERS = 40;
+const { MAX_PLAYERS } = require('./limits');
 const MAX_NAME_LENGTH = 20;
 const ROOM_TTL_MS = 6 * 60 * 60 * 1000;
 

@@ -26,6 +26,7 @@ function hostView(room) {
     settings: { ...game.settings },
     rules: { minPlayers: MIN_PLAYERS * (game.settings.mode === 'race' ? game.settings.teamCount : 1) },
     ...(game.race && { race: raceView(room) }),
+    ...(game.phase === 'lobby' && { teamCountOptions: game.teamCountOptions() }),
     roundsOptions: ROUNDS,
     roundNumber: game.roundNumber,
     totalRounds: game.race ? RACE_LENGTH : game.settings.rounds,

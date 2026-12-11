@@ -1,6 +1,7 @@
 'use strict';
 
 const { GameError } = require('../errors');
+const { MAX_PLAYERS } = require('../limits');
 const { shuffle } = require('../shuffle');
 const { rankedPoints } = require('../night');
 
@@ -12,6 +13,7 @@ const POTS = [
 ];
 const ROUNDS = [1, 3, 5, 7];
 const MIN_PLAYERS = 2;
+const MAX_TEAMS = Math.floor(MAX_PLAYERS / MIN_PLAYERS);
 const RACE_LENGTH = 5;
 const TEAM_NAMES = ['الأحمر', 'الأزرق', 'الأخضر', 'الأصفر'];
 
@@ -146,7 +148,9 @@ class DallalGame {
     if (!['lobby', 'final'].includes(this.phase)) throw new GameError('غيّر عدد الجولات من اللوبي');
     if (rounds !== undefined && !ROUNDS.includes(Number(rounds))) throw new GameError('عدد الجولات غير متاح');
     if (mode !== undefined && !['coop', 'race'].includes(mode)) throw new GameError('طور غير متاح');
-    if (teamCount !== undefined && ![2, 3, 4].includes(teamCount)) throw new GameError('اختر من فريقين إلى أربعة');
+    if (teamCount !== undefined && (!Number.isInteger(teamCount) || teamCount < 2 || teamCount > MAX_TEAMS)) {
+      throw new GameError(`اختر من فريقين إلى ${MAX_TEAMS} فريق`);
+    }
     if (mode !== undefined) this.settings.mode = mode;
     if (teamCount !== undefined) this.settings.teamCount = teamCount;
     if (rounds !== undefined) this.settings.rounds = Number(rounds);
@@ -185,12 +189,20 @@ class DallalGame {
     return { solution, clues, order, won: null, pieces: piecesOf(this.nextSet()) };
   }
 
+  teamCountOptions() {
+    const max = Math.min(MAX_TEAMS, Math.max(2, Math.floor(this.activeIds().length / MIN_PLAYERS)));
+    const options = Array.from({ length: max - 1 }, (_, i) => i + 2);
+    // Keep the host's selection visible if a player briefly disconnects.
+    if (this.settings.teamCount > max) options.push(this.settings.teamCount);
+    return options;
+  }
+
   startRace() {
     const count = this.settings.teamCount;
     const active = shuffle(this.activeIds(), this.random);
     if (active.length < count * MIN_PLAYERS) throw new GameError('تحتاجون لاعبين متصلين على الأقل لكل فريق');
     const teams = Array.from({ length: count }, (_, i) => ({
-      name: TEAM_NAMES[i], members: [], solved: 0, lockedUntil: null, timer: null,
+      name: TEAM_NAMES[i] ?? `رقم ${(i + 1).toLocaleString('ar-EG')}`, members: [], solved: 0, lockedUntil: null, timer: null,
     }));
     active.forEach((id, i) => teams[i % count].members.push(id));
     if (this.deck.length < RACE_LENGTH) this.deck = [];

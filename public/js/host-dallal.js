@@ -17,7 +17,7 @@
         h('option', { value: 'coop' }, 'تعاون الشلة'), h('option', { value: 'race' }, 'سباق الفرق'))),
       state.settings.mode === 'race'
         ? field('عدد الفرق', h('select', { id: 'dallal-teams', onchange: e => act('host:settings', { teamCount: Number(e.target.value) }) },
-          [2, 3, 4].map(n => h('option', { value: n }, n))))
+          state.teamCountOptions.map(n => h('option', { value: n }, n))))
         : field('عدد الجولات', h('select', { id: 'dallal-rounds', onchange: e => act('host:settings', { rounds: Number(e.target.value) }) },
         state.roundsOptions.map(n => h('option', { value: n }, n)))),
       banksBox(),
@@ -76,5 +76,5 @@
     app.replaceChildren(header, state.phase === 'lobby' ? lobby() : stage());
   }
 
-  HOST_GAMES.dallal = { render, updateLobby, lobbyKey: () => state.settings.mode };
+  HOST_GAMES.dallal = { render, updateLobby, lobbyKey: () => state.phase === 'lobby' && state.settings.mode === 'race' ? `race:${state.teamCountOptions.join('.')}` : 'coop' };
 })();
