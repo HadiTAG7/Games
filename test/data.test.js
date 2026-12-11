@@ -126,7 +126,7 @@ test('Herd readings are attached to playable prompts and include a source', () =
   }
 });
 
-test('both Herd modes show the cited narration to everyone before answering', () => {
+test('both Herd modes reveal the cited narration only once answering closes', () => {
   const { RoomManager } = require('../src/rooms');
   const religion = categories.find((c) => c.id === 'religion');
   const section = religion.subcategories.find((sub) => sub.id === 'religion-ali');
@@ -141,12 +141,16 @@ test('both Herd modes show the cited narration to everyone before answering', ()
     room.game.start();
     for (const view of [room.hostView(), room.playerView(player.id)]) {
       assert.equal(view.question, question);
-      assert.match(view.reading.text, /ميثم بن يحيى/);
-      assert.match(view.reading.source, /الكشّي/);
+      assert.equal(view.reading, null);
     }
     room.game.onSurvey = () => assert.fail('a survey cannot show this question without its reading');
     room.game.submitAnswer(player.id, { value: 1, text: 'أويس القرني' });
-    room.game.reveal();
-    room.game.confirm();
+    assert.equal(room.playerView(player.id).reading, null);
+    for (const transition of ['reveal', 'confirm']) {
+      room.game[transition]();
+      for (const view of [room.hostView(), room.playerView(player.id)]) {
+        assert.deepEqual(view.reading, sample.readings[question]);
+      }
+    }
   }
 });

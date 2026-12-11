@@ -17,7 +17,7 @@ const { SEEN_CRAFT_RULE, SEEN_GUIDE_SECTION, seenPromptText, analyzeSeenQuality 
 const { LETTERS_CRAFT_RULE, LETTERS_GUIDE_SECTION, lettersPromptText, analyzeLettersQuality } = require('./letters-craft');
 const { searchMedia } = require('./media');
 
-const NARRATION_RULE = 'When a question depends on a religious narration (رواية or حديث), verify a named source and show the complete Arabic wording of the narration to players before they answer, with its citation. A title, excerpt, paraphrase or list of extracted answers is insufficient. If the complete wording cannot be verified or fit, choose another verified narration that fits in full.';
+const NARRATION_RULE = 'When a question depends on a religious narration (رواية or حديث), verify a named source and supply the complete Arabic wording with its citation. In Herd, keep both in the separate narration and source fields for reveal after answers close. For other games, include them in the prompt when applicable. A title, excerpt, paraphrase or list of extracted answers is insufficient. If the complete wording cannot be verified or fit, choose another verified narration that fits in full.';
 const HERD_RULE = 'Write short prompts that players answer in their own words. Do not list or suggest possible answers.';
 const INSTRUCTIONS = [
   SEEN_CRAFT_RULE,
@@ -41,7 +41,7 @@ ${SEEN_GUIDE_SECTION}
 
 ${LETTERS_GUIDE_SECTION}
 
-في «مع القطيع» و«عكس القطيع»، إذا اعتمد السؤال على رواية، انقل متنها العربي كاملًا كما ورد في المصدر، ثم اسأل سؤالًا له أكثر من اختيار واضح من النص نفسه. مثال للسؤال بعد عرض رواية أخلاق الأنبياء: «أيّ خُلُق من الأخلاق المذكورة في الرواية تختار؟».
+في «مع القطيع» و«عكس القطيع»، إذا اعتمد السؤال على رواية، انقل متنها العربي كاملًا كما ورد في المصدر، واحفظه مع مصدره للكشف بعد إقفال الإجابات. اكتب سؤالًا مفهومًا بذاته يقدر اللاعب يجاوب عليه من ذاكرته، مثل «اذكر ليلة من ليالي القدر».
 
 ## Rules for every game
 - ${SEEN_CRAFT_RULE}
@@ -271,14 +271,14 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
 
   server.registerTool('add_herd_questions', {
     title: 'أضف أسئلة «عقلية القطيع»',
-    description: 'Add prompts to a «عقلية القطيع» bank. mode "same": open prompts where everyone tries to match the majority. mode "different": prompts with a limited set of valid answers where each tries to be the only one with their answer. Players type their own answers in both modes. For both modes, questions based on a hadith require its complete Arabic wording in narration and its citation in source. Ask players to choose from what they have just read.',
+    description: 'Add prompts to a «عقلية القطيع» bank. mode "same": open prompts where everyone tries to match the majority. mode "different": prompts with a limited set of valid answers where each tries to be the only one with their answer. Players type their own answers in both modes. For both modes, questions based on a hadith require its complete Arabic wording in narration and its citation in source. Write a standalone question players can answer before the narration is revealed.',
     inputSchema: {
       ...target,
       questions: z.array(z.object({
         mode: z.enum(['same', 'different']),
-        q: z.string().max(200).describe('The short playable question. For a narration, ask players to choose among answers in its text.'),
+        q: z.string().max(200).describe('The short playable question. For a narration, give enough context to answer from memory.'),
         choices: z.array(z.string().trim().min(1).max(MAX_CHOICE_LENGTH)).min(2).max(MAX_CHOICES).optional().describe("Legacy metadata for existing banks. Omit for new prompts."),
-        narration: z.string().trim().min(1).max(MAX_NARRATION).optional().describe('Complete verbatim Arabic text from the cited source, shown before the question. Required for narration-based prompts.'),
+        narration: z.string().trim().min(1).max(MAX_NARRATION).optional().describe('Complete verbatim Arabic text from the cited source, shown with its source after answers close. Required for narration-based prompts.'),
         source: z.string().trim().min(1).max(MAX_SOURCE).optional().describe('Citation for narration, including book and a hadith number, chapter or page when available.'),
       })).min(1).max(banks.LIMITS.perCall),
     },

@@ -83,7 +83,7 @@ function baseView(room) {
     totalRounds: game.questions.length || game.settings.rounds,
     isLastRound: phase !== 'lobby' && game.isLastRound(),
     question: round?.question ?? null,
-    reading: round?.reading ?? null,
+    reading: phase === 'reveal' || phase === 'results' ? round.reading : null,
     practice: Boolean(round?.practice),
     category: categoryOf(room, round),
     endsAt: round?.endsAt ?? null,

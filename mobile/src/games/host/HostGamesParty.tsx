@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { RoomText as Text } from '../../components/Majlis';
+import { HerdReading } from '../../components/HerdReading';
 import { Ionicons } from '@expo/vector-icons';
 import { Banner, Button, Card, Pill, StandingsList, TimerBadge } from '../../components/UI';
 import { COLORS, FONTS } from '../../theme';
@@ -170,6 +171,7 @@ export function HerdHost({ state, act }: HostGameProps) {
     return (
       <View style={styles.wrap}>
         <Text style={styles.question}>{state.question}</Text>
+        <HerdReading reading={state.reading} />
         {vote ? (
           <Card>
             <Text style={styles.h2}>تصويت على «{vote.text}»</Text>
@@ -235,6 +237,7 @@ export function HerdHost({ state, act }: HostGameProps) {
     return (
       <View style={styles.wrap}>
         <Text style={styles.question}>{state.question}</Text>
+        <HerdReading reading={state.reading} />
         <StandingsList rows={state.standings} />
         <Button
           title={state.isLastRound ? 'النتيجة النهائية' : 'السؤال التالي'}

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { RoomText as Text } from '../../components/Majlis';
+import { HerdReading } from '../../components/HerdReading';
 import { Ionicons } from '@expo/vector-icons';
 import { Banner, Button, Card, Pill, StandingsList, TimerBadge } from '../../components/UI';
 import { COLORS, FONTS } from '../../theme';
@@ -102,12 +103,6 @@ export function HerdPlayer({ state, emit, socket, toast }: PlayerGameProps) {
           <TimerBadge endsAt={state.endsAt} />
         </View>
         {state.category ? <Pill text={state.category.name} /> : null}
-        {state.reading ? (
-          <Card>
-            <Text style={styles.reading}>{state.reading.text}</Text>
-            {state.reading.source ? <Text style={styles.muted}>{state.reading.source}</Text> : null}
-          </Card>
-        ) : null}
         <Text style={styles.question}>{state.question}</Text>
 
         <Card>
@@ -173,6 +168,7 @@ export function HerdPlayer({ state, emit, socket, toast }: PlayerGameProps) {
         <View style={styles.wrap}>
           <Text style={styles.h1}>تصويت على جواب</Text>
           <Text style={styles.muted}>{state.question}</Text>
+          <HerdReading reading={state.reading} />
           <Card style={styles.centerCard}>
             <Text style={styles.question}>{vote.text}</Text>
           </Card>
@@ -219,6 +215,7 @@ export function HerdPlayer({ state, emit, socket, toast }: PlayerGameProps) {
           <Ionicons name="eye-outline" size={40} color={COLORS.accent} />
           <Text style={styles.h2}>المضيف يراجع الأجوبة…</Text>
           <Text style={styles.question}>{state.question}</Text>
+          <HerdReading reading={state.reading} />
           {state.myAnswer ? (
             <Pill text={`جوابك: ${state.myAnswer.text} · رهان ${state.myAnswer.value}`} />
           ) : (
@@ -234,6 +231,7 @@ export function HerdPlayer({ state, emit, socket, toast }: PlayerGameProps) {
     const winners = (state.groups ?? []).filter((g: any) => g.winner).map((g: any) => g.text);
     return (
       <View style={styles.wrap}>
+        <HerdReading reading={state.reading} />
         {last ? (
           <Banner
             kind={last.won ? 'good' : 'bad'}
@@ -282,7 +280,6 @@ const styles = StyleSheet.create({
   h1: { fontFamily: FONTS.extraBold, fontSize: 24, color: COLORS.text, textAlign: 'center' },
   h2: { fontFamily: FONTS.bold, fontSize: 16, color: COLORS.text },
   muted: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.muted, textAlign: 'center' },
-  reading: { fontFamily: FONTS.medium, fontSize: 15, color: COLORS.text, lineHeight: 24 },
   question: { fontFamily: FONTS.extraBold, fontSize: 20, color: COLORS.text, textAlign: 'center', lineHeight: 30 },
   betsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
   betBtn: {

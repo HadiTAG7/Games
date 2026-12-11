@@ -629,10 +629,18 @@ test('MCP narration questions retain the full text and citation on both Herd scr
         assert.ok((await host.emitWithAck(action, {})).ok);
       }
     }
-    assert.deepEqual(hostState.reading, { text: narration, source });
+    assert.equal(hostState.reading, null);
     const playerState = await atQuestion;
     assert.deepEqual(playerState.reading, hostState.reading);
     assert.equal(playerState.choices, undefined);
+    for (const [action, phase] of [['host:reveal', 'reveal'], ['host:confirm', 'results']]) {
+      const next = new Promise((resolve) => phones[0].once('player:state', resolve));
+      assert.ok((await host.emitWithAck(action, {})).ok);
+      const view = await next;
+      assert.equal(view.phase, phase);
+      assert.deepEqual(view.reading, { text: narration, source });
+      assert.deepEqual(hostState.reading, view.reading);
+    }
     assert.ok((await host.emitWithAck('host:restart', {})).ok);
   }
 });

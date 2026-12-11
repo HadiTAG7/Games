@@ -249,7 +249,6 @@ function renderQuestion() {
     modePill(),
     timerEl(state.endsAt),
     categoryTag(state.category),
-    herdReading(state.reading),
     h('h1', { class: 'question' }, state.question),
     h('p', { class: 'muted center' }, `جاوب ${state.answeredCount} من ${state.playerCount}`),
     h('ul', { class: 'chips center' }, state.players.map((p) => h('li', {

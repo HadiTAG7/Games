@@ -151,7 +151,6 @@ function renderAnswerForm() {
       modePill(),
       timerEl(state.endsAt),
       categoryTag(state.category),
-      herdReading(state.reading),
       h('h1', { class: 'question' }, state.question),
       h('div', { class: 'step' }, h('span', { class: 'step-num' }, '1'), 'اختر رقم تراهن فيه'),
       bets,
@@ -181,7 +180,6 @@ function renderSent() {
     modePill(),
     timerEl(state.endsAt),
     categoryTag(state.category),
-    herdReading(state.reading),
     h('h1', { class: 'question' }, state.question),
     h('div', { class: 'card sent' },
       h('div', { class: 'big-emoji' }, icon('circle-check')),
@@ -282,6 +280,7 @@ function renderResults() {
   const winners = state.groups.filter((g) => g.winner).map((g) => g.text);
   return h('main', { class: 'stage narrow' },
     verdict(state.last),
+    herdReading(state.reading),
     h('p', { class: 'center' }, winners.length
       ? [`${mode.winnersTitle}: `, h('b', {}, winners.join(' / '))]
       : mode.noWinners),
