@@ -220,7 +220,7 @@ const sfx = (() => {
   function dock({ withMusic = false } = {}) {
     dockMusic = withMusic;
     dockEl = h('div', { class: 'sound-dock' });
-    document.body.append(dockEl);
+    (document.querySelector('.majlis-bar') || document.body).prepend(dockEl);
     renderDock();
   }
 

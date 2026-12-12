@@ -1,13 +1,13 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { RoomText as Text } from '../../components/Majlis';
 import { Ionicons } from '@expo/vector-icons';
 import { Banner, Card, Pill, TeamScoreboard, TimerBadge } from '../../components/UI';
 import { COLORS, FONTS } from '../../theme';
-import { otherTeam, teamLabel } from '../../lib/format';
+import { otherTeam, resolveMediaUrl, teamLabel } from '../../lib/format';
 import { PlayerGameProps } from './Top10Player';
 
-export function SeenPlayer({ state }: PlayerGameProps) {
+export function SeenPlayer({ state, serverUrl }: PlayerGameProps) {
   const { me, phase, current } = state;
   const team = me.team as 'red' | 'blue' | null;
   const names = state.settings?.teamNames;
@@ -36,11 +36,11 @@ export function SeenPlayer({ state }: PlayerGameProps) {
         <TeamScoreboard score={state.score} teamNames={names} myTeam={team} />
         <View style={styles.catGrid}>
           {(state.board ?? []).map((cat: any) => (
-            <Card key={cat.id} style={styles.catCard}>
-              <Text style={styles.catTitle} numberOfLines={1}>{cat.name}</Text>
+            <Card key={cat.category.id} style={styles.catCard}>
+              <Text style={styles.catTitle} numberOfLines={2}>{cat.category.name}</Text>
               <View style={styles.tilesRow}>
                 {cat.tiles.map((t: any) => (
-                  <View key={t.id} style={[styles.tile, t.used ? styles.tileUsed : null]}>
+                  <View key={t.id} style={[styles.tile, t.wonBy ? styles.tileUsed : null]}>
                     <Text style={styles.tileText}>{t.value}</Text>
                   </View>
                 ))}
@@ -66,6 +66,7 @@ export function SeenPlayer({ state }: PlayerGameProps) {
   }
 
   if (phase === 'question' || phase === 'steal') {
+    const image = resolveMediaUrl(serverUrl, current.question?.img);
     return (
       <View style={styles.wrap}>
         <Banner
@@ -75,6 +76,7 @@ export function SeenPlayer({ state }: PlayerGameProps) {
         <TimerBadge endsAt={current?.endsAt} />
         <Card style={styles.centerCard}>
           <Pill text={`${current.category?.name} · ${current.value}`} />
+          {image && <Image source={{ uri: image }} style={styles.cardImg} resizeMode="contain" />}
           <Text style={styles.question}>{typeof current.question === 'string' ? current.question : current.question?.q}</Text>
         </Card>
         <TeamScoreboard score={state.score} teamNames={names} myTeam={team} />
@@ -88,7 +90,7 @@ export function SeenPlayer({ state }: PlayerGameProps) {
       <View style={styles.wrap}>
         <Banner
           kind={winner ? (winner === team ? 'good' : 'bad') : 'neutral'}
-          text={winner ? `كسبها ${teamLabel(winner, names)} (+${current.result.points})` : 'محد جابها هالمرة'}
+          text={winner ? `كسبها ${teamLabel(winner, names)} (+${current.result.gain})` : 'محد جابها هالمرة'}
         />
         <Card style={styles.centerCard}>
           <Text style={styles.muted}>الجواب</Text>
@@ -120,9 +122,10 @@ const styles = StyleSheet.create({
   bigAns: { fontFamily: FONTS.extraBold, fontSize: 24, color: COLORS.good, textAlign: 'center' },
   question: { fontFamily: FONTS.extraBold, fontSize: 20, color: COLORS.text, textAlign: 'center', lineHeight: 30 },
   muted: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.muted, textAlign: 'center' },
+  cardImg: { width: '100%', height: 190, borderRadius: 14 },
   catGrid: { gap: 8 },
   catCard: { padding: 12, gap: 8 },
-  catTitle: { fontFamily: FONTS.bold, fontSize: 15, color: COLORS.text },
+  catTitle: { textAlign: 'right', fontFamily: FONTS.bold, fontSize: 15, color: COLORS.text },
   tilesRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   tile: {
     paddingVertical: 6,
@@ -130,6 +133,6 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     backgroundColor: 'rgba(77,163,255,0.22)',
   },
-  tileUsed: { opacity: 0.25 },
+  tileUsed: { opacity: 0.42 },
   tileText: { fontFamily: FONTS.extraBold, fontSize: 14, color: '#fff' },
 });

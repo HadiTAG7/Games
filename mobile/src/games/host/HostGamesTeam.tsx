@@ -225,7 +225,7 @@ export function FeudHost({ state, act }: HostGameProps) {
 }
 
 /* ---------- 10. «سين جيم» Host ---------- */
-export function SeenHost({ state, act }: HostGameProps) {
+export function SeenHost({ state, act, serverUrl }: HostGameProps) {
   const [showAns, setShowAns] = useState(true);
   const { phase, current } = state;
   const names = state.settings?.teamNames;
@@ -237,15 +237,15 @@ export function SeenHost({ state, act }: HostGameProps) {
         <TeamScoreboard score={state.score} teamNames={names} />
         <Banner kind="info" text={`دور ${teamLabel(state.turn, names)}: اختر السؤال`} />
         {(state.board ?? []).map((cat: any) => (
-          <Card key={cat.id} style={{ padding: 12 }}>
-            <Text style={styles.h2}>{cat.name}</Text>
+          <Card key={cat.category.id} style={{ padding: 12 }}>
+            <Text style={styles.h2}>{cat.category.name}</Text>
             <View style={styles.rowWrap}>
               {cat.tiles.map((t: any) => (
                 <Button
                   key={t.id}
                   size="sm"
                   title={String(t.value)}
-                  disabled={t.used}
+                  disabled={Boolean(t.wonBy)}
                   onPress={() => send('host:sj-pick', { tileId: t.id })}
                 />
               ))}
@@ -275,12 +275,14 @@ export function SeenHost({ state, act }: HostGameProps) {
   }
 
   if (phase === 'question' || phase === 'steal') {
+    const image = resolveMediaUrl(serverUrl, current.question?.img);
     const active = phase === 'steal' ? otherTeam(current.team) : current.team;
     return (
       <View style={styles.wrap}>
         <Banner kind="info" text={phase === 'steal' ? `فرصة سرقة لـ${teamLabel(active, names)}` : `${teamLabel(active, names)} يجاوب`} />
         <TimerBadge endsAt={current.endsAt} />
         <Card style={styles.centerCard}>
+          {image && <Image source={{ uri: image }} style={styles.cardImg} resizeMode="contain" />}
           <Text style={styles.question}>{typeof current.question === 'string' ? current.question : current.question?.q}</Text>
           <Pressable onPress={() => setShowAns((v) => !v)} style={styles.ansBox}>
             <Text style={styles.muted}>{showAns ? 'الجواب' : 'اضغط لكشف الجواب'}</Text>

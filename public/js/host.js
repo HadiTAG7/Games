@@ -1,4 +1,4 @@
-/* global io, $, h, emit, storage, toast, connectionBanner, syncClock, setTheme, sfx, nightList, syncCrown, TEAM_ORDER, TEAM_INFO, otherTeam, teamLabel, useTeamNames,
+/* global dressRoomHeader, resumeRoom, io, $, h, emit, storage, toast, connectionBanner, syncClock, setTheme, sfx, nightList, syncCrown, TEAM_ORDER, TEAM_INFO, otherTeam, teamLabel, useTeamNames,
    showScreen, motionKind, bumpChanges, icon, teamDot, gameLogo */
 'use strict';
 
@@ -70,29 +70,35 @@ function setRemoteFullView(on) {
 document.body.classList.toggle('is-remote', isRemote());
 if (initialGame) setTheme(initialGame); // the game page's colours carry on while the room opens
 
-connectionBanner(socket);
+const roomStatus = connectionBanner(socket);
 if (!isRemote()) {
   sfx.dock({ withMusic: true });
   sfx.timerTicks = true; // the big screen ticks through the last seconds
 }
 
 socket.on('connect', async () => {
-  const saved = forceNew ? null : storage(SESSION_KEY);
-  let res = saved ? await emit(socket, 'host:resume', saved) : null;
-  if (!res || !res.ok) {
-    if (isRemote()) {
-      storage(REMOTE_KEY, null);
-      document.body.classList.remove('is-remote');
-      toast('انتهت جلسة الريموت أو الغرفة مغلقة');
-    }
-    res = await emit(socket, 'host:create', { gameType: initialGame });
-  }
-  forceNew = false;
-  initialGame = null;
+  const saved = info ? { code: info.code, hostToken: info.hostToken } : forceNew ? null : storage(SESSION_KEY);
+  const connection = socket.id;
+  roomStatus(saved ? 'نرجعك للغرفة…' : 'نجهّز الغرفة…');
+  const res = saved
+    ? await resumeRoom(socket, 'host:resume', saved)
+    : await emit(socket, 'host:create', { gameType: initialGame });
+  if (!res || !socket.connected || socket.id !== connection) return;
   if (!res.ok) {
-    toast(res.error);
+    if (res.sessionExpired && storage(SESSION_KEY)?.hostToken === saved?.hostToken) {
+      storage(SESSION_KEY, null);
+      storage(REMOTE_KEY, null);
+    }
+    socket.disconnect();
+    roomStatus();
+    app.replaceChildren(h('main', { class: 'narrow card center' },
+      h('h1', {}, res.error), homeLink,
+      !isRemote() && h('a', { class: 'btn primary big', href: '/host?new=1' }, 'افتح غرفة جديدة')));
     return;
   }
+  roomStatus();
+  forceNew = false;
+  initialGame = null;
   if (!info || info.code !== res.code) renderedKey = null;
   info = res;
   hostAttached = true;
@@ -257,9 +263,12 @@ function drawRoom() {
   if (['lobby', 'final'].includes(state.phase) && !app.querySelector('.game-pick-card')) {
     const picker = app.querySelector('.game-picker');
     const card = gamePickCard(state, true, act);
-    if (picker) picker.before(card);
+    if (picker) picker.after(card);
     else app.querySelector('main')?.append(card);
   }
+  dressRoomHeader(app, state);
+  const online = app.querySelector('.lobby-online');
+  if (online) online.textContent = 'المتصلون الآن · ' + state.players.filter(p => p.connected).length;
   const topbar = app.querySelector('.topbar');
   if (topbar) {
     if (!remote && info?.remoteQrSvg) {
@@ -341,16 +350,17 @@ function field(label, control) {
 
 function joinCard() {
   return h('section', { class: 'card join-card' },
-    h('h2', {}, 'امسحوا الباركود وادخلوا ', icon('smartphone')),
+    h('span', { class: 'lobby-online', role: 'status' }),
+    h('h2', {}, 'امسحوا الرمز وادخلوا'),
     h('div', { class: 'qr', html: info.qrSvg }),
     h('div', { class: 'big-code' }, h('small', {}, 'أو ادخلوا برقم الغرفة'), h('b', {}, state.code)),
-    h('button', { class: 'link-btn', title: 'نسخ الرابط', onclick: copyLink }, info.joinUrl),
+    h('button', { class: 'btn', title: info.joinUrl, onclick: copyLink }, icon('smartphone'), ' نسخ رابط الغرفة'),
   );
 }
 
-/** The two games as cards; picking one switches the whole room. */
 function gamePicker() {
-  return h('div', { class: 'game-picker', role: 'radiogroup', 'aria-label': 'اللعبة' },
+  const current = state.games.find(game => game.id === state.gameType);
+  const choices = h('div', { class: 'game-picker', role: 'radiogroup', 'aria-label': 'اللعبة' },
     state.games.map((game) => h('button', {
       type: 'button',
       class: `game-option${game.id === state.gameType ? ' picked' : ''}`,
@@ -358,6 +368,10 @@ function gamePicker() {
       'aria-checked': String(game.id === state.gameType),
       onclick: () => { if (game.id !== state.gameType) act('host:game-type', { gameType: game.id }); },
     }, gameLogo(game.id), h('b', {}, game.name))));
+  return h('details', { class: 'room-switch' },
+    h('summary', {}, gameLogo(current.id), h('b', {}, current.name),
+      h('span', {}, 'تغيير أو تصويت ', icon('dices'))),
+    choices);
 }
 
 function kick(player) {

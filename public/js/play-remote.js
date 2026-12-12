@@ -1,4 +1,4 @@
-/* global io, h, emit, storage, toast, icon, gameLogo, teamLabel, teamShort, otherTeam, TEAM_ORDER */
+/* global resumeRoom, io, h, emit, storage, toast, icon, gameLogo, teamLabel, teamShort, otherTeam, TEAM_ORDER */
 'use strict';
 
 // Integrated Host Remote Dock & Bottom Sheet inside /play.
@@ -91,8 +91,9 @@ function connectForRoom(code) {
   rAuth = { code: saved.code, hostToken: saved.hostToken };
   rSocket = io({ forceNew: true });
   rSocket.on('connect', async () => {
-    const res = await emit(rSocket, 'host:resume', rAuth);
-    if (!res.ok) {
+    const target = rSocket;
+    const res = await resumeRoom(target, 'host:resume', rAuth, () => target === rSocket);
+    if (res?.sessionExpired && target === rSocket) {
       storage(PLAY_REMOTE_KEY, null);
       teardown();
     }

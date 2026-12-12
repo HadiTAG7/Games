@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, Card, Pill } from '../components/UI';
+import { Button, Pill } from '../components/UI';
 import { DEFAULT_SERVER_URL, GAME_CATALOG, GameId } from '../config';
 import { COLORS, FONTS } from '../theme';
 import { toLatinDigits } from '../lib/format';
@@ -21,119 +21,74 @@ export function HomeScreen({
   onOpenSettings: () => void;
 }) {
   const [code, setCode] = useState('');
-
-  const handleJoin = () => {
-    const clean = toLatinDigits(code).trim();
-    if (!/^\d{4}$/.test(clean)) return;
+  const [query, setQuery] = useState('');
+  const [category, setCategory] = useState(0);
+  const selected = categories[category];
+  const games = GAME_CATALOG.filter(game =>
+    (!selected.ids || selected.ids.includes(game.id)) &&
+    normalize([game.id, game.name, game.tagline, game.modeLabel].join(' ')).includes(normalize(query))
+  );
+  const validCode = /^[1-9]\d{3}$/.test(code);
+  function join() {
+    if (!validCode) return;
     haptics.medium();
-    onJoinRoom(clean);
-  };
-
+    onJoinRoom(code);
+  }
   return (
-    <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-      {/* Top utility bar */}
-      <View style={styles.topRow}>
-        <Pressable onPress={onOpenAccount} style={styles.iconBtn}>
-          <Ionicons name="person-circle-outline" size={22} color={COLORS.text} />
-          <Text style={styles.iconBtnText}>حسابي</Text>
+    <ScrollView style={styles.page} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <View style={styles.row}>
+        <Text style={styles.brand}>ألعاب الشلة</Text>
+        <Pressable onPress={onOpenAccount} accessibilityRole="button" accessibilityLabel="حسابي" style={styles.tool}>
+          <Ionicons name="person-outline" color={COLORS.text} size={22} />
         </Pressable>
-        <Pressable onPress={onOpenSettings} style={styles.iconBtn}>
-          <Ionicons name="settings-outline" size={20} color={COLORS.muted} />
+        <Pressable onPress={onOpenSettings} accessibilityRole="button" accessibilityLabel="الإعدادات" style={styles.tool}>
+          <Ionicons name="settings-outline" color={COLORS.text} size={22} />
         </Pressable>
       </View>
-
-      {/* Hero */}
       <View style={styles.hero}>
-        <View style={styles.logoBox}>
-          <Ionicons name="dice" size={42} color={COLORS.accentInk} />
+        <Text style={styles.title}>الشلة كاملة؟ <Text style={styles.gold}>يلا نلعب!</Text></Text>
+        <Button title="أنشئ غرفة" variant="primary" size="lg" onPress={() => onCreateHost()} />
+        <View style={styles.join}>
+          <TextInput value={code} keyboardType="number-pad" accessibilityLabel="رمز الغرفة" placeholder="رمز الغرفة"
+            onChangeText={text => setCode(toLatinDigits(text).replace(/\D/g, '').slice(0, 4))}
+            onSubmitEditing={join} placeholderTextColor={COLORS.muted} style={styles.code} />
+          <Button title="دخول" disabled={!validCode} onPress={join} />
+          <Pressable onPress={onOpenScanner} accessibilityRole="button" accessibilityLabel="مسح رمز الغرفة بالكاميرا" style={styles.tool}>
+            <Ionicons name="qr-code-outline" color={COLORS.text} size={25} />
+          </Pressable>
         </View>
-        <Text style={styles.title}>ألعاب الشلة</Text>
-        <Text style={styles.subtitle}>13 لعبة جماعية للشلة — ادخل من جوالك أو افتح غرفة كمضيف</Text>
       </View>
-
-      {/* Primary Action: Player Join + QR Scan */}
-      <Card style={styles.joinCard}>
-        <Text style={styles.sectionTitle}>عندك رقم غرفة؟ ادخل كلاعب</Text>
-        <View style={styles.joinRow}>
-          <TextInput
-            style={styles.codeInput}
-            value={code}
-            onChangeText={(v) => setCode(toLatinDigits(v).replace(/\D/g, '').slice(0, 4))}
-            placeholder="1234"
-            placeholderTextColor={COLORS.muted}
-            keyboardType="number-pad"
-            maxLength={4}
-            returnKeyType="go"
-            onSubmitEditing={handleJoin}
-          />
-          <Button
-            title="ادخل"
-            variant="primary"
-            size="lg"
-            disabled={code.length !== 4}
-            onPress={handleJoin}
-            style={{ minWidth: 100 }}
-          />
-        </View>
-        <Button
-          title="امسح الباركود بالكاميرا"
-          icon="qr-code-outline"
-          variant="default"
-          size="lg"
-          onPress={onOpenScanner}
-        />
-      </Card>
-
-      {/* Primary Action: Host Room */}
-      <Card style={styles.hostCard}>
-        <View style={styles.hostHead}>
-          <Ionicons name="tv-outline" size={26} color={COLORS.accent} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.sectionTitle}>تبي تفتح غرفة جديدة؟</Text>
-            <Text style={styles.muted}>افتح غرفة كمضيف وطلع الباركود للشلة، وتقدر تبدّل بين كل الألعاب</Text>
-          </View>
-        </View>
-        <Button
-          title="افتح غرفة جديدة (مضيف)"
-          icon="add-circle-outline"
-          variant="primary"
-          size="lg"
-          onPress={() => onCreateHost()}
-        />
-      </Card>
-
-      {/* Games Grid */}
-      <Text style={styles.gridTitle}>أو اختر لعبة وافتح غرفتها مباشرة</Text>
+      <View style={styles.row}>
+        <Text style={styles.heading}>وش نلعب؟</Text>
+        <Pill text={String(games.length)} color={COLORS.accent} bg={COLORS.cardAlt} />
+      </View>
+      <View style={styles.search}>
+        <Ionicons name="search-outline" color={COLORS.muted} size={21} />
+        <TextInput value={query} onChangeText={setQuery} placeholder="ابحث عن لعبة" accessibilityLabel="ابحث عن لعبة"
+          placeholderTextColor={COLORS.muted} style={styles.input} returnKeyType="search" />
+        {!!query && <Pressable accessibilityRole="button" accessibilityLabel="مسح البحث" onPress={() => setQuery('')} hitSlop={10}>
+          <Ionicons name="close-circle" size={22} color={COLORS.muted} />
+        </Pressable>}
+      </View>
+      <View style={styles.filters}>
+        {categories.map((item, index) => (
+          <Pressable key={item.label} accessibilityRole="button" accessibilityState={{ selected: category === index }}
+            style={[styles.filter, category === index && styles.active]} onPress={() => setCategory(index)}>
+            <Text style={[styles.filterText, category === index && styles.ink]}>{item.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+      {!games.length && <Button title="اعرض كل الألعاب" onPress={() => { setQuery(''); setCategory(0); }} />}
       <View style={styles.grid}>
-        {GAME_CATALOG.map((g) => (
-          <Pressable
-            key={g.id}
-            onPress={() => {
-              haptics.light();
-              onCreateHost(g.id);
-            }}
-            style={({ pressed }) => [
-              styles.tile,
-              { backgroundColor: g.card, borderColor: `${g.accent}55`, opacity: pressed ? 0.85 : 1 },
-            ]}
-          >
-            {g.cover ? (
-              <Image
-                source={{ uri: `${DEFAULT_SERVER_URL}/covers/${g.id}.webp` }}
-                style={styles.tileCover}
-                resizeMode="cover"
-              />
-            ) : (
-              <View style={[styles.tileIcon, { backgroundColor: `${g.accent}22` }]}>
-                <Ionicons name={(g.icon as any) || 'game-controller-outline'} size={28} color={g.accent} />
-              </View>
-            )}
-            <View style={styles.tileBody}>
-              <Text style={styles.tileName}>{g.name}</Text>
-              <Text style={styles.tileTag} numberOfLines={2}>{g.tagline}</Text>
-              <View style={styles.tileMeta}>
-                <Pill text={g.modeLabel} color={g.accent} bg="rgba(0,0,0,0.34)" />
-              </View>
+        {games.map(game => (
+          <Pressable key={game.id} accessibilityRole="button" accessibilityLabel={game.name + '، ' + game.tagline}
+            onPress={() => { haptics.light(); onCreateHost(game.id); }}
+            style={({ pressed }) => [styles.tile, { backgroundColor: game.card, opacity: pressed ? 0.75 : 1 }]}>
+            <Image source={{ uri: DEFAULT_SERVER_URL + '/covers/' + game.id + '.webp' }} style={styles.cover} resizeMode="cover" />
+            <View style={styles.caption}>
+              <Text style={styles.gameName}>{game.name}</Text>
+              <Text style={[styles.mode, { color: game.accent }]}>{game.modeLabel}</Text>
+              <Text style={styles.tagline}>{game.tagline}</Text>
             </View>
           </Pressable>
         ))}
@@ -142,72 +97,40 @@ export function HomeScreen({
   );
 }
 
+const categories: { label: string; ids?: GameId[] }[] = [
+  { label: 'الكل' },
+  { label: 'معلومات', ids: ['seen', 'letters', 'feud', 'truth', 'top10', 'mystery', 'auction'] },
+  { label: 'خداع وتخمين', ids: ['herd', 'outsider', 'mafia', 'who', 'scam', 'faker', 'scale'] },
+  { label: 'سرعة', ids: ['time', 'letters', 'truth', 'fazaa', 'auction', 'dallal'] },
+  { label: 'تعاون', ids: ['fazaa', 'dallal'] },
+];
+function normalize(text: string) {
+  return toLatinDigits(text).toLowerCase().replace(/[ـً-ٰٟ\s؟]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي');
+}
 const styles = StyleSheet.create({
-  scroll: { padding: 18, paddingBottom: 42, gap: 14 },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  iconBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: 'rgba(255,255,255,0.08)',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-  },
-  iconBtnText: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.text },
-  hero: { alignItems: 'center', gap: 8, paddingVertical: 8 },
-  logoBox: {
-    width: 74,
-    height: 74,
-    borderRadius: 22,
-    backgroundColor: COLORS.accent,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  title: { fontFamily: FONTS.extraBold, fontSize: 32, color: COLORS.text },
-  subtitle: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.muted, textAlign: 'center', lineHeight: 22 },
-  joinCard: { gap: 12 },
-  hostCard: { gap: 12, borderColor: 'rgba(255,210,63,0.35)' },
-  hostHead: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  sectionTitle: { fontFamily: FONTS.bold, fontSize: 17, color: COLORS.text },
-  muted: { fontFamily: FONTS.regular, fontSize: 13, color: COLORS.muted, marginTop: 2 },
-  joinRow: { flexDirection: 'row', gap: 10 },
-  codeInput: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.32)',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 14,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    color: '#fff',
-    fontFamily: FONTS.extraBold,
-    fontSize: 24,
-    letterSpacing: 6,
-    textAlign: 'center',
-  },
-  gridTitle: { fontFamily: FONTS.bold, fontSize: 16, color: COLORS.muted, marginTop: 6 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'space-between' },
-  tile: {
-    width: '48.4%',
-    borderRadius: 18,
-    overflow: 'hidden',
-    borderWidth: 1,
-  },
-  tileCover: {
-    width: '100%',
-    height: 112,
-  },
-  tileBody: {
-    padding: 12,
-    gap: 5,
-  },
-  tileIcon: {
-    height: 112,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tileName: { fontFamily: FONTS.extraBold, fontSize: 17, color: COLORS.text },
-  tileTag: { fontFamily: FONTS.regular, fontSize: 12, color: COLORS.muted, lineHeight: 18, minHeight: 36 },
-  tileMeta: { flexDirection: 'row', marginTop: 2 },
+  page: { flex: 1, backgroundColor: '#100e20' },
+  content: { width: '100%', maxWidth: 740, alignSelf: 'center', padding: 16, gap: 14, paddingBottom: 44 },
+  row: { flexDirection: 'row-reverse', gap: 10, alignItems: 'center' },
+  brand: { flex: 1, fontFamily: FONTS.extraBold, fontSize: 25, textAlign: 'right', color: COLORS.text },
+  tool: { width: 46, height: 46, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.cardAlt, borderRadius: 15 },
+  hero: { backgroundColor: '#6234c7', borderRadius: 25, padding: 16, gap: 14 },
+  title: { color: '#fff', fontFamily: FONTS.extraBold, fontSize: 29, textAlign: 'center' },
+  gold: { color: '#ffdf68' },
+  join: { flexDirection: 'row-reverse', alignItems: 'center', gap: 8, padding: 6, backgroundColor: '#171329', borderRadius: 18 },
+  code: { flex: 1, fontFamily: FONTS.bold, fontSize: 18, color: COLORS.text, textAlign: 'center', minHeight: 46 },
+  heading: { flex: 1, fontFamily: FONTS.extraBold, fontSize: 23, color: COLORS.text, textAlign: 'right' },
+  search: { flexDirection: 'row-reverse', gap: 10, alignItems: 'center', paddingHorizontal: 14, backgroundColor: COLORS.card, borderRadius: 16 },
+  input: { flex: 1, fontFamily: FONTS.medium, fontSize: 16, color: COLORS.text, minHeight: 48, textAlign: 'right' },
+  filters: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 6 },
+  filter: { padding: 10, backgroundColor: COLORS.cardAlt, borderRadius: 18 },
+  active: { backgroundColor: '#ffdf68' },
+  filterText: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.text },
+  ink: { color: '#19142e' },
+  grid: { flexDirection: 'row-reverse', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 14 },
+  tile: { width: '48.5%', borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: COLORS.border },
+  cover: { width: '100%', aspectRatio: 1.5 },
+  caption: { padding: 12, gap: 4 },
+  gameName: { color: COLORS.text, fontFamily: FONTS.extraBold, fontSize: 18, textAlign: 'right' },
+  mode: { fontFamily: FONTS.bold, fontSize: 13, textAlign: 'right' },
+  tagline: { color: '#ded9ed', fontFamily: FONTS.regular, fontSize: 14, textAlign: 'right' },
 });

@@ -16,6 +16,8 @@ const { Client } = require('@modelcontextprotocol/sdk/client/index.js');
 const { StreamableHTTPClientTransport } = require('@modelcontextprotocol/sdk/client/streamableHttp.js');
 const { UnauthorizedError } = require('@modelcontextprotocol/sdk/client/auth.js');
 
+const { resumeRoom } = require('../mobile/src/lib/resumeRoom');
+
 const ADMIN = 'كلمة سر المراجعة';
 
 /**
@@ -520,6 +522,80 @@ test('configured but unavailable accounts storage prevents startup and local acc
   assert.match(output, /Accounts storage unavailable/);
   assert.doesNotMatch(output, /السيرفر شغّال/);
   assert.ok(!fs.existsSync(path.join(dir, 'accounts.json')));
+});
+
+test('host and players recover the same live question and private answers after transport loss', { timeout: 15000 }, async (t) => {
+  const base = await startServer(t);
+  assert.equal((await fetch(base + '/js/resumeRoom.js')).status, 200);
+  const connect = () => {
+    const socket = io(base, { forceNew: true, ackTimeout: 3000, reconnection: false });
+    t.after(() => socket.close());
+    return socket;
+  };
+  const host = connect();
+  let view;
+  host.on('host:state', next => { view = next; });
+  const { code, hostToken } = await host.emitWithAck('host:create', { gameType: 'herd' });
+  const phones = [connect(), connect(), connect()];
+  const sessions = [];
+  const screens = [];
+  for (const [i, phone] of phones.entries()) {
+    phone.on('player:state', next => { screens[i] = next; });
+    sessions.push(await phone.emitWithAck('player:join', { code, name: 'لاعب ' + i }));
+  }
+  assert.ok((await host.emitWithAck('host:settings', { timer: 0 })).ok);
+  assert.ok((await host.emitWithAck('host:start', {})).ok);
+  const question = view.question;
+  const text = 'إجابة سرية';
+  assert.ok((await phones[0].emitWithAck('player:answer', { value: 4, text })).ok);
+  const reconnect = async socket => {
+    const old = socket.id;
+    socket.io.engine.close();
+    const ready = new Promise(resolve => socket.once('connect', resolve));
+    socket.connect();
+    await ready;
+    assert.notEqual(socket.id, old);
+  };
+  // One phone stays online so the question remains open.
+  await Promise.all([host, ...phones.slice(0, 2)].map(reconnect));
+  for (const i of [0, 1]) {
+    const restored = await resumeRoom(phones[i], 'player:join', sessions[i]);
+    assert.equal(restored.playerId, sessions[i].playerId);
+    assert.equal(restored.resumeToken, sessions[i].resumeToken);
+    assert.equal(screens[i].question, question);
+  }
+  assert.equal((await resumeRoom(host, 'host:resume', { code, hostToken })).code, code);
+  assert.equal(view.phase, 'question');
+  assert.equal(view.question, question);
+  assert.equal(view.playerCount, 3);
+  assert.equal(screens[0].myAnswer.text, text);
+  assert.ok(!JSON.stringify([view, screens[1]]).includes(text));
+  assert.ok((await host.emitWithAck('host:reveal', {})).ok);
+  assert.equal(view.phase, 'reveal');
+  const stranger = connect();
+  await new Promise(resolve => stranger.once('connect', resolve));
+  assert.ok((await resumeRoom(stranger, 'host:resume', { code, hostToken: 'invalid' })).sessionExpired);
+  assert.ok((await resumeRoom(stranger, 'player:join', { ...sessions[0], resumeToken: 'invalid' })).sessionExpired);
+});
+
+test('resuming retries a lost acknowledgement with the same credentials and ignores stale replies', async () => {
+  for (const event of ['host:resume', 'player:join']) {
+    const credentials = { code: '4321' };
+    let calls = 0;
+    const socket = {
+      id: 'first', connected: true, timeout() { return this; },
+      async emitWithAck(name, payload) {
+        assert.equal(name, event);
+        assert.equal(payload, credentials);
+        if (++calls === 1) throw new Error('timeout');
+        if (calls === 3) this.id = 'second';
+        return { ok: true };
+      },
+    };
+    assert.ok((await resumeRoom(socket, event, credentials)).ok);
+    assert.equal(calls, 2);
+    assert.equal(await resumeRoom(socket, event, credentials), null);
+  }
 });
 
 test('the host can cancel Mafia and a player can leave from all their devices', async (t) => {

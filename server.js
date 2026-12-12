@@ -55,6 +55,11 @@ app.use(express.static(path.join(__dirname, 'public'), {
     if (/\.(html|css|js)$/.test(filePath)) res.setHeader('Cache-Control', 'no-cache');
   },
 }));
+// Serve just the shared session helper, never the rest of the mobile sources.
+app.get('/js/resumeRoom.js', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  res.sendFile(path.join(__dirname, 'mobile/src/lib/resumeRoom.js'));
+});
 // Country flags for «تحدي الوقت» (flag-icons, MIT).
 app.use('/flags', express.static(path.join(path.dirname(require.resolve('flag-icons/package.json')), 'flags'), { maxAge: '7d' }));
 // Card data for the preview page.
@@ -384,7 +389,10 @@ io.on('connection', (socket) => {
         reply({ ok: true, ...(await handler(payload || {})) });
       } catch (err) {
         if (!(err instanceof GameError)) console.error(`[${event}]`, err);
-        reply({ ok: false, error: err instanceof GameError ? err.message : 'صار خطأ، جرّب مرة ثانية' });
+        const resuming = event === 'host:resume' || (event === 'player:join' && payload?.playerId != null);
+        const failure = { ok: false, error: err instanceof GameError ? err.message : 'صار خطأ، جرّب مرة ثانية' };
+        if (resuming && err instanceof GameError) failure.sessionExpired = true;
+        reply(failure);
       }
     });
   };
@@ -429,6 +437,7 @@ io.on('connection', (socket) => {
   async function attachHost(room, hostToken = room.hostToken) {
     const canBindOwner = hostToken === room.hostToken;
     await loadOwner(room, canBindOwner).catch((err) => console.error('[owner]', err.message));
+    if (!socket.connected) return;
     leaveCurrent();
     socket.data = { role: 'host', code: room.code, canBindOwner };
     socket.join(hostChannel(room.code));

@@ -3,9 +3,11 @@ import { Alert, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react
 import { MajlisControls, RoomText as Text, useMajlis } from '../components/Majlis';
 import { Socket } from 'socket.io-client';
 import { Ionicons } from '@expo/vector-icons';
-import { Banner, Button, Card, NightCrownModal, Pill } from '../components/UI';
+import { RoomHeader } from '../components/RoomHeader';
+import { RoomCardColor, Banner, Button, Card, NightCrownModal, Pill } from '../components/UI';
 import { GAME_BY_ID } from '../config';
 import { COLORS, FONTS, themeForGame } from '../theme';
+import { resumeRoom } from '../lib/resumeRoom';
 import { createRoomSocket, emitAck, syncClock } from '../lib/socket';
 import { getLastPlayerName, getPlayerSession, savePlayerSession, setLastPlayerName } from '../lib/storage';
 import { fetchRoomGroupNames } from '../lib/api';
@@ -66,6 +68,7 @@ export function PlayerRoomScreen({
 }) {
   const socketRef = useRef<Socket | null>(null);
   const [connected, setConnected] = useState(false);
+  const [status, setStatus] = useState('جاري الاتصال…');
   const [code, setCode] = useState(initialCode);
   const [name, setName] = useState('');
   const [groupNames, setGroupNames] = useState<string[]>([]);
@@ -78,22 +81,32 @@ export function PlayerRoomScreen({
 
   const emit = (event: string, payload?: Record<string, any>) => emitAck(socketRef.current, event, payload);
 
+  const attempt = useRef(0);
   const joinRoom = async (roomCode: string, playerName: string, saved?: PlayerSession | null) => {
+    const socket = socketRef.current;
+    if (!socket?.connected) return;
+    const connection = socket.id;
+    const token = ++attempt.current;
+    const current = () => attempt.current === token && socketRef.current === socket && socket.id === connection;
     setJoining(true);
     setError('');
-    const res = await emit('player:join', {
-      code: roomCode,
-      name: playerName,
-      playerId: saved?.playerId,
-      resumeToken: saved?.resumeToken,
-    });
+    if (saved) {
+      setConnected(false);
+      setStatus('نرجعك للغرفة…');
+    }
+    const res = saved
+      ? await resumeRoom(socket, 'player:join', { code: roomCode, playerId: saved.playerId, resumeToken: saved.resumeToken }, current)
+      : await socket.emitWithAck('player:join', { code: roomCode, name: playerName }).catch(() => null);
+    if (!res || !socket.connected || !current()) return;
     setJoining(false);
+    setConnected(true);
     if (!res.ok) {
-      if (saved) await savePlayerSession(null, roomCode);
       setSession(null);
       sessionRef.current = null;
+      setState(null);
       setError(res.error || 'ما قدرنا ندخل الغرفة');
       haptics.error();
+      if (res.sessionExpired) await savePlayerSession(null, roomCode);
       return;
     }
     const nextSession: PlayerSession = {
@@ -128,17 +141,25 @@ export function PlayerRoomScreen({
     socketRef.current = socket;
 
     socket.on('connect', async () => {
-      setConnected(true);
+      const connection = socket.id;
       const targetCode = sessionRef.current?.code || initialCode;
-      if (/^\d{4}$/.test(targetCode)) {
-        const saved = sessionRef.current || (await getPlayerSession(targetCode));
-        if (saved) {
-          await joinRoom(targetCode, saved.name, saved);
-        }
+      const saved = sessionRef.current || (/^\d{4}$/.test(targetCode) ? await getPlayerSession(targetCode) : null);
+      if (!socket.connected || socket.id !== connection) return;
+      if (saved) {
+        setName(saved.name);
+        await joinRoom(targetCode, saved.name, saved);
+      } else {
+        setJoining(false);
+        setConnected(true);
       }
     });
 
-    socket.on('disconnect', () => setConnected(false));
+    const offline = () => {
+      setConnected(false);
+      setStatus('انقطع الاتصال، بنحاول نرجعك للغرفة…');
+    };
+    socket.on('disconnect', offline);
+    socket.on('connect_error', offline);
 
     socket.on('player:state', (next: any) => {
       syncClock(next.serverTime);
@@ -147,11 +168,15 @@ export function PlayerRoomScreen({
 
     socket.on('player:kicked', async () => {
       haptics.error();
-      await savePlayerSession(null, sessionRef.current?.code || code);
+      attempt.current++;
+      setJoining(false);
+      setConnected(true);
+      const kickedCode = sessionRef.current?.code || initialCode;
       sessionRef.current = null;
       setSession(null);
       setState(null);
       setError('المضيف طلعك من الغرفة');
+      await savePlayerSession(null, kickedCode);
     });
 
     socket.on('player:left', async ({ code: leftCode }: { code: string }) => {
@@ -160,6 +185,7 @@ export function PlayerRoomScreen({
     });
 
     return () => {
+      socket.removeAllListeners();
       socket.disconnect();
       socketRef.current = null;
     };
@@ -186,92 +212,91 @@ export function PlayerRoomScreen({
 
   return (
     <View style={[styles.root, { backgroundColor: contrast ? '#090a0e' : theme.bg }]}>
-      {/* Topbar */}
-      <View style={styles.topbar}>
+      <RoomHeader game={meta} serverUrl={serverUrl} code={session?.code} label={session ? 'لاعب' : 'دخول الغرفة'}>
         <Button
           size="sm"
           variant="ghost"
           icon={session ? 'log-out-outline' : 'arrow-forward'}
-          title={session ? 'خروج' : 'رجوع'}
-          onPress={session ? leaveRoom : onExit}
+          title={session && connected ? 'خروج' : 'رجوع'}
+          onPress={session && connected ? leaveRoom : onExit}
         />
-        <Text style={styles.brand}>{meta ? meta.name : 'دخول الغرفة'}</Text>
-        {state?.me ? (
-          <Pill text={`${state.me.name}${typeof state.me.score === 'number' ? ` · ${state.me.score}` : ''}`} />
-        ) : (
-          <Pill text={code || '—'} />
+        {session && state?.me && (
+          <Pill text={state.me.name + (typeof state.me.score === 'number' ? ' · ' + state.me.score : '')} />
         )}
-      </View>
+      </RoomHeader>
 
-      {!connected ? <Banner kind="bad" icon="cloud-offline-outline" text="انقطع الاتصال… جاري المحاولة" /> : null}
+      {!connected && <Banner icon="sync-outline" text={status} />}
 
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <MajlisControls />
-        {!session || !state ? (
-          <Card style={styles.joinCard}>
-            <Text style={styles.h1}>ادخل الغرفة</Text>
-            {error ? <Banner kind="bad" text={error} /> : null}
-            <Text style={styles.label}>رقم الغرفة</Text>
-            <TextInput
-              style={styles.input}
-              value={code}
-              onChangeText={(v) => setCode(toLatinDigits(v).replace(/\D/g, '').slice(0, 4))}
-              placeholder="1234"
-              placeholderTextColor={COLORS.muted}
-              keyboardType="number-pad"
-              maxLength={4}
-            />
-            <Text style={styles.label}>اسمك</Text>
-            <TextInput
-              style={styles.input}
-              value={name}
-              onChangeText={setName}
-              placeholder="اكتب اسمك…"
-              placeholderTextColor={COLORS.muted}
-              maxLength={20}
-              returnKeyType="go"
-              onSubmitEditing={() => {
-                if (code.length === 4 && name.trim()) joinRoom(code, name.trim());
-              }}
-            />
-            {groupNames.length ? (
-              <View style={{ gap: 6 }}>
-                <Text style={styles.label}>من الشلة؟ اضغط اسمك:</Text>
-                <View style={styles.namesWrap}>
-                  {groupNames.map((n) => (
-                    <Pressable key={n} onPress={() => setName(n)} style={styles.nameChip}>
-                      <Text style={styles.nameChipText}>{n}</Text>
-                    </Pressable>
-                  ))}
+      <RoomCardColor.Provider value={theme.card}>
+        <ScrollView pointerEvents={connected ? 'auto' : 'none'} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <MajlisControls />
+          {!session || !state ? (
+            <Card style={styles.joinCard}>
+              <Text style={styles.h1}>ادخل مع الشلة</Text>
+              {error ? <Banner kind="bad" text={error} /> : null}
+              <Text style={styles.label}>رقم الغرفة</Text>
+              <TextInput
+                style={[styles.input, styles.code]}
+                accessibilityLabel="رقم الغرفة"
+                value={code}
+                onChangeText={(v) => setCode(toLatinDigits(v).replace(/\D/g, '').slice(0, 4))}
+                placeholder="1234"
+                placeholderTextColor={COLORS.muted}
+                keyboardType="number-pad"
+                maxLength={4}
+              />
+              <Text style={styles.label}>اسمك</Text>
+              <TextInput
+                style={styles.input}
+                value={name}
+                onChangeText={setName}
+                placeholder="اكتب اسمك…"
+                placeholderTextColor={COLORS.muted}
+                maxLength={20}
+                returnKeyType="go"
+                onSubmitEditing={() => {
+                  if (connected && !joining && code.length === 4 && name.trim()) joinRoom(code, name.trim());
+                }}
+              />
+              {groupNames.length ? (
+                <View style={{ gap: 6 }}>
+                  <Text style={styles.label}>من الشلة؟ اضغط اسمك:</Text>
+                  <View style={styles.namesWrap}>
+                    {groupNames.map((n) => (
+                      <Pressable key={n} onPress={() => setName(n)} style={styles.nameChip}>
+                        <Text style={styles.nameChipText}>{n}</Text>
+                      </Pressable>
+                    ))}
+                  </View>
                 </View>
-              </View>
-            ) : null}
-            <Button
-              title={joining ? 'جاري الدخول…' : 'ادخل'}
-              variant="primary"
-              size="lg"
-              disabled={joining || code.length !== 4 || !name.trim() || !connected}
-              onPress={() => joinRoom(code, name.trim())}
+              ) : null}
+              <Button
+                title={joining ? 'جاري الدخول…' : 'ادخل'}
+                variant="primary"
+                size="lg"
+                disabled={joining || code.length !== 4 || !name.trim() || !connected}
+                onPress={() => joinRoom(code, name.trim())}
+              />
+            </Card>
+          ) : state.gamePick ? (
+            <GamePickCard poll={state.gamePick} send={async (event, payload) => {
+              const result = await emit(event, payload);
+              if (!result.ok && result.error) toast(result.error);
+              return result;
+            }} />
+          ) : GameComponent ? (
+            <GameComponent
+              state={state}
+              emit={emit}
+              socket={socketRef.current}
+              serverUrl={serverUrl}
+              toast={toast}
             />
-          </Card>
-        ) : state.gamePick ? (
-          <GamePickCard poll={state.gamePick} send={async (event, payload) => {
-            const result = await emit(event, payload);
-            if (!result.ok && result.error) toast(result.error);
-            return result;
-          }} />
-        ) : GameComponent ? (
-          <GameComponent
-            state={state}
-            emit={emit}
-            socket={socketRef.current}
-            serverUrl={serverUrl}
-            toast={toast}
-          />
-        ) : (
-          <Banner kind="info" text={`اللعبة الحالية (${state.gameType}) جاري تحميلها…`} />
-        )}
-      </ScrollView>
+          ) : (
+            <Banner kind="info" text={`اللعبة الحالية (${state.gameType}) جاري تحميلها…`} />
+          )}
+        </ScrollView>
+      </RoomCardColor.Provider>
 
       <NightCrownModal night={state?.night} meId={session?.playerId} />
     </View>
@@ -280,19 +305,9 @@ export function PlayerRoomScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  topbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    gap: 8,
-  },
-  brand: { fontFamily: FONTS.extraBold, fontSize: 18, color: COLORS.text },
-  scroll: { padding: 16, paddingBottom: 42 },
-  joinCard: { gap: 10 },
+  scroll: { width: '100%', alignSelf: 'center', maxWidth: 660, padding: 14, paddingBottom: 42 },
+  joinCard: { gap: 14, borderRadius: 24, backgroundColor: '#211a3b' },
+  code: { fontSize: 26, letterSpacing: 6, textAlign: 'center', writingDirection: 'ltr' },
   h1: { fontFamily: FONTS.extraBold, fontSize: 24, color: COLORS.text, textAlign: 'center' },
   label: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.muted },
   input: {

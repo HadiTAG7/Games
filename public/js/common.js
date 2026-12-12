@@ -170,10 +170,25 @@ function toast(message, kind = 'error') {
 }
 
 function connectionBanner(socket) {
-  const el = h('div', { class: 'offline', hidden: true }, 'انقطع الاتصال… نحاول نرجع');
+  const el = h('div', { class: 'offline', role: 'status', hidden: true });
   document.body.append(el);
-  socket.on('disconnect', () => { el.hidden = false; });
-  socket.on('connect', () => { el.hidden = true; });
+  function status(message) {
+    el.hidden = !message;
+    el.textContent = message || '';
+    $('#app').inert = Boolean(message);
+  }
+  const offline = () => status('انقطع الاتصال، بنحاول نرجعك للغرفة…');
+  socket.on('disconnect', offline);
+  socket.on('connect_error', offline);
+  return status;
+}
+
+function dressRoomHeader(app, state, player = false) {
+  app.dataset.phase = state.phase;
+  const brand = app.querySelector('.topbar .brand');
+  if (!brand || brand.querySelector('.game-logo')) return;
+  brand.prepend(gameLogo(state.gameType));
+  if (player) brand.append(h('small', { class: 'room-number' }, 'غرفة ', state.code));
 }
 
 /** Dresses the page in a game's colours ([data-theme] in style.css); null goes back to the plain look. */

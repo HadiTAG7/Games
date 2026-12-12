@@ -20,6 +20,8 @@ export interface HostGameProps {
 }
 
 export function HostLobby({ state, info, act, serverUrl }: HostGameProps) {
+  const [choosing, setChoosing] = React.useState(false);
+  const online = state.players.filter((player: { connected: boolean }) => player.connected).length;
   const meta = GAME_BY_ID[state.gameType];
   const isTeam = Boolean(state.teams);
   const names = state.settings?.teamNames;
@@ -73,57 +75,63 @@ export function HostLobby({ state, info, act, serverUrl }: HostGameProps) {
   return (
     <View style={styles.wrap}>
       {/* QR & Join Card */}
-      <Card style={styles.centerCard}>
-        <Text style={styles.h2}>امسحوا الباركود وادخلوا</Text>
+      <Card style={styles.centerCard} bg={meta?.card}>
+        <Pill icon="people-outline" text={'المتصلون الآن · ' + online} color={COLORS.good} />
+        <Text style={styles.h2}>امسحوا الرمز وادخلوا</Text>
         <View style={styles.qrBox}>
           <QRCode value={info.joinUrl} size={170} backgroundColor="#fff" color="#150c2c" />
         </View>
         <Text style={styles.codeLabel}>أو ادخلوا برقم الغرفة</Text>
-        <Text style={styles.bigCode}>{state.code}</Text>
+        <Text style={[styles.bigCode, { color: meta?.accent || COLORS.accent }]}>{state.code}</Text>
         <Button title="مشاركة رابط الغرفة" size="sm" icon="share-social-outline" onPress={shareRoom} />
       </Card>
 
       {/* Game Switcher */}
-      <GamePickCard host send={act} />
-      <Card>
-        <Text style={styles.h2}>اختر اللعبة (الكل يتنقل معك)</Text>
-        <View style={styles.gameGrid}>
-          {(state.games ?? GAME_CATALOG).map((g: any) => {
-            const m = GAME_BY_ID[g.id];
-            const picked = g.id === state.gameType;
-            return (
-              <Pressable
-                key={g.id}
-                onPress={() => {
-                  if (!picked) {
-                    haptics.light();
-                    act('host:game-type', { gameType: g.id });
-                  }
-                }}
-                style={[
-                  styles.gameChip,
-                  picked ? { backgroundColor: m?.accent || COLORS.accent, borderColor: m?.accent || COLORS.accent } : null,
-                ]}
-              >
-                {m?.cover ? (
-                  <Image
-                    source={{ uri: `${serverUrl.replace(/\/+$/, '')}/covers/${g.id}.webp` }}
-                    style={styles.gameThumb}
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <Ionicons
-                    name={(m?.icon as any) || 'game-controller-outline'}
-                    size={16}
-                    color={picked ? COLORS.accentInk : m?.accent || COLORS.text}
-                  />
-                )}
-                <Text style={[styles.gameChipText, picked ? { color: COLORS.accentInk } : null]}>{g.name}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </Card>
+      <Button title={choosing ? 'إغلاق قائمة الألعاب' : 'تغيير اللعبة أو التصويت'}
+        icon="dice-outline" onPress={() => setChoosing(!choosing)} />
+      {choosing && <>
+        <GamePickCard host send={act} />
+        <Card>
+          <Text style={styles.h2}>اختر لعبة للجميع</Text>
+          <View style={styles.gameGrid}>
+            {(state.games ?? GAME_CATALOG).map((g: any) => {
+              const m = GAME_BY_ID[g.id];
+              const picked = g.id === state.gameType;
+              return (
+                <Pressable
+                  key={g.id}
+                  onPress={() => {
+                    setChoosing(false);
+                    if (!picked) {
+                      haptics.light();
+                      act('host:game-type', { gameType: g.id });
+                    }
+                  }}
+                  style={[
+                    styles.gameChip,
+                    picked ? { backgroundColor: m?.accent || COLORS.accent, borderColor: m?.accent || COLORS.accent } : null,
+                  ]}
+                >
+                  {m?.cover ? (
+                    <Image
+                      source={{ uri: `${serverUrl.replace(/\/+$/, '')}/covers/${g.id}.webp` }}
+                      style={styles.gameThumb}
+                      resizeMode="cover"
+                    />
+                  ) : (
+                    <Ionicons
+                      name={(m?.icon as any) || 'game-controller-outline'}
+                      size={16}
+                      color={picked ? COLORS.accentInk : m?.accent || COLORS.text}
+                    />
+                  )}
+                  <Text style={[styles.gameChipText, picked ? { color: COLORS.accentInk } : null]}>{g.name}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Card>
+      </>}
 
       {/* Players or Teams */}
       <Card>
@@ -149,7 +157,7 @@ export function HostLobby({ state, info, act, serverUrl }: HostGameProps) {
                     onLongPress={() => kickPlayer(p)}
                     style={styles.playerChip}
                   >
-                    <Text style={styles.playerName}>{p.name}</Text>
+                    <Text style={styles.playerName}>{p.name}{!p.connected ? ' · منقطع' : ''}</Text>
                     <Ionicons name="swap-horizontal-outline" size={14} color={COLORS.muted} />
                   </Pressable>
                 ))}
@@ -161,7 +169,7 @@ export function HostLobby({ state, info, act, serverUrl }: HostGameProps) {
           <View style={styles.chipsWrap}>
             {(state.players ?? []).map((p: any) => (
               <Pressable key={p.id} onLongPress={() => kickPlayer(p)} style={styles.playerChip}>
-                <Text style={[styles.playerName, !p.connected ? { opacity: 0.5 } : null]}>{p.name}</Text>
+                <Text style={[styles.playerName, !p.connected ? { opacity: 0.5 } : null]}>{p.name}{!p.connected ? ' · منقطع' : ''}</Text>
                 <Pressable onPress={() => kickPlayer(p)} hitSlop={8}>
                   <Ionicons name="close-circle" size={16} color={COLORS.muted} />
                 </Pressable>
@@ -372,9 +380,10 @@ const styles = StyleSheet.create({
   qrBox: { padding: 12, backgroundColor: '#fff', borderRadius: 16 },
   codeLabel: { fontFamily: FONTS.medium, fontSize: 13, color: COLORS.muted },
   bigCode: { fontFamily: FONTS.extraBold, fontSize: 40, color: COLORS.accent, letterSpacing: 6 },
-  gameGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  gameGrid: { flexDirection: 'row-reverse', flexWrap: 'wrap', gap: 8 },
   gameChip: {
-    flexDirection: 'row',
+    minHeight: 48, flexBasis: 135, flexGrow: 1,
+    flexDirection: 'row-reverse',
     alignItems: 'center',
     gap: 8,
     paddingVertical: 6,
@@ -390,7 +399,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: '#150c2c',
   },
-  gameChipText: { fontFamily: FONTS.bold, fontSize: 14, color: COLORS.text },
+  gameChipText: { flexShrink: 1, textAlign: 'right', fontFamily: FONTS.bold, fontSize: 14, color: COLORS.text },
   teamsRow: { flexDirection: 'row', gap: 10 },
   teamCol: { flex: 1, borderRadius: 14, padding: 10, gap: 6 },
   teamTitle: { fontFamily: FONTS.bold, fontSize: 14, color: '#fff', textAlign: 'center', marginBottom: 4 },

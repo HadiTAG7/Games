@@ -3,9 +3,11 @@ import { Alert, Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { MajlisControls, RoomText as Text, useMajlis, usePublicNarration } from '../components/Majlis';
 import { Socket } from 'socket.io-client';
 import QRCode from 'react-native-qrcode-svg';
-import { Banner, Button, Card, NightCrownModal, Pill } from '../components/UI';
+import { RoomHeader } from '../components/RoomHeader';
+import { RoomCardColor, Banner, Button, Card, NightCrownModal } from '../components/UI';
 import { GAME_BY_ID, GameId } from '../config';
 import { COLORS, FONTS, themeForGame } from '../theme';
+import { resumeRoom } from '../lib/resumeRoom';
 import { createRoomSocket, emitAck, syncClock } from '../lib/socket';
 import { getHostSession, saveHostSession } from '../lib/storage';
 import { haptics } from '../lib/haptics';
@@ -66,6 +68,7 @@ export function HostRoomScreen({
 }) {
   const socketRef = useRef<Socket | null>(null);
   const [connected, setConnected] = useState(false);
+  const [status, setStatus] = useState('جاري الاتصال…');
   const [info, setInfo] = useState<HostJoinInfo | null>(null);
   const [state, setState] = useState<any>(null);
   useGamePickResult(state, toast);
@@ -90,25 +93,21 @@ export function HostRoomScreen({
     let currentHost: { code: string; hostToken: string } | null = remoteConnect ?? null;
 
     socket.on('connect', async () => {
-      let res: any = null;
-      if (currentHost) {
-        res = await emitAck(socket, 'host:resume', currentHost);
-      } else if (!initialGame) {
+      const connection = socket.id;
+      if (!currentHost && !initialGame) {
         const saved = await getHostSession();
-        if (saved && !saved.remote) {
-          res = await emitAck(socket, 'host:resume', saved);
-        }
+        if (!socket.connected || socket.id !== connection) return;
+        if (saved && !saved.remote) currentHost = saved;
       }
-      if (!res || !res.ok) {
-        if (remoteConnect) {
-          toast(res?.error || 'رابط التحكم انتهى أو غير صحيح');
-          onExit();
-          return;
-        }
-        res = await emitAck(socket, 'host:create', { gameType: initialGame });
-      }
+      setStatus(currentHost ? 'نرجعك للغرفة…' : 'نجهّز الغرفة…');
+      const res = currentHost
+        ? await resumeRoom(socket, 'host:resume', currentHost)
+        : await socket.emitWithAck('host:create', { gameType: initialGame }).catch(() => null);
+      if (!res || !socket.connected || socket.id !== connection) return;
       if (!res.ok) {
-        toast(res.error || 'تعذّر إنشاء الغرفة');
+        if (res.sessionExpired && !remoteConnect) await saveHostSession(null);
+        toast(res.error || 'تعذّر فتح الغرفة');
+        onExit();
         return;
       }
       setInfo({
@@ -120,10 +119,15 @@ export function HostRoomScreen({
       });
       setConnected(true);
       currentHost = { code: res.code, hostToken: res.hostToken };
-      await saveHostSession({ code: res.code, hostToken: res.hostToken, remote: res.isRemote ?? Boolean(remoteConnect) });
+      if (!isRemote && !res.isRemote) await saveHostSession(currentHost);
     });
 
-    socket.on('disconnect', () => setConnected(false));
+    const offline = () => {
+      setConnected(false);
+      setStatus('انقطع الاتصال، بنحاول نرجعك للغرفة…');
+    };
+    socket.on('disconnect', offline);
+    socket.on('connect_error', offline);
 
     socket.on('host:state', (next: any) => {
       syncClock(next.serverTime);
@@ -131,13 +135,14 @@ export function HostRoomScreen({
     });
 
     return () => {
+      socket.removeAllListeners();
       socket.disconnect();
       socketRef.current = null;
     };
   }, [serverUrl]);
 
   const cancelOrExit = () => {
-    if (state && !['lobby', 'final'].includes(state.phase)) {
+    if (connected && state && !['lobby', 'final'].includes(state.phase)) {
       Alert.alert('إلغاء القيم', 'تلغي القيم الحالي وترجع للوبي الغرفة؟', [
         { text: 'إلغاء', style: 'cancel' },
         { text: 'رجوع للوبي', style: 'destructive', onPress: () => act('host:restart', {}) },
@@ -153,49 +158,45 @@ export function HostRoomScreen({
 
   return (
     <View style={[styles.root, { backgroundColor: contrast ? '#090a0e' : theme.bg }]}>
-      <View style={styles.topbar}>
+      <RoomHeader game={meta} serverUrl={serverUrl} code={info?.code} label={isRemote ? 'ريموت' : 'مضيف'}>
         <Button
           size="sm"
           variant="ghost"
-          icon={state && !['lobby', 'final'].includes(state.phase) ? 'stop-circle-outline' : 'arrow-forward'}
-          title={state && !['lobby', 'final'].includes(state.phase) ? 'إلغاء' : 'الرئيسية'}
+          icon={connected && state && !['lobby', 'final'].includes(state.phase) ? 'stop-circle-outline' : 'arrow-forward'}
+          title={connected && state && !['lobby', 'final'].includes(state.phase) ? 'إلغاء' : 'الرئيسية'}
           onPress={cancelOrExit}
         />
-        <Text style={styles.brand}>
-          {meta ? `${meta.name} · ${isRemote ? 'ريموت' : 'مضيف'}` : isRemote ? 'ريموت الهوست' : 'غرفة المضيف'}
-        </Text>
-        <View style={styles.topRight}>
-          {info?.remoteUrl && !isRemote ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              icon="phone-portrait-outline"
-              title={state?.remoteConnected ? 'ريموت متصل' : 'ريموت'}
-              onPress={() => setRemoteModal(true)}
-            />
-          ) : null}
-          <Pill text={state?.code || info?.code || '…'} color={COLORS.accent} />
-        </View>
-      </View>
-
-      {!connected ? <Banner kind="bad" icon="cloud-offline-outline" text="انقطع الاتصال… جاري المحاولة" /> : null}
-
-      <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
-        <MajlisControls host={!isRemote} />
-        {notice ? <Banner text={notice} /> : null}
-        {!state || !info ? (
-          <Card style={styles.center}>
-            <Text style={styles.muted}>جاري فتح الغرفة…</Text>
-          </Card>
-        ) : state.gamePick ? (
-          <GamePickCard poll={state.gamePick} host send={act} />
-        ) : state.phase === 'lobby' ? (
-          <HostLobby state={state} info={info} act={act} serverUrl={serverUrl} isRemote={isRemote} />
-        ) : GameComponent ? (
-          <GameComponent state={state} info={info} act={act} serverUrl={serverUrl} isRemote={isRemote} />
+        {info?.remoteUrl && !isRemote ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="phone-portrait-outline"
+            title={state?.remoteConnected ? 'ريموت متصل' : 'ريموت'}
+            onPress={() => setRemoteModal(true)}
+          />
         ) : null}
-        {info && state?.phase === 'final' && !state.gamePick && <GamePickCard host send={act} />}
-      </ScrollView>
+      </RoomHeader>
+
+      {!connected && <Banner icon="sync-outline" text={status} />}
+
+      <RoomCardColor.Provider value={theme.card}>
+        <ScrollView pointerEvents={connected ? 'auto' : 'none'} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
+          <MajlisControls host={!isRemote} />
+          {notice ? <Banner text={notice} /> : null}
+          {!state || !info ? (
+            <Card style={styles.center}>
+              <Text style={styles.muted}>جاري فتح الغرفة…</Text>
+            </Card>
+          ) : state.gamePick ? (
+            <GamePickCard poll={state.gamePick} host send={act} />
+          ) : state.phase === 'lobby' ? (
+            <HostLobby state={state} info={info} act={act} serverUrl={serverUrl} isRemote={isRemote} />
+          ) : GameComponent ? (
+            <GameComponent state={state} info={info} act={act} serverUrl={serverUrl} isRemote={isRemote} />
+          ) : null}
+          {info && state?.phase === 'final' && !state.gamePick && <GamePickCard host send={act} />}
+        </ScrollView>
+      </RoomCardColor.Provider>
 
       {/* Remote Host QR Modal */}
       <Modal visible={remoteModal} transparent animationType="fade" onRequestClose={() => setRemoteModal(false)}>
@@ -223,19 +224,7 @@ export function HostRoomScreen({
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  topbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    gap: 8,
-  },
-  topRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  brand: { fontFamily: FONTS.extraBold, fontSize: 16, color: COLORS.text },
-  scroll: { padding: 16, paddingBottom: 42 },
+  scroll: { width: '100%', alignSelf: 'center', maxWidth: 880, padding: 14, paddingBottom: 42 },
   center: { alignItems: 'center', paddingVertical: 32 },
   h2: { fontFamily: FONTS.extraBold, fontSize: 20, color: COLORS.text, textAlign: 'center' },
   muted: { fontFamily: FONTS.medium, fontSize: 14, color: COLORS.muted, textAlign: 'center' },

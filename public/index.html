@@ -14,15 +14,41 @@
 <link rel="stylesheet" href="/css/style.css">
 <title>ألعاب الشلة</title>
 </head>
-<body>
-<main class="home">
-  <header class="hero">
-    <div class="logo"><svg class="icon" aria-hidden="true"><use href="/icons.svg#i-dices"/></svg></div>
-    <h1>ألعاب الشلة</h1>
-    <p class="muted">اختاروا لعبة، وكل واحد يلعب من جواله</p>
-  </header>
-
-  <nav class="game-tiles" aria-label="الألعاب">
+<body class="library-page">
+  <main class="home">
+    <header class="library-top">
+      <a class="library-brand" href="/"><svg class="icon" aria-hidden="true"><use href="/icons.svg#i-dices"/></svg> ألعاب الشلة</a>
+      <nav aria-label="روابط الشلة">
+        <a href="/market"><svg class="icon" aria-hidden="true"><use href="/icons.svg#i-library"/></svg> المتجر</a>
+        <a href="/account"><svg class="icon" aria-hidden="true"><use href="/icons.svg#i-user-round"/></svg> حسابي</a>
+      </nav>
+    </header>
+    <section class="library-hero" aria-labelledby="welcome">
+      <div>
+        <h1 id="welcome">الشلة كاملة؟<br><em>يلا نلعب!</em></h1>
+        <a class="btn primary big" href="/host?new=1"><svg class="icon" aria-hidden="true"><use href="/icons.svg#i-plus"/></svg> افتح غرفة <svg class="icon" aria-hidden="true"><use href="/icons.svg#i-arrow-left"/></svg></a>
+      </div>
+      <form id="join-form" novalidate>
+        <label for="room-code">معك رمز الغرفة؟</label>
+        <div class="entry-row">
+          <input id="room-code" name="room" type="text" dir="ltr" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="ــــ" aria-describedby="code-error" required>
+          <button class="btn primary" type="submit">دخول <svg class="icon" aria-hidden="true"><use href="/icons.svg#i-log-in"/></svg></button>
+        </div>
+        <small id="code-error" aria-live="polite">اكتب الرمز اللي على شاشة المضيف</small>
+      </form>
+    </section>
+    <div class="library-heading">
+      <h2>اختر لعبتك <span id="game-count" aria-live="polite">17</span></h2>
+      <label class="library-search"><svg class="icon" aria-hidden="true"><use href="/icons.svg#i-search"/></svg><input type="search" id="game-search" placeholder="ابحث عن لعبة" aria-label="ابحث عن لعبة"></label>
+    </div>
+    <div class="library-filters" role="group" aria-label="نوع اللعبة">
+      <button type="button" data-filter="all" aria-pressed="true">الكل</button>
+      <button type="button" data-filter="quiz" aria-pressed="false">معلومات</button>
+      <button type="button" data-filter="social" aria-pressed="false">خداع وتخمين</button>
+      <button type="button" data-filter="speed" aria-pressed="false">سرعة</button>
+      <button type="button" data-filter="coop" aria-pressed="false">تعاون</button>
+    </div>
+    <nav class="game-tiles" aria-label="الألعاب">
     <a class="game-tile has-cover" data-theme="herd" href="/herd">
       <img class="game-tile-art" src="/covers/herd.webp" alt="" loading="eager">
       <b>عقلية القطيع</b>
@@ -116,8 +142,8 @@
     <a class="game-tile has-cover" data-theme="dallal" href="/dallal">
       <img class="game-tile-art" src="/covers/dallal.webp" alt="" loading="lazy">
       <b>صفّ الدلال</b>
-      <small>كل واحد معه دليل، والترتيب عليكم</small>
-      <span class="game-tile-meta"><span>تعاون</span><span>لغز ترتيب</span></span>
+      <small>حلّوا الألغاز قبل الفرق الثانية</small>
+      <span class="game-tile-meta"><span>ألغاز متنوعة</span><span>تعاون وسباق</span></span>
     </a>
     <a class="game-tile has-cover" data-theme="auction" href="/auction">
       <img class="game-tile-art" src="/covers/auction.webp" alt="" loading="lazy">
@@ -126,36 +152,9 @@
       <span class="game-tile-meta"><span>منافسة</span><span>مزايدة سرّية</span></span>
     </a>
   </nav>
-
-  <div class="home-add">
-    <a class="btn ghost big" href="/market"><svg class="icon" aria-hidden="true"><use href="/icons.svg#i-library"/></svg> متجر البنوك</a>
-    <a class="btn ghost big" href="/add"><svg class="icon" aria-hidden="true"><use href="/icons.svg#i-pen-line"/></svg> عندك أسئلة؟ أضفها للموقع</a>
-    <a class="btn ghost big" href="/account"><svg class="icon" aria-hidden="true"><use href="/icons.svg#i-bot"/></svg> بنوكك بالذكاء الاصطناعي</a>
-  </div>
-
-  <p class="home-how">تفتح الغرفة على التلفزيون أو اللابتوب، والشلة يدخلون بالباركود. وتقدرون تبدّلون بين الألعاب من داخل الغرفة بدون ما أحد يطلع.</p>
-
-  <form class="card" id="join-form">
-    <h2>عندك رقم غرفة؟</h2>
-    <label class="field">
-      <span>رقم الغرفة</span>
-      <input id="code" inputmode="numeric" maxlength="4" placeholder="1234" autocomplete="off" required>
-    </label>
-    <button class="btn big" type="submit">ادخل</button>
-  </form>
-
-  <p class="hint center"><a href="/privacy">سياسة الخصوصية</a></p>
-</main>
-<script>
-  document.getElementById('join-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const code = document.getElementById('code').value
-      .replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x0660).trim();
-    if (code) location.href = '/play?room=' + encodeURIComponent(code);
-  });
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
-  }
-</script>
+    <p id="empty-catalog" hidden>ما لقينا لعبة بهالاسم. <button type="button">عرض كل الألعاب</button></p>
+    <footer class="library-footer"><a href="/add"><svg class="icon" aria-hidden="true"><use href="/icons.svg#i-pen-line"/></svg> أضف أسئلة</a><a href="/privacy">الخصوصية</a></footer>
+  </main>
+  <script src="/js/library.js"></script>
 </body>
 </html>

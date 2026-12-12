@@ -214,8 +214,8 @@ export const GAME_CATALOG: GameMeta[] = [
   },
   {
     id: 'dallal', name: 'صفّ الدلال',
-    tagline: 'كل واحد معه دليل، والترتيب عليكم',
-    modeLabel: 'تعاون', countLabel: 'لغز ترتيب', icon: 'reorder-four-outline',
+    tagline: 'حلّوا الألغاز مع بعض أو تسابقوا بفرق',
+    modeLabel: 'تعاون وسباق', countLabel: 'ألغاز متنوعة', icon: 'reorder-four-outline',
     accent: '#fcd68d', bg: '#2c1b12', card: '#492d20', cover: true,
   },
   {

@@ -1,4 +1,4 @@
-/* global io, $, h, emit, storage, toast, toLatinDigits, connectionBanner, syncClock, setTheme, sfx, syncCrown, pointsText, useTeamNames,
+/* global dressRoomHeader, resumeRoom, io, $, h, emit, storage, toast, toLatinDigits, connectionBanner, syncClock, setTheme, sfx, syncCrown, pointsText, useTeamNames,
    showScreen, motionKind, bumpChanges, icon */
 'use strict';
 
@@ -20,7 +20,8 @@ let state = null;
 let screenKey = ''; // the game screens use this to skip redraws that change nothing
 let lastScene = null; // "game:phase:round", or 'join': a new one slides in
 
-connectionBanner(socket);
+const roomStatus = connectionBanner(socket);
+let joinAttempt = 0;
 Majlis.mount();
 sfx.dock();
 
@@ -28,7 +29,10 @@ socket.on('connect', () => {
   const code = session?.code || toLatinDigits(params.get('room') || '').trim();
   const saved = session || (code && storage(sessionKey(code)));
   if (saved) join(code, saved.name, saved);
-  else renderJoin({ code });
+  else {
+    roomStatus();
+    if (!app.querySelector('.join-form')) renderJoin({ code });
+  }
 });
 
 socket.on('player:state', (next) => {
@@ -41,7 +45,9 @@ socket.on('player:state', (next) => {
 });
 
 socket.on('player:kicked', () => {
-  const code = session?.code;
+  joinAttempt++;
+  roomStatus();
+  const code = session?.code || state?.code;
   if (code) storage(sessionKey(code), null);
   session = null;
   state = null;
@@ -73,11 +79,19 @@ function savedAvatar() {
 async function join(code, name, saved, avatar = null) {
   const { playerId, resumeToken } = saved ?? {};
   const chosenAvatar = avatar || saved?.avatar || savedAvatar();
-  const res = await emit(socket, 'player:join', { code, name, playerId, resumeToken, avatar: chosenAvatar });
+  const attempt = ++joinAttempt;
+  const connection = socket.id;
+  if (saved) roomStatus('نرجعك للغرفة…');
+  const res = saved
+    ? await resumeRoom(socket, 'player:join', { code, playerId, resumeToken }, () => attempt === joinAttempt)
+    : await socket.emitWithAck('player:join', { code, name, avatar: chosenAvatar }).catch(() => null);
+  if (!res || !socket.connected || connection !== socket.id || attempt !== joinAttempt) return;
+  roomStatus();
   if (!res.ok) {
-    if (saved) {
+    if (res.sessionExpired) {
       storage(sessionKey(code), null);
       session = null;
+      state = null;
     }
     renderJoin({ code, name, error: res.error });
     return;
@@ -85,7 +99,10 @@ async function join(code, name, saved, avatar = null) {
   session = { code: res.code, playerId: res.playerId, resumeToken: res.resumeToken, name: res.name, avatar: res.avatar };
   storage(sessionKey(res.code), session);
   if (res.avatar) storage(AVATAR_KEY, res.avatar);
-  if (params.get('room') !== res.code) history.replaceState(null, '', `?room=${res.code}`);
+  if (params.get('room') !== res.code) {
+    params.set('room', res.code);
+    history.replaceState(null, '', `?room=${res.code}`);
+  }
   window.syncPlayRemote?.(res.code);
   render();
 }
@@ -93,6 +110,7 @@ async function join(code, name, saved, avatar = null) {
 /* ---------- Join ---------- */
 
 function renderJoin({ code = '', name = '', error = '' } = {}) {
+  app.dataset.phase = 'join';
   screenKey = 'join';
   lastScene = 'join';
   setTheme(null);
@@ -143,7 +161,7 @@ function renderJoin({ code = '', name = '', error = '' } = {}) {
   const nameInput = h('input', {
     id: 'name', maxlength: 20, placeholder: 'اسمك', autocomplete: 'nickname', enterkeyhint: 'go', value: name,
   });
-  const button = h('button', { class: 'btn primary big', type: 'submit' }, 'ادخل');
+  const button = h('button', { class: 'btn primary big', type: 'submit' }, 'ادخل الغرفة');
   // «👥 الشلة»: the room's group offers its names, so everyone keeps the same name in its ranking.
   const picks = h('div', { class: 'name-picks', hidden: true });
   const offerNames = async (room) => {
@@ -178,11 +196,13 @@ function renderJoin({ code = '', name = '', error = '' } = {}) {
       button.disabled = false;
     },
   },
-    h('h1', { class: 'center' }, 'ألعاب الشلة ', icon('dices')),
+    h('div', { class: 'join-title' },
+      h('h1', {}, 'ادخل مع الشلة'), h('a', { class: 'btn small', href: '/' }, 'الرئيسية')),
     error ? h('p', { class: 'banner bad' }, error) : null,
     h('label', { class: 'field' }, h('span', {}, 'رقم الغرفة'), codeInput),
     h('label', { class: 'field' }, h('span', {}, 'اسمك'), nameInput),
     picks,
+    h('h2', { class: 'avatar-title' }, 'اختر صورتك ولونك'),
     h('div', { class: 'av-picker' }, preview, iconRow, colorRow),
     button,
   );
@@ -229,6 +249,7 @@ function drawGame() {
     return;
   }
   ui.render();
+  dressRoomHeader(app, state, true);
   if (!leaveButton.isConnected) app.querySelector('.topbar').append(leaveButton);
   placeNightMe();
   placeGroupLine();

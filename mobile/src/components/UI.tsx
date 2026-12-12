@@ -15,6 +15,8 @@ import { haptics } from '../lib/haptics';
 import { pointsText, teamLabel } from '../lib/format';
 import { NightState, StandingRow } from '../types';
 
+export const RoomCardColor = React.createContext(COLORS.card);
+
 export function AppText({
   children,
   style,
@@ -46,8 +48,9 @@ export function Card({
   bg?: string;
 }) {
   const { contrast } = useMajlis();
+  const roomCard = React.useContext(RoomCardColor);
   return (
-    <View style={[styles.card, bg ? { backgroundColor: bg } : null, style,
+    <View style={[styles.card, { backgroundColor: bg || roomCard }, style,
       contrast && { backgroundColor: '#15161b', borderColor: '#969ba7' }]}>
       {children}
     </View>
@@ -352,8 +355,7 @@ export function NightCrownModal({
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: COLORS.card,
-    borderRadius: 18,
+    borderRadius: 22,
     padding: 16,
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -369,12 +371,13 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
   },
-  btnSm: { paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10 },
+  btnSm: { minHeight: 42, paddingVertical: 8, paddingHorizontal: 12, borderRadius: 10 },
   btnLg: { paddingVertical: 15, paddingHorizontal: 20, borderRadius: 16 },
-  btnText: { fontFamily: FONTS.bold, fontSize: 16 },
+  btnText: { flexShrink: 1, textAlign: 'center', fontFamily: FONTS.bold, fontSize: 16 },
   btnTextSm: { fontSize: 14 },
   btnTextLg: { fontSize: 18 },
   pill: {
+    maxWidth: '100%',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
@@ -383,7 +386,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 999,
   },
-  pillText: { fontFamily: FONTS.bold, fontSize: 13, color: COLORS.text },
+  pillText: { flexShrink: 1, fontFamily: FONTS.bold, fontSize: 13, color: COLORS.text },
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
