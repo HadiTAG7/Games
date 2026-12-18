@@ -161,3 +161,20 @@ test('pictures: fetched, shrunk to WebP, private addresses refused', async (t) =
   const [{ content }] = await playableContent(store, id, 'time', [out.bank.id]);
   assert.match(content.cards[0].src, /^\/bank-img\/[0-9a-f]{24}\.webp$/);
 });
+
+test('a bank\'s sample says what it is about, only where the items are no secret', () => {
+  const { summary } = require('../src/banks');
+  const auction = summary({ id: 1, game: 'auction', name: 'جناح وسنام', items: [
+    { prompt: 'ثدييات تعيش في الماء أو تقضي فيه جزءًا من يومها' }, { prompt: 'طيور نعرف أسماءها' },
+    { prompt: 'أشجار مثمرة' }, { prompt: 'نباتات نأكل أوراقها' }, { prompt: 'حيوانات تبيض غير الطيور' },
+  ] });
+  assert.equal(auction.sample, 'أشجار مثمرة · طيور نعرف أسماءها · نباتات نأكل أوراقها');
+  const long = summary({ id: 2, game: 'auction', name: 'طويل', items: [{ prompt: 'ا'.repeat(60) }] });
+  assert.equal(long.sample.length, 34);
+  assert.ok(long.sample.endsWith('…'));
+  assert.equal(summary({ id: 3, game: 'dallal', name: 'شلتنا', items: [{ things: ['فهد', 'نورة', 'سلمان', 'ريم'] }] }).sample, 'فهد، نورة، سلمان، ريم');
+  for (const game of ['seen', 'letters', 'outsider', 'time']) {
+    const items = game === 'seen' ? [{ value: 200, q: 'سؤال', a: 'جواب' }] : game === 'outsider' ? [{ word: 'سر' }] : game === 'time' ? [{ type: 'text', face: 'وجه', answer: 'جواب' }] : [{ q: 'سؤال', a: 'جواب' }];
+    assert.equal(summary({ id: 4, game, name: 'سر', items }).sample, undefined, `${game}: no spoilers on the big screen`);
+  }
+});

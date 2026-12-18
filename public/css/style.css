@@ -1797,6 +1797,8 @@ button.hr-cell:hover { filter: brightness(1.1); transform: scale(0.98); }
 .banks-box .chips { margin-bottom: 4px; }
 .category-chip.bank { border-style: dashed; }
 .category-chip.bank:disabled { opacity: 0.45; cursor: not-allowed; }
+.category-chip.bank.has-sample { flex-wrap: wrap; border-radius: 16px; max-width: 100%; text-align: start; row-gap: 2px; }
+.bank-sample { flex-basis: 100%; font-size: 12.5px; font-weight: 500; line-height: 1.5; color: var(--muted); }
 .banks-login { margin: 12px 0; }
 .banks-login a { color: var(--accent); font-weight: 700; }
 .group-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }

@@ -289,6 +289,25 @@ const { categoryFor } = require('./market-categories');
 
 const perDay = limiter(LIMITS.perDay, 24 * 60 * 60 * 1000);
 
+/**
+ * What a bank is about, from a few of its own items, for games whose items aren't secrets
+ * (the lobby is on the big screen, so a quiz's questions or a secret word would give the game away).
+ */
+const SAMPLE_TEXT = {
+  auction: (i) => i.prompt,
+  fazaa: (i) => i.button,
+  dallal: (i) => i.things?.join('، '),
+  herd: (i) => i.q,
+};
+
+function sampleOf(bank, count = 3, max = 34) {
+  const text = SAMPLE_TEXT[bank.game];
+  if (!text) return undefined;
+  // The shortest items say what the bank is about at a glance.
+  const picked = bank.items.map(text).filter(Boolean).sort((a, b) => a.length - b.length).slice(0, count);
+  return picked.length ? picked.map((t) => (t.length > max ? t.slice(0, max - 1) + '…' : t)).join(' · ') : undefined;
+}
+
 /** A bank as the account page and the AI see it. */
 function summary(bank) {
   const spec = GAMES[bank.game];
@@ -309,6 +328,7 @@ function summary(bank) {
     images: bank.items.filter((i) => i.img).length,
     ...(audioCount ? { audio: audioCount } : {}),
     playable: spec.playable(bank.items),
+    ...(sampleOf(bank) ? { sample: sampleOf(bank) } : {}),
     ...(tierCounts ? { tierCounts } : {}),
     ...(lettersCount !== undefined ? { lettersCount } : {}),
     updatedAt: bank.updatedAt,
