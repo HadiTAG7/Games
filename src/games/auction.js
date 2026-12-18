@@ -102,7 +102,7 @@ class AuctionGame {
     const r = this.round;
     if (!r.bids.size) throw new GameError('نحتاج مزايدة واحدة على الأقل');
     r.target = Math.max(...r.bids.values());
-    // Map iteration is the server's acceptance order. Bids lock on first submission.
+    // Map iteration is the server's acceptance order: a changed bid goes to the back.
     const highest = [...r.bids].filter(([, bid]) => bid === r.target);
     r.winner = highest[0][0];
     r.tied = highest.length > 1;
@@ -115,10 +115,12 @@ class AuctionGame {
     const r = this.round;
     if (!r?.roster.has(id)) throw new GameError('تدخل المزاد من الجولة الجاية');
     if (action === 'bid' && this.phase === 'bidding') {
-      if (r.bids.has(id)) return;
       if (!Number.isInteger(payload.value) || payload.value < 1 || payload.value > RULES.maxBid) {
         throw new GameError('اختر عدداً من 1 إلى ' + RULES.maxBid);
       }
+      // A bid can change until the bids close. A new number loses its place in a tie: whoever settled on it first wins.
+      if (r.bids.get(id) === payload.value) return;
+      r.bids.delete(id);
       r.bids.set(id, payload.value);
       this.maybeCloseBids();
       return;
@@ -149,6 +151,7 @@ class AuctionGame {
       this.timer.unref?.();
       return;
     }
+    if (this.phase === 'reveal' && ['review-add', 'review-remove'].includes(action)) return this.review(action === 'review-add' ? 1 : -1);
     if (this.phase === 'challenge') {
       if (this.now() >= r.endsAt) return this.resolve(false);
       if (action === 'correct') {
@@ -169,16 +172,35 @@ class AuctionGame {
     const r = this.round;
     this.dispose();
     r.endsAt = null;
-    r.success = success;
-    if (success !== null) {
-      const stake = r.target * RULES.pointsPerBid;
-      r.gains.set(r.winner, success ? stake : -stake);
-      for (const [id, prediction] of r.predictions) {
-        if (prediction === success) r.gains.set(id, RULES.predictionPoints);
-      }
-      for (const [id, gain] of r.gains) this.scores.set(id, (this.scores.get(id) ?? 0) + gain);
-    }
+    this.settle(success);
     this.phase = 'reveal';
+    this.step++;
+  }
+
+  /** The round's points from its outcome: the bidder's stake, and each right prediction. An earlier settlement is undone first. */
+  settle(success) {
+    const r = this.round;
+    for (const [id, gain] of r.gains) if (this.scores.has(id)) this.scores.set(id, this.scores.get(id) - gain);
+    r.gains = new Map();
+    r.success = success;
+    if (success === null) return;
+    const stake = r.target * RULES.pointsPerBid;
+    r.gains.set(r.winner, success ? stake : -stake);
+    for (const [id, prediction] of r.predictions) {
+      if (prediction === success) r.gains.set(id, RULES.predictionPoints);
+    }
+    for (const [id, gain] of r.gains) if (this.scores.has(id)) this.scores.set(id, this.scores.get(id) + gain);
+  }
+
+  /** «الفار»: after the challenge, the host adds or takes away an answer, and the round is settled again. */
+  review(delta) {
+    const r = this.round;
+    if (r.success === null) throw new GameError('هالجولة بدون نقاط');
+    const count = r.count + delta;
+    if (count < 0 || count > r.target) throw new GameError(count < 0 ? 'ما فيه إجابات تنحذف' : 'العدد وصل للمزايدة');
+    r.count = count;
+    r.reviewed = true;
+    this.settle(count >= r.target);
     this.step++;
   }
 

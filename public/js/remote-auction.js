@@ -1,4 +1,4 @@
-/* global h, state, act, timerEl, standingsList */
+/* global h, state, act, timerEl, standingsList, icon */
 'use strict';
 
 function rmAuction({ state: view = state, tapStep: send = act } = {}) {
@@ -41,9 +41,15 @@ function rmAuction({ state: view = state, tapStep: send = act } = {}) {
   if (phase === 'reveal') return [
     card(category, h('h1', {}, r.success === null ? 'جولة بدون نقاط' : r.success ? 'وفّى بالمزايدة!' : 'ما لحق على العدد'),
       r.success !== null ? h('p', {}, `${r.bidder.name} ذكر ${r.count} من ${r.target}`) : null,
+      r.reviewed ? h('p', { class: 'muted' }, icon('tv'), ' تعدّل العدّ بعد مراجعة الفار') : null,
       r.success !== null && r.predictions.length ? h('ul', { class: 'chips' }, r.predictions.map(p =>
         h('li', { class: 'chip' }, `${p.name} · ${p.value ? 'يقدر' : 'ما يقدر'} · +${p.points}`))) : null),
     standingsList(view.standings),
+    // «الفار»: fix the count after the challenge; the result and the points follow.
+    r.success !== null ? card(h('p', { class: 'muted' }, icon('tv'), ' مراجعة الفار: صحّح العدّ والنتيجة تتعدّل'),
+      h('div', { class: 'actions' },
+        button('− احذف إجابة', 'review-remove', { disabled: !r.count }),
+        button('+ أضف إجابة', 'review-add', { disabled: r.count >= r.target }))) : null,
     controls(h('button', { class: 'btn primary big', onclick: () => send('host:next', { step }, step) },
       view.roundNumber >= view.totalRounds ? 'النتيجة النهائية' : 'الجولة الجاية')),
   ];

@@ -25,7 +25,7 @@ function view(room, id) {
       predictorCount: Math.max(0, r.roster.size - 1), count: r.count, endsAt: r.endsAt,
       ...(isPlayer ? { myBid: r.bids.get(id) ?? null, myPrediction: r.predictions.get(id) ?? null } : {}),
       ...(game.phase === 'reveal' ? {
-        success: r.success,
+        success: r.success, reviewed: !!r.reviewed,
         predictions: [...r.predictions].map(([voter, value]) => ({ name: nameOf(voter), value, points: r.gains.get(voter) ?? 0 })),
       } : {}),
     },

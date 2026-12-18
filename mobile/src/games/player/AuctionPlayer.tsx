@@ -22,7 +22,7 @@ export function AuctionPlayer({ state, emit, toast }: Props) {
 
   if (phase === 'lobby') return <Card style={{ gap: 10 }}>
     <AppText weight="extraBold">المزاد</AppText>
-    <AppText>زايد سرّاً على عدد إجاباتك في ٣٠ ثانية. أعلى رقم يفوز، وعند التعادل يفوز أول من ثبّت الرقم. تكسب أو تخسر قيمة مزايدتك × ١٠٠. التوقّع الصحيح بـ١٠٠ نقطة.</AppText>
+    <AppText>زايد سرّاً على عدد إجاباتك في ٣٠ ثانية، وتقدر تعدّل رقمك لين ينقفل المزاد. أعلى رقم يفوز، وعند التعادل يفوز أول من ثبّت الرقم. تكسب أو تخسر قيمة مزايدتك × ١٠٠. التوقّع الصحيح بـ١٠٠ نقطة.</AppText>
   </Card>;
   if (phase === 'final') return <Card style={{ gap: 10 }}>
     <AppText weight="extraBold">{state.isWinner ? 'فزت بالمزاد!' : 'انتهى المزاد'}</AppText>
@@ -34,14 +34,18 @@ export function AuctionPlayer({ state, emit, toast }: Props) {
   return <Card style={{ gap: 12 }}>
     <Pill text={`الجولة ${state.roundNumber} من ${state.totalRounds}`} />
     <AppText weight="extraBold" style={{ fontSize: 26 }}>{round.category}</AppText>
-    {phase === 'bidding' && (round.myBid !== null ? <AppText>مزايدتك السرّية {round.myBid} · ننتظر بقية المزايدات</AppText> : <>
-      <AppText>كم إجابة مختلفة تقدر تذكر في ٣٠ ثانية؟ عند التعادل يفوز أول من ثبّت الرقم.</AppText>
+    {phase === 'bidding' && <>
+      {round.myBid !== null ? <>
+        <Pill text={`مزايدتك السرّية ${round.myBid}`} />
+        <AppText>تقدر تعدّل لين ينقفل المزاد. عند التعادل يفوز أول من ثبّت الرقم، فلو غيّرت رقمك يُحسب وقت التعديل.</AppText>
+      </> : <AppText>كم إجابة مختلفة تقدر تذكر في ٣٠ ثانية؟ عند التعادل يفوز أول من ثبّت الرقم.</AppText>}
       <TextInput accessibilityLabel="مزايدتك السرّية" keyboardType="number-pad" maxLength={2}
         placeholder={`من 1 إلى ${state.rules.maxBid}`} placeholderTextColor={COLORS.muted} value={bid} onChangeText={setBid}
         style={{ color: COLORS.text, borderWidth: 1, borderColor: COLORS.border, borderRadius: 10, padding: 12, textAlign: 'center', fontSize: 22 }} />
-      <Button title="ثبّت مزايدتي السرّية" variant="primary" disabled={!Number.isInteger(value) || value < 1 || value > state.rules.maxBid}
+      <Button title={round.myBid !== null ? 'عدّل مزايدتي' : 'ثبّت مزايدتي السرّية'} variant="primary"
+        disabled={!Number.isInteger(value) || value < 1 || value > state.rules.maxBid || value === round.myBid}
         onPress={() => send('bid', value)} />
-    </>)}
+    </>}
     {phase === 'predicting' ? <>
       <AppText weight="bold">{round.bidder.name} عليه يذكر {round.target}</AppText>
       {round.tied ? <AppText>تعادل أعلى رقم وفاز أسرع مزايد</AppText> : null}
@@ -59,6 +63,7 @@ export function AuctionPlayer({ state, emit, toast }: Props) {
     </> : null}
     {phase === 'reveal' ? <>
       <AppText weight="bold">{round.success === null ? 'جولة بدون نقاط' : round.success ? 'نجح التحدّي!' : 'ما اكتمل العدد'}</AppText>
+      {round.reviewed ? <AppText>تعدّل العدّ بعد مراجعة الفار</AppText> : null}
       {round.success !== null ? <AppText>{round.bidder.name} ذكر {round.count} من {round.target} · تغيّر رصيدك بـ{me.gained} نقاط</AppText> : null}
       <StandingsList rows={state.standings} highlightId={me.id} />
     </> : null}

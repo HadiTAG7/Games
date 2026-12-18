@@ -26,6 +26,8 @@ test('sealed bids, first accepted tie, private predictions, and exactly-once hos
   assert.throws(() => bid('a', '3'));
   bid('b', 2);
   bid('b', 10);
+  assert.equal(playerView(room, 'b').round.myBid, 10, 'a bid changes until the bids close');
+  bid('b', 2);
   assert.equal(playerView(room, 'b').round.myBid, 2);
   assert.equal(playerView(room, 'a').round.myBid, null);
   assert.equal(hostView(room).round.target, null);
@@ -145,4 +147,59 @@ test('late join, disconnect, removal, and skipped rounds never award default pre
   game.next();
   assert.equal(game.phase, 'final');
   assert.deepEqual(game.nightPoints(), {});
+});
+
+test('a changed bid loses its place in a tie, and bids lock once they close', t => {
+  const { game, bid } = fixture(t);
+  game.start();
+  bid('a', 5);
+  bid('b', 5);
+  bid('a', 4);
+  bid('a', 5); // back to 5, but after b
+  bid('c', 1);
+  assert.equal(game.phase, 'predicting');
+  assert.equal(game.round.winner, 'b');
+  assert.equal(game.round.tied, true);
+  assert.throws(() => bid('a', 9), /غير متاح/);
+});
+
+test('«الفار»: the host adds or takes away answers after the challenge, and the points follow', t => {
+  const { game, room, bid, predict, host } = fixture(t);
+  game.start();
+  bid('a', 3);
+  bid('b', 1);
+  bid('c', 1);
+  predict('b', true);
+  predict('c', false);
+  host('go');
+  host('correct');
+  host('correct');
+  host('give-up');
+  assert.equal(game.round.success, false);
+  assert.deepEqual(Object.fromEntries(game.scores), { a: -300, b: 0, c: 100 });
+  host('review-add');
+  assert.equal(game.round.count, 3);
+  assert.equal(game.round.success, true, 'the missing answer counted: the challenge is met');
+  assert.deepEqual(Object.fromEntries(game.scores), { a: 300, b: 100, c: 0 });
+  const view = hostView(room).round;
+  assert.equal(view.reviewed, true);
+  assert.equal(view.success, true);
+  assert.throws(() => host('review-add'), /وصل/, 'no more than the bid');
+  host('review-remove');
+  host('review-remove');
+  host('review-remove');
+  assert.equal(game.round.count, 0);
+  assert.deepEqual(Object.fromEntries(game.scores), { a: -300, b: 0, c: 100 });
+  assert.throws(() => host('review-remove'), /تنحذف/);
+  assert.equal(playerView(room, 'a').me.gained, -300);
+});
+
+test('«الفار» has nothing to fix in a skipped round', t => {
+  const { game, bid, host } = fixture(t);
+  game.start();
+  bid('a', 2);
+  host('void');
+  assert.equal(game.phase, 'reveal');
+  assert.throws(() => host('review-add'), /بدون نقاط/);
+  assert.deepEqual(Object.fromEntries(game.scores), { a: 0, b: 0, c: 0 });
 });

@@ -50,10 +50,16 @@ export function AuctionHost({ state, act }: HostGameProps) {
         <AppText weight="bold">{round.success === null ? 'جولة بدون نقاط' : round.success ? 'وفّى بالمزايدة!' : 'ما لحق على العدد'}</AppText>
         {round.success !== null ? <>
           <AppText>{round.bidder.name} ذكر {round.count} من {round.target}</AppText>
+          {round.reviewed ? <AppText>تعدّل العدّ بعد مراجعة الفار</AppText> : null}
           {round.predictions.map((p: { name: string; value: boolean; points: number }) =>
             <AppText key={p.name}>{p.name} · {p.value ? 'يقدر' : 'ما يقدر'} · +{p.points}</AppText>)}
         </> : null}
         <StandingsList rows={standings} />
+        {round.success !== null ? <>
+          <AppText>مراجعة الفار: صحّح العدّ والنتيجة تتعدّل</AppText>
+          <Button title="− احذف إجابة" disabled={!round.count} onPress={() => send('review-remove')} />
+          <Button title="+ أضف إجابة" disabled={round.count >= round.target} onPress={() => send('review-add')} />
+        </> : null}
         <Button title={state.roundNumber >= state.totalRounds ? 'النتيجة النهائية' : 'الجولة الجاية'}
           variant="primary" onPress={() => act('host:next', { step })} />
       </> : null}
