@@ -793,3 +793,60 @@ test('free market publication, borrowing in a room, and withdrawal', async (t) =
   assert.deepEqual((await guest.get(catalog)).json.banks, []);
   assert.equal((await owner.post(publication, { published: true })).status, 400);
 });
+
+test('a screen that missed updates catches up with «room:sync»; one the room forgot is told to join again', async (t) => {
+  const base = await startServer(t);
+  const connect = () => {
+    const socket = io(base, { reconnection: false, ackTimeout: 3000 });
+    t.after(() => socket.close());
+    return socket;
+  };
+  const host = connect();
+  let hostView;
+  host.on('host:state', (next) => { hostView = next; });
+  const { code } = await host.emitWithAck('host:create', { gameType: 'herd' });
+  const phones = [];
+  for (const name of ['علي', 'فهد', 'سعد']) {
+    const phone = connect();
+    phone.view = null;
+    phone.on('player:state', (next) => { phone.view = next; });
+    assert.ok((await phone.emitWithAck('player:join', { code, name })).ok);
+    phones.push(phone);
+  }
+  const [sleepy] = phones;
+  const seen = sleepy.view;
+  assert.equal(typeof seen.rev, 'number');
+
+  // Up to date: nothing is sent again.
+  let resent = 0;
+  sleepy.on('player:state', () => { resent++; });
+  const quiet = await sleepy.emitWithAck('room:sync', { rev: seen.rev });
+  assert.deepEqual(quiet, { ok: true, joined: true, rev: seen.rev });
+  assert.equal(resent, 0);
+
+  // The room moves on while this phone hears nothing (here: it ignores the update).
+  sleepy.off('player:state');
+  sleepy.on('player:state', () => { resent++; });
+  assert.ok((await host.emitWithAck('host:start', {})).ok);
+  assert.notEqual(hostView.phase, 'lobby');
+  const caughtUp = new Promise((resolve) => sleepy.once('player:state', resolve));
+  const behind = await sleepy.emitWithAck('room:sync', { rev: seen.rev });
+  assert.equal(behind.joined, true);
+  assert.ok(behind.rev > seen.rev);
+  const fresh = await caughtUp;
+  assert.equal(fresh.phase, hostView.phase, 'the phone gets the round everyone else is on');
+  assert.equal(fresh.rev, behind.rev);
+
+  // The host screen catches up the same way.
+  const hostAgain = new Promise((resolve) => host.once('host:state', resolve));
+  assert.equal((await host.emitWithAck('room:sync', { rev: -1 })).joined, true);
+  assert.equal((await hostAgain).rev, hostView.rev);
+
+  // A connection the room doesn't know (never joined, or kicked) is told so.
+  assert.deepEqual(await connect().emitWithAck('room:sync', { rev: 1 }), { ok: true, joined: false });
+  const kicked = phones[2];
+  const gone = new Promise((resolve) => kicked.once('player:kicked', resolve));
+  assert.ok((await host.emitWithAck('host:kick', { playerId: hostView.players.find((p) => p.name === 'سعد').id })).ok);
+  await gone;
+  assert.equal((await kicked.emitWithAck('room:sync', { rev: 1 })).joined, false);
+});

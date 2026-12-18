@@ -8,7 +8,7 @@ import { RoomCardColor, Banner, Button, Card, NightCrownModal } from '../compone
 import { GAME_BY_ID, GameId } from '../config';
 import { COLORS, FONTS, themeForGame } from '../theme';
 import { resumeRoom } from '../lib/resumeRoom';
-import { createRoomSocket, emitAck, syncClock } from '../lib/socket';
+import { createRoomSocket, emitAck, stayInSync, syncClock } from '../lib/socket';
 import { getHostSession, saveHostSession } from '../lib/storage';
 import { haptics } from '../lib/haptics';
 import { HostJoinInfo } from '../types';
@@ -91,6 +91,8 @@ export function HostRoomScreen({
     const socket = createRoomSocket(serverUrl);
     socketRef.current = socket;
     let currentHost: { code: string; hostToken: string } | null = remoteConnect ?? null;
+    let attached = false;
+    let rev: number | undefined;
 
     socket.on('connect', async () => {
       const connection = socket.id;
@@ -118,11 +120,13 @@ export function HostRoomScreen({
         remoteUrl: res.remoteUrl,
       });
       setConnected(true);
+      attached = true;
       currentHost = { code: res.code, hostToken: res.hostToken };
       if (!isRemote && !res.isRemote) await saveHostSession(currentHost);
     });
 
     const offline = () => {
+      attached = false;
       setConnected(false);
       setStatus('انقطع الاتصال، بنحاول نرجعك للغرفة…');
     };
@@ -131,10 +135,13 @@ export function HostRoomScreen({
 
     socket.on('host:state', (next: any) => {
       syncClock(next.serverTime);
+      rev = next.rev;
       setState(next);
     });
+    const stopSync = stayInSync(socket, { rev: () => rev, inRoom: () => attached && rev !== undefined });
 
     return () => {
+      stopSync();
       socket.removeAllListeners();
       socket.disconnect();
       socketRef.current = null;

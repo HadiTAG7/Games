@@ -1,4 +1,4 @@
-/* global dressRoomHeader, resumeRoom, io, $, h, emit, storage, toast, connectionBanner, syncClock, setTheme, sfx, nightList, syncCrown, TEAM_ORDER, TEAM_INFO, otherTeam, teamLabel, useTeamNames,
+/* global dressRoomHeader, resumeRoom, io, $, h, emit, storage, toast, connectionBanner, stayInSync, syncClock, setTheme, sfx, nightList, syncCrown, TEAM_ORDER, TEAM_INFO, otherTeam, teamLabel, useTeamNames,
    showScreen, motionKind, bumpChanges, icon, teamDot, gameLogo */
 'use strict';
 
@@ -71,6 +71,7 @@ document.body.classList.toggle('is-remote', isRemote());
 if (initialGame) setTheme(initialGame); // the game page's colours carry on while the room opens
 
 const roomStatus = connectionBanner(socket);
+stayInSync(socket, { rev: () => state?.rev, inRoom: () => Boolean(info && state && hostAttached) });
 if (!isRemote()) {
   sfx.dock({ withMusic: true });
   sfx.timerTicks = true; // the big screen ticks through the last seconds

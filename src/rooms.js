@@ -100,6 +100,7 @@ class Room {
     this.remoteSockets = new Set();
     this.players = new Map(); // Only playerList() goes into shared views.
     this.onChange = () => {};
+    this.rev = 0; // goes up with every update sent to the room; a screen that missed one asks again («room:sync»)
     this.night = new NightBoard(); // «بطل السهرة» across every game played here
     // «بنوكي»: the logged-in host's own question banks.
     this.ownerId = null;
@@ -541,6 +542,7 @@ class Room {
     return {
       role,
       code: this.code,
+      rev: this.rev,
       gameType: this.gameType,
       games: this.games(),
       serverTime: Date.now(),

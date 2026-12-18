@@ -338,6 +338,7 @@ const playerChannel = (code, playerId) => `${code}:player:${playerId}`;
 
 function broadcast(room) {
   room.settleNight();
+  room.rev++;
   io.to(hostChannel(room.code)).emit('host:state', room.hostView());
   for (const id of room.players.keys()) {
     io.to(playerChannel(room.code, id)).emit('player:state', room.playerView(id));
@@ -449,6 +450,24 @@ io.on('connection', (socket) => {
     io.to(hostChannel(room.code)).emit('host:state', room.hostView());
     return { code: room.code, hostToken, ...info, remoteUrl, remoteQrSvg, isRemote: !canBindOwner };
   }
+
+  /**
+   * «room:sync»: a screen asks every few seconds whether it has the latest
+   * update. One that missed some (a phone that slept or lost its network
+   * while the room moved on) gets the current screen again; one the room no
+   * longer knows is told so, and its page joins again.
+   */
+  on('room:sync', ({ rev }) => {
+    const { role, code, playerId } = socket.data;
+    const room = code ? rooms.get(code) : null;
+    const joined = Boolean(room && (role === 'host' || (role === 'player' && room.players.has(playerId))));
+    if (!joined) return { joined: false };
+    if (rev !== room.rev) {
+      if (role === 'host') socket.emit('host:state', room.hostView());
+      else socket.emit('player:state', room.playerView(playerId));
+    }
+    return { joined: true, rev: room.rev };
+  });
 
   function currentRoom(role) {
     const room = socket.data.role === role && rooms.get(socket.data.code);

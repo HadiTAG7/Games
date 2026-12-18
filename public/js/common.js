@@ -183,6 +183,50 @@ function connectionBanner(socket) {
   return status;
 }
 
+/**
+ * Keeps a room screen in step with the room. A phone that slept, switched
+ * apps or lost its network can look connected while it hears nothing:
+ * socket.io only notices after about 45 seconds, so the screen would sit on
+ * the previous round while everyone moves on. Every few seconds while the
+ * page is in view, and at once when it comes back, the page asks the server
+ * whether it has the latest update («room:sync»): a missed one is sent again.
+ * No answer means the connection is dead, so it reconnects, and the page's
+ * own connect handler takes it back into the room.
+ * rev() is the rev of the last state drawn; inRoom() says whether the page is in a room.
+ */
+const SYNC_EVERY_MS = 5000;
+const SYNC_WAIT_MS = 5000;
+function stayInSync(socket, { rev, inRoom }) {
+  let checking = false;
+  let lastRejoin = 0;
+  const reconnect = () => {
+    socket.disconnect();
+    socket.connect();
+  };
+  async function check() {
+    if (checking || document.hidden || !socket.connected || !inRoom()) return;
+    checking = true;
+    try {
+      const res = await socket.timeout(SYNC_WAIT_MS).emitWithAck('room:sync', { rev: rev() ?? null });
+      // The room forgot this connection (say, it dropped and came back as a new one): join again, at most twice a minute.
+      if (res?.ok && res.joined === false && inRoom() && Date.now() - lastRejoin > 30000) {
+        lastRejoin = Date.now();
+        reconnect();
+      }
+    } catch {
+      if (socket.connected) reconnect();
+    } finally {
+      checking = false;
+    }
+  }
+  setInterval(check, SYNC_EVERY_MS);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  window.addEventListener('pageshow', check);
+  window.addEventListener('online', check);
+  window.addEventListener('focus', check);
+  return check;
+}
+
 function dressRoomHeader(app, state, player = false) {
   app.dataset.phase = state.phase;
   const brand = app.querySelector('.topbar .brand');

@@ -1,4 +1,4 @@
-/* global dressRoomHeader, resumeRoom, io, $, h, emit, storage, toast, toLatinDigits, connectionBanner, syncClock, setTheme, sfx, syncCrown, pointsText, useTeamNames,
+/* global dressRoomHeader, resumeRoom, io, $, h, emit, storage, toast, toLatinDigits, connectionBanner, stayInSync, syncClock, setTheme, sfx, syncCrown, pointsText, useTeamNames,
    showScreen, motionKind, bumpChanges, icon */
 'use strict';
 
@@ -21,6 +21,7 @@ let screenKey = ''; // the game screens use this to skip redraws that change not
 let lastScene = null; // "game:phase:round", or 'join': a new one slides in
 
 const roomStatus = connectionBanner(socket);
+stayInSync(socket, { rev: () => state?.rev, inRoom: () => Boolean(session && state) });
 let joinAttempt = 0;
 Majlis.mount();
 sfx.dock();

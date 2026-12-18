@@ -8,7 +8,7 @@ import { RoomCardColor, Banner, Button, Card, NightCrownModal, Pill } from '../c
 import { GAME_BY_ID } from '../config';
 import { COLORS, FONTS, themeForGame } from '../theme';
 import { resumeRoom } from '../lib/resumeRoom';
-import { createRoomSocket, emitAck, syncClock } from '../lib/socket';
+import { createRoomSocket, emitAck, stayInSync, syncClock } from '../lib/socket';
 import { getLastPlayerName, getPlayerSession, savePlayerSession, setLastPlayerName } from '../lib/storage';
 import { fetchRoomGroupNames } from '../lib/api';
 import { toLatinDigits } from '../lib/format';
@@ -161,10 +161,13 @@ export function PlayerRoomScreen({
     socket.on('disconnect', offline);
     socket.on('connect_error', offline);
 
+    let rev: number | undefined;
     socket.on('player:state', (next: any) => {
       syncClock(next.serverTime);
+      rev = next.rev;
       setState(next);
     });
+    const stopSync = stayInSync(socket, { rev: () => rev, inRoom: () => Boolean(sessionRef.current && rev !== undefined) });
 
     socket.on('player:kicked', async () => {
       haptics.error();
@@ -185,6 +188,7 @@ export function PlayerRoomScreen({
     });
 
     return () => {
+      stopSync();
       socket.removeAllListeners();
       socket.disconnect();
       socketRef.current = null;
