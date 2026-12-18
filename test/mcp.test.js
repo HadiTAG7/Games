@@ -276,7 +276,7 @@ test('MCP: an AI app registers, the user allows it, links the conversation, and 
   assert.deepEqual(tools.map((x) => x.name).sort(), [
     'add_auction_challenges', 'add_dallal_sets', 'add_fazaa_buttons',
     'add_herd_questions', 'add_letters_questions', 'add_outsider_words', 'add_seen_questions', 'add_time_cards',
-    'check_link', 'delete_bank', 'games_guide', 'get_bank', 'link_account', 'list_my_banks', 'remove_from_bank', 'search_media',
+    'check_link', 'delete_bank', 'games_guide', 'get_bank', 'link_account', 'list_my_banks', 'remove_from_bank', 'rename_bank', 'search_media',
   ]);
   assert.match((await client.callTool({ name: 'games_guide', arguments: {} })).content[0].text, /سين جيم/);
 
@@ -286,6 +286,7 @@ test('MCP: an AI app registers, the user allows it, links the conversation, and 
   assert.deepEqual([direct.added, direct.account], [4, 'reem']);
   const mine = json(await client.callTool({ name: 'list_my_banks', arguments: {} }));
   assert.deepEqual([mine.account, mine.banks.map((b) => b.name)], ['reem', ['بدون ربط']]);
+  assert.equal(json(await client.callTool({ name: 'rename_bank', arguments: { bank_id: direct.bank.id, name: 'أماكن الطلعات' } })).bank.name, 'أماكن الطلعات');
   assert.deepEqual(json(await client.callTool({ name: 'delete_bank', arguments: { bank_id: direct.bank.id } })), { deleted: true });
 
   // A link_id that isn't good is refused, never swapped for the connecting account.

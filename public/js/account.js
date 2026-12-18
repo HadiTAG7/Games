@@ -322,6 +322,20 @@ function bankRow(bank) {
       !['time', 'auction', 'fazaa', 'dallal'].includes(bank.game) ? h('button', { type: 'button', class: 'btn small', onclick: () => share(bank) }, icon('send'), ' أرسله للكل') : null,
       h('button', {
         type: 'button',
+        class: 'btn small',
+        'aria-label': `غيّر اسم «${bank.name}»`,
+        onclick: async () => {
+          const name = prompt('اسم يوضح وش في البنك؟', bank.name)?.trim();
+          if (!name || name === bank.name) return;
+          try {
+            await api(`/banks/${bank.id}/rename`, { name });
+            toast('تغيّر الاسم', 'ok');
+            await refresh();
+          } catch (err) { toast(err.message); }
+        },
+      }, icon('pencil'), ' الاسم'),
+      h('button', {
+        type: 'button',
         class: 'btn small danger',
         'aria-label': `احذف «${bank.name}»`,
         title: 'احذف',

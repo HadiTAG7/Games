@@ -497,6 +497,16 @@ function removeItems(store, accountId, bankId, ids) {
   });
 }
 
+/** A clearer name for a bank: it shows under «بنوكي» in every room and in the store. */
+function renameBank(store, accountId, bankId, name) {
+  return store.withBankWrite(accountId, async (tx) => {
+    const bank = await ownedBank(tx, accountId, bankId);
+    const { name: clean } = custom.categoryName({ name });
+    const updated = clean === bank.name ? bank : await tx.updateBank(bank.id, { name: clean });
+    return { bank: summary(updated) };
+  });
+}
+
 function deleteBank(store, accountId, bankId) {
   return store.withBankWrite(accountId, async (tx) => {
     const bank = await ownedBank(tx, accountId, bankId);
@@ -564,4 +574,4 @@ function pastePrompt(game) {
   ].filter(Boolean).join('\n\n');
 }
 
-module.exports = { library, setPublished, GAMES, LIMITS, addItems, removeItems, deleteBank, updateItemTiming, playableContent, summary, pastePrompt, isEmojiOnly };
+module.exports = { library, setPublished, GAMES, LIMITS, addItems, removeItems, renameBank, deleteBank, updateItemTiming, playableContent, summary, pastePrompt, isEmojiOnly };

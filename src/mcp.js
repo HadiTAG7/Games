@@ -62,6 +62,7 @@ ${LETTERS_GUIDE_SECTION}
 - list_my_banks / get_bank: see what's there.
 - add_seen_questions, add_letters_questions, add_herd_questions, add_outsider_words, add_time_cards, add_auction_challenges, add_fazaa_buttons, add_dallal_sets: add to a bank (bank_id), or create one (bank_name, emoji).
 - Games not listed above have no account banks.
+- rename_bank: give a bank a clearer name that says what is in it (it shows under «بنوكي» in every room).
 - remove_from_bank, delete_bank: clean up.
 
 The user plays a bank by opening a room on the site while logged in and switching it on under «📚 بنوكي». Their account page: ${baseUrl}/account`;
@@ -343,6 +344,13 @@ function buildServer({ grantAccountId, clientId, store, content, baseUrl }) {
     inputSchema: { ...linkArg, bank_id: z.number().int().positive(), item_ids: z.array(z.number().int().positive()).min(1) },
     annotations: { ...write, destructiveHint: true },
   }, run(async (args) => banks.removeItems(store, await accountOf(args), args.bank_id, args.item_ids)));
+
+  server.registerTool('rename_bank', {
+    title: 'غيّر اسم بنك',
+    description: 'Rename a bank. Pick a short, plain name that says what is inside (e.g. «حيوانات ونباتات»), up to 30 characters: players see it under «بنوكي» before choosing.',
+    inputSchema: { ...linkArg, bank_id: z.number().int().positive(), name: z.string().min(1).max(100) },
+    annotations: write,
+  }, run(async (args) => banks.renameBank(store, await accountOf(args), args.bank_id, args.name)));
 
   server.registerTool('delete_bank', {
     title: 'احذف بنك',

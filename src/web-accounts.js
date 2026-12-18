@@ -228,6 +228,10 @@ function accountRouter({ accountsReady, content, community, games = () => [] }) 
     res.json(await banks.removeItems(accounts, account.id, req.params.id, Array.isArray(req.body?.ids) ? req.body.ids : []));
   }));
 
+  router.post('/banks/:id/rename', mine(async (req, res, account) => {
+    res.json(await banks.renameBank(accounts, account.id, req.params.id, req.body?.name));
+  }));
+
   router.post('/banks/:id/delete', mine(async (req, res, account) => {
     res.json(await banks.deleteBank(accounts, account.id, req.params.id));
   }));

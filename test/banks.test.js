@@ -8,7 +8,7 @@ const path = require('path');
 const http = require('http');
 const sharp = require('sharp');
 const { FileAccounts, hashPassword, checkPassword, usernameKey } = require('../src/accounts');
-const { GAMES, addItems, removeItems, deleteBank, playableContent, isEmojiOnly } = require('../src/banks');
+const { GAMES, addItems, removeItems, renameBank, deleteBank, playableContent, isEmojiOnly } = require('../src/banks');
 const { isPrivate, savePicture } = require('../src/images');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'banks-'));
@@ -115,6 +115,11 @@ test('adding to a bank: new or existing, bad items reported, ready to play once 
   const removed = await removeItems(store, id, first.bank.id, [bank.items[0].id]);
   assert.equal(removed.bank.count, 5);
   const other = await store.createAccount('noura', 'h');
+  const renamed = await renameBank(store, id, first.bank.id, '  أسئلة الدوري السعودي  ');
+  assert.equal(renamed.bank.name, 'أسئلة الدوري السعودي');
+  assert.equal(GAMES.seen.toContent(await store.getBank(first.bank.id)).name, 'أسئلة الدوري السعودي', 'rooms show the new name');
+  await assert.rejects(renameBank(store, id, first.bank.id, '   '), /اسم/);
+  await assert.rejects(renameBank(store, other.id, first.bank.id, 'سرقة'), /ما لقينا/, 'only the owner renames');
   await assert.rejects(deleteBank(store, other.id, first.bank.id), /ما لقينا/, 'not your bank');
   await deleteBank(store, id, first.bank.id);
   assert.equal((await store.listBanks(id)).length, 0);
