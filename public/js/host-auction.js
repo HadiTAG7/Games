@@ -17,8 +17,11 @@
         onclick: () => setTopics(t.on ? topicsOn.filter(id => id !== t.id) : [...topicsOn, t.id]),
       }, h('span', {}, t.name), h('small', { class: 'category-count' }, t.count)))));
     const sources = topicsOn.length + state.bankCount;
-    const mix = h('p', { class: 'hint' }, sources
-      ? `كل جولة من فئة أو بنك غير اللي قبلها (${sources} مصدر)، عشان ما يطغى موضوع واحد.`
+    const count = sources === 1 ? 'مصدر واحد' : sources === 2 ? 'مصدرين' : `${sources} ${sources <= 10 ? 'مصادر' : 'مصدر'}`;
+    const mix = h('p', { class: 'hint' }, sources === 1
+      ? 'كل الجولات من مصدر واحد. اختاروا أكثر عشان تتنوّع.'
+      : sources
+        ? `كل جولة من فئة أو بنك غير اللي قبلها (${count})، عشان ما يطغى موضوع واحد.`
       : 'اختاروا فئة وحدة على الأقل أو بنك من بنوككم.');
     return h('main', { class: 'lobby' }, joinCard(), h('section', { class: 'card' },
       gamePicker(), h('h2', {}, 'اللاعبين'), h('ul', { id: 'players', class: 'chips' }),
