@@ -56,6 +56,7 @@ export function HostLobby({ state, info, act, serverUrl }: HostGameProps) {
 
   const canStart = (() => {
     const count = state.players?.length ?? 0;
+    if (state.gameType === 'auction' && !(state.topics ?? []).some((t: { on: boolean }) => t.on) && !state.bankCount) return false;
     if (['fazaa', 'dallal', 'auction'].includes(state.gameType)) {
       return state.players.filter((p: { connected: boolean }) => p.connected).length >= state.rules.minPlayers;
     }
@@ -218,6 +219,21 @@ export function HostLobby({ state, info, act, serverUrl }: HostGameProps) {
             </View>
           </View>
         )}
+        {state.gameType === 'auction' && state.topics ? (() => {
+          const on = state.topics.filter((t: { on: boolean }) => t.on).map((t: { id: string }) => t.id);
+          return (
+            <View style={styles.settingBlock}>
+              <Text style={styles.label}>فئات الموقع · كل جولة من فئة أو بنك غير اللي قبلها</Text>
+              <View style={styles.chipsWrap}>
+                {state.topics.map((t: { id: string; name: string; count: number; on: boolean }) => (
+                  <Button key={t.id} title={`${t.name} (${t.count})`} size="sm" accent={meta?.accent}
+                    variant={t.on ? 'primary' : 'default'}
+                    onPress={() => act('host:settings', { topics: t.on ? on.filter((id: string) => id !== t.id) : [...on, t.id] })} />
+                ))}
+              </View>
+            </View>
+          );
+        })() : null}
 
         {state.gameType === 'top10' || state.gameType === 'letters' ? (
           <View style={styles.settingBlock}>

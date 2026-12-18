@@ -1,6 +1,6 @@
 'use strict';
 
-const { ROUNDS, RULES } = require('./auction');
+const { ROUNDS, RULES, TOPICS } = require('./auction');
 
 function view(room, id) {
   const { game } = room;
@@ -17,7 +17,11 @@ function view(room, id) {
     ...(isPlayer ? {
       me: { ...row, inRound: !!r?.roster.has(id), isBidder: !!r && r.winner === id },
       isWinner: game.phase === 'final' && row?.rank === 1 && row.score > 0,
-    } : { players, roundsOptions: ROUNDS }),
+    } : {
+      players, roundsOptions: ROUNDS,
+      topics: TOPICS.map(t => ({ id: t.id, name: t.name, count: t.items.length, on: game.settings.topics.includes(t.id) })),
+      bankCount: game.bankSources.length,
+    }),
     round: !r || game.phase === 'final' ? null : {
       category: r.category, bidCount: r.bids.size, playerCount: r.roster.size,
       bidder: r.winner ? { id: r.winner, name: nameOf(r.winner) } : null,

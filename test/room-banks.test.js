@@ -106,12 +106,12 @@ test('the party games play the host\'s banks: «المزاد» challenges, a «�
   const players = ['سعود', 'هند', 'ريما', 'تركي'].map((name) => room.join({ name }).id);
   const switchOn = async (game) => room.useBanks(await banks.playableContent(store, accountId, game, [made[game].id]));
 
-  // «المزاد»: the bank's challenges come before the site's own, then the site's fill the rest.
+  // «المزاد»: with the site's topics off, the bank plays alone; with one topic on, they take turns.
   room.setGameType('auction');
   assert.deepEqual(room.hostView().myBanks.list.map((b) => [b.name, b.on]), [['أنمي', false]]);
   await switchOn('auction');
   room.game.onConnectionsChanged(new Set(players));
-  room.game.updateSettings({ rounds: 5 });
+  room.game.updateSettings({ rounds: 7, topics: [] });
   room.game.start();
   const drawn = [room.game.round.category];
   for (let i = 0; i < 3; i++) {
@@ -120,8 +120,20 @@ test('the party games play the host\'s banks: «المزاد» challenges, a «�
     drawn.push(room.game.round.category);
   }
   assert.deepEqual([...drawn.slice(0, 3)].sort(), ['أفلام غيبلي', 'أنميات رياضية', 'شخصيات ون بيس'].sort());
-  assert.ok(require('../data/auction-categories.json').includes(drawn[3]), 'then the site\'s own');
+  assert.ok(['أفلام غيبلي', 'أنميات رياضية', 'شخصيات ون بيس'].includes(drawn[3]), 'then round again');
   await assert.rejects(switchOn('auction'), /خلّص/);
+  room.game.finish();
+  room.game.restart();
+  room.game.updateSettings({ topics: ['animals'] });
+  room.game.start();
+  const mixed = [room.game.round.category];
+  for (let i = 0; i < 3; i++) {
+    room.game.resolve(null);
+    room.game.next();
+    mixed.push(room.game.round.category);
+  }
+  const fromBank = mixed.map((c) => ['أفلام غيبلي', 'أنميات رياضية', 'شخصيات ون بيس'].includes(c));
+  assert.deepEqual(fromBank.slice(1), fromBank.slice(0, 3).map((b) => !b), 'the bank and the topic take turns');
   room.game.finish();
 
   // «فزعة»: three phones get exactly the scene's nine buttons; a fourth borrows from the built-in scene.

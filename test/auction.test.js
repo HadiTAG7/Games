@@ -203,3 +203,46 @@ test('«الفار» has nothing to fix in a skipped round', t => {
   assert.throws(() => host('review-add'), /بدون نقاط/);
   assert.deepEqual(Object.fromEntries(game.scores), { a: 0, b: 0, c: 0 });
 });
+
+test('the site\'s categories are grouped by topic, each in exactly one', () => {
+  const { TOPICS } = require('../src/games/auction');
+  const all = require('../data/auction-categories.json');
+  const listed = TOPICS.flatMap(t => t.items);
+  assert.equal(listed.length, all.length);
+  assert.deepEqual([...listed].sort(), [...all].sort());
+});
+
+test('each round comes from a different bank or topic, so one bank can\'t take over', t => {
+  const { TOPICS } = require('../src/games/auction');
+  let seed = 7;
+  const random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const { game, room } = fixture(t, { random });
+  const animals = Array.from({ length: 30 }, (_, i) => 'حيوان ' + i);
+  game.setBanks([{ challenges: animals }, { challenges: ['مدينة 1', 'مدينة 2'] }]);
+  assert.equal(hostView(room).bankCount, 2);
+  const keys = [];
+  for (let i = 0; i < 40; i++) {
+    keys.push(game.draw());
+    game.used.add(keys.at(-1));
+  }
+  const fromAnimals = keys.filter(c => animals.includes(c)).length;
+  assert.ok(fromAnimals <= 12, `a 30-challenge bank is one source of ${TOPICS.length + 2}, not most of the game (got ${fromAnimals} of 40)`);
+  const sourceOf = c => (animals.includes(c) ? 'animals' : c.startsWith('مدينة') ? 'cities' : TOPICS.find(tp => tp.items.includes(c)).id);
+  for (let i = 1; i < keys.length; i++) assert.notEqual(sourceOf(keys[i]), sourceOf(keys[i - 1]), 'never the same source twice in a row');
+});
+
+test('topics can be switched off; a bank alone plays only its own; nothing on can\'t start', t => {
+  const { game, room } = fixture(t);
+  game.updateSettings({ topics: ['animals', 'nope'] });
+  assert.deepEqual(game.settings.topics, ['animals']);
+  assert.deepEqual(hostView(room).topics.filter(tp => tp.on).map(tp => tp.id), ['animals']);
+  game.updateSettings({ topics: [] });
+  game.setBanks([{ challenges: ['أ', 'ب'] }]);
+  for (let i = 0; i < 4; i++) {
+    const c = game.draw();
+    assert.ok(['أ', 'ب'].includes(c));
+    game.used.add(c);
+  }
+  game.setBanks([]);
+  assert.throws(() => game.start(), /فئة/);
+});

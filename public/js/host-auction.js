@@ -5,9 +5,24 @@
   function lobby() {
     const rounds = h('select', { id: 'auction-rounds', onchange: e => act('host:settings', { rounds: Number(e.target.value) }) },
       state.roundsOptions.map(n => h('option', { value: n }, n + ' جولات')));
+    const topicsOn = state.topics.filter(t => t.on).map(t => t.id);
+    const setTopics = topics => act('host:settings', { topics });
+    const topics = h('div', { class: 'field wide' },
+      h('div', { class: 'field-head' },
+        h('span', {}, 'فئات الموقع'),
+        h('button', { type: 'button', class: 'link-btn small', onclick: () => setTopics(state.topics.map(t => t.id)) }, 'الكل'),
+        h('button', { type: 'button', class: 'link-btn small', onclick: () => setTopics([]) }, 'ولا وحدة')),
+      h('div', { class: 'chips', role: 'group', 'aria-label': 'فئات الموقع' }, state.topics.map(t => h('button', {
+        type: 'button', class: 'category-chip' + (t.on ? ' picked' : ''), 'aria-pressed': String(t.on),
+        onclick: () => setTopics(t.on ? topicsOn.filter(id => id !== t.id) : [...topicsOn, t.id]),
+      }, h('span', {}, t.name), h('small', { class: 'category-count' }, t.count)))));
+    const sources = topicsOn.length + state.bankCount;
+    const mix = h('p', { class: 'hint' }, sources
+      ? `كل جولة من فئة أو بنك غير اللي قبلها (${sources} مصدر)، عشان ما يطغى موضوع واحد.`
+      : 'اختاروا فئة وحدة على الأقل أو بنك من بنوككم.');
     return h('main', { class: 'lobby' }, joinCard(), h('section', { class: 'card' },
       gamePicker(), h('h2', {}, 'اللاعبين'), h('ul', { id: 'players', class: 'chips' }),
-      field('عدد الجولات', rounds), banksBox(), groupBox(),
+      field('عدد الجولات', rounds), topics, banksBox(), mix, groupBox(),
       h('details', { class: 'rules' }, h('summary', {}, 'طريقة اللعب'),
         h('p', {}, 'كل لاعب يزايد سرّاً على عدد الإجابات اللي يقدر يقولها في ٣٠ ثانية، ويقدر يعدّل رقمه لين ينقفل المزاد. أعلى رقم يفوز، وعند التعادل يفوز أول من ثبّت الرقم.'),
         h('p', {}, 'البقية يتوقعون إذا يقدر. المضيف يحسب الإجابات الصحيحة المختلفة. قيمة المزاد ١٠٠ نقطة لكل إجابة وعد فيها اللاعب. يكسبها إذا وفّى ويخسرها إذا ما لحق. التوقّع الصحيح بـ١٠٠ نقطة.'),
@@ -20,8 +35,9 @@
     $('#players').replaceChildren(...state.players.map(p => h('li', { class: 'chip' + (p.connected ? '' : ' away') }, p.name, kickButton(p))));
     $('#auction-rounds').value = state.settings.rounds;
     const enough = state.players.filter(p => p.connected).length >= state.rules.minPlayers;
-    $('#start').disabled = !enough;
-    $('#auction-hint').textContent = enough ? '' : 'نحتاج لاعبين متصلين عشان نفتح المزاد';
+    const sources = state.topics.some(t => t.on) || state.bankCount > 0;
+    $('#start').disabled = !enough || !sources;
+    $('#auction-hint').textContent = !sources ? 'اختاروا فئة أو بنك عشان نفتح المزاد' : enough ? '' : 'نحتاج لاعبين متصلين عشان نفتح المزاد';
   }
 
   function finalScreen() {
@@ -43,5 +59,8 @@
     app.replaceChildren(bar, main);
   }
 
-  HOST_GAMES.auction = { render, updateLobby };
+  // Picking a topic redraws the lobby, so its chips and the mix line follow.
+  const lobbyKey = () => (state.topics ?? []).filter(t => t.on).map(t => t.id).join('.');
+
+  HOST_GAMES.auction = { render, updateLobby, lobbyKey };
 })();

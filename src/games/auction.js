@@ -6,6 +6,23 @@ const { NO_HISTORY, preferNew } = require('../groups');
 const categories = require('../../data/auction-categories.json');
 
 const ROUNDS = [3, 5, 7];
+
+/** The site's categories by topic, so the host can choose what to play. Every category is in exactly one topic. */
+const TOPICS = [
+  { id: 'geo', name: 'جغرافيا', items: ['مدن سعودية', 'عواصم دول', 'دول أفريقية', 'بلدان لها ساحل على المتوسط', 'دول آسيوية'] },
+  { id: 'sport', name: 'رياضة وألعاب', items: ['أندية كرة قدم', 'رياضات أولمبية', 'لاعبو كرة قدم سعوديون', 'ألعاب شعبية أو ألعاب لوحية'] },
+  { id: 'food', name: 'أكل', items: ['نباتات عطرية وتوابل', 'فواكه', 'أكلات شعبية سعودية', 'حلويات عربية', 'خضروات'] },
+  { id: 'animals', name: 'حيوانات', items: ['أسماء طيور', 'حيوانات تعيش في البحر', 'حيوانات لها أربع أرجل'] },
+  {
+    id: 'things', name: 'أشياء وأماكن', items: ['أشياء تلقاها في المطبخ', 'أدوات مدرسية', 'أشياء تأخذها في رحلة بر', 'أجزاء السيارة',
+      'أشياء تلقاها في المطار', 'أشياء تحتاج بطاريات', 'أشياء تلقاها في المزرعة', 'أنواع ملابس'],
+  },
+  { id: 'work', name: 'مهن ودراسة', items: ['مهن يعمل أصحابها في المستشفى', 'تخصصات جامعية', 'مهن تبدأ بحرف الميم', 'أدوات يستعملها النجار'] },
+  { id: 'fun', name: 'ترفيه', items: ['آلات موسيقية', 'شخصيات كرتونية', 'أفلام رسوم متحركة'] },
+].map((t) => ({ ...t, items: t.items.filter((c) => categories.includes(c)) }));
+// A category added to the file without a topic still plays, under «منوّعات».
+const untopiced = categories.filter((c) => !TOPICS.some((t) => t.items.includes(c)));
+if (untopiced.length) TOPICS.push({ id: 'misc', name: 'منوّعات', items: untopiced });
 const RULES = Object.freeze({ minPlayers: 2, seconds: 30, maxBid: 30, pointsPerBid: 100, predictionPoints: 100 });
 
 class AuctionGame {
@@ -17,24 +34,54 @@ class AuctionGame {
     this.players = new Set();
     this.connected = null;
     this.used = new Set();
-    this.bankChallenges = [];
-    this.settings = { rounds: 5 };
+    this.bankSources = []; // each bank switched on: its challenges
+    this.lastSource = null;
+    this.settings = { rounds: 5, topics: TOPICS.map((t) => t.id) };
     this.step = 0;
     this.restart();
   }
 
   setGroupHistory(history) { this.history = history ?? NO_HISTORY; }
-  unitCount() { return categories.length + this.bankChallenges.length; }
+  unitCount() { return this.sources().reduce((n, s) => n + s.items.length, 0); }
 
-  /** «بنوكي»: the host's own challenges, played before the site's. */
+  /** «بنوكي»: the host's own challenges, each bank taking its turn with the site's topics. */
   setBanks(list) {
     if (!['lobby', 'final'].includes(this.phase)) throw new GameError('ما تقدر تغيّر البنوك أثناء اللعب');
-    this.bankChallenges = [...new Set(list.flatMap((c) => c.challenges))];
+    this.bankSources = list.map((c) => [...new Set(c.challenges)]).filter((items) => items.length);
   }
 
-  updateSettings({ rounds } = {}) {
+  updateSettings({ rounds, topics } = {}) {
     if (this.phase !== 'lobby') throw new GameError('تقدر تغيّر الإعدادات قبل بداية اللعبة');
     if (ROUNDS.includes(Number(rounds))) this.settings.rounds = Number(rounds);
+    if (Array.isArray(topics)) this.settings.topics = TOPICS.map((t) => t.id).filter((id) => topics.includes(id));
+  }
+
+  /** Where tonight's challenges come from: each bank switched on, and each topic of the site's the host kept. */
+  sources() {
+    return [
+      ...this.bankSources.map((items, i) => ({ key: 'bank:' + i, items })),
+      ...TOPICS.filter((t) => this.settings.topics.includes(t.id)).map((t) => ({ key: 'topic:' + t.id, items: t.items })),
+    ];
+  }
+
+  /**
+   * The next challenge: a bank or topic other than last round's (each as likely as the others,
+   * however big), then one of its challenges not played yet. Once all are played, they come round again.
+   */
+  draw() {
+    const sources = this.sources();
+    if (!sources.length) throw new GameError('اختاروا فئة وحدة على الأقل أو بنك من بنوككم');
+    const unused = (s) => s.items.filter((c) => !this.used.has(c));
+    let open = sources.filter((s) => unused(s).length);
+    if (!open.length) {
+      this.used.clear();
+      open = sources;
+    }
+    if (open.length > 1) open = open.filter((s) => s.key !== this.lastSource);
+    const source = open[Math.floor(this.random() * open.length)];
+    const pool = preferNew(unused(source), 1, this.history, (c) => c, source.items);
+    this.lastSource = source.key;
+    return pool[Math.floor(this.random() * pool.length)];
   }
 
   addPlayer(id) {
@@ -72,14 +119,7 @@ class AuctionGame {
   startRound() {
     const roster = new Set(this.eligiblePlayers());
     if (roster.size < RULES.minPlayers) throw new GameError('تحتاجون لاعبين متصلين على الأقل');
-    const unused = list => list.filter(c => !this.used.has(c));
-    let section = unused(this.bankChallenges).length ? this.bankChallenges : categories;
-    if (!unused(section).length) {
-      this.used.clear();
-      section = this.bankChallenges.length ? this.bankChallenges : categories;
-    }
-    const pool = preferNew(unused(section), 1, this.history, c => c, section);
-    const category = pool[Math.floor(this.random() * pool.length)];
+    const category = this.draw();
     this.used.add(category);
     this.history.add([category]);
     this.round = {
@@ -244,4 +284,4 @@ class AuctionGame {
   nightPoints() { return this.phase === 'final' ? rankedPoints(this.standings()) : {}; }
 }
 
-module.exports = { AuctionGame, RULES, ROUNDS };
+module.exports = { AuctionGame, RULES, ROUNDS, TOPICS };
