@@ -27,7 +27,7 @@ function topbar() {
   return h('header', { class: 'topbar' },
     h('div', { class: 'brand' }, 'الممثل ', icon('clapperboard')),
     inGame ? h('div', { class: 'pill' }, fkRoundTitle(state)) : null,
-    h('div', { class: 'pill' }, 'الغرفة ', h('b', {}, state.code)),
+    h('div', { class: 'pill room-pill' }, 'الغرفة ', h('b', {}, state.code)),
   );
 }
 

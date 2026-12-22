@@ -1,4 +1,4 @@
-/* global $, h, state, app, emit, socket, toast, screenKey: writable, timerEl, PLAY_GAMES */
+/* global shortRules, $, h, state, app, emit, socket, toast, screenKey: writable, timerEl, PLAY_GAMES */
 'use strict';
 
 (() => {
@@ -19,7 +19,7 @@
     const main = h('main', { class: 'stage narrow' });
     if (phase === 'lobby') {
       main.append(h('h1', { class: 'question center' }, 'عزيمة الشلة'),
-        h('p', { class: 'card' }, state.rules.instructions),
+        h('div', { class: 'card' }, shortRules('fazaa', state.rules.instructions)),
         h('p', { class: 'hint center' }, 'انتظر المضيف يبدأ العزيمة'));
     } else if (live) {
       main.id = 'fz-live';

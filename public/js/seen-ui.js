@@ -1,4 +1,4 @@
-/* global h, icon, TEAM_ORDER, otherTeam, teamShort, teamDot */
+/* global shortRules, h, icon, TEAM_ORDER, otherTeam, teamShort, teamDot */
 'use strict';
 
 // Pieces of «سين جيم» shared by the host and player pages.
@@ -89,16 +89,11 @@ function sjWinnerText(s) {
 }
 
 function sjRulesList(settings) {
-  return h('ul', { class: 'rules-list' },
-    h('li', {}, `فريقين: ${teamShort('red')} و${teamShort('blue')}، ولوحة فيها 6 فئات، وكل فئة فيها أسئلة بـ200 و400 و600.`),
-    settings.phones === false ? h('li', {}, 'نلعب بدون جوالات: كل فريق يجلس سوا، ويقول جوابه بصوت عالي للمضيف.') : null,
-    h('li', {}, 'الفرق تتناوب: الفريق اللي عليه الدور يختار سؤال، ويجاوب قبل ما يخلص وقته '
-      + `(${settings.turnSeconds} ثانية).`),
-    h('li', {}, `لو غلط أو خلص وقته، الفريق الثاني ياخذ فرصة يسرق النقاط (${settings.stealSeconds} ثانية).`),
-    h('li', {}, 'المضيف هو الحكم، والجواب يطلع عنده بس لين ينتهي السؤال.'),
-    h('li', {}, 'كل فريق عنده 4 وسائل مساعدة، كل وحدة مرة:'),
-    h('ul', {}, SJ_ORDER.map((name) => h('li', {}, icon(SJ_LIFELINES[name].icon), ` ${SJ_LIFELINES[name].name}: ${SJ_LIFELINES[name].hint}`
-      + (name === 'pit' || name === 'double' ? ' (تختارونها قبل ما يطلع السؤال)' : ' (بعد ما يطلع السؤال)')))),
-    h('li', {}, 'بعد آخر سؤال، الفريق اللي نقاطه أكثر يفوز.'),
-  );
+  return h('div', {},
+    shortRules('seen',
+      `اختاروا سؤال من اللوحة، وجاوبوا في ${settings.turnSeconds} ثانية.`,
+      `غلطتوا؟ الفريق الثاني معه ${settings.stealSeconds} ثانية يسرق النقاط.`,
+      'المضيف هو الحكم، والأكثر نقاط يفوز.'),
+    h('details', { class: 'rules' }, h('summary', {}, '4 وسائل مساعدة، كل وحدة مرة'),
+      h('ul', { class: 'rules-list' }, SJ_ORDER.map((name) => h('li', {}, icon(SJ_LIFELINES[name].icon), ' ', h('b', {}, `${SJ_LIFELINES[name].name}: `), SJ_LIFELINES[name].hint)))));
 }

@@ -145,7 +145,30 @@ function emit(socket, event, payload) {
   return new Promise((resolve) => socket.emit(event, payload, resolve));
 }
 
+/**
+ * «جرّبها لحالك» (/try) shows the real TV and phone pages in frames
+ * (?practice=tv, ?practice=phone). They keep what they save in memory, starting
+ * from what /try gives them, so the room saved on this device isn't touched.
+ */
+const PRACTICE = (() => {
+  const kind = new URLSearchParams(location.search).get('practice');
+  if (!kind || window.parent === window) return null;
+  try {
+    const saved = window.parent.practiceSession?.[kind];
+    return saved ? new Map(Object.entries(saved).map(([key, value]) => [key, JSON.stringify(value)])) : null;
+  } catch {
+    return null; // another site's frame
+  }
+})();
+document.body.classList.toggle('practice', Boolean(PRACTICE));
+
 function storage(key, value) {
+  if (PRACTICE) {
+    if (value === undefined) return JSON.parse(PRACTICE.get(key) ?? 'null');
+    if (value === null) PRACTICE.delete(key);
+    else PRACTICE.set(key, JSON.stringify(value));
+    return value;
+  }
   try {
     if (value === undefined) return JSON.parse(localStorage.getItem(key));
     if (value === null) localStorage.removeItem(key);
@@ -438,22 +461,29 @@ function teamHeroes(players) {
     avatarBadge(p.avatar || p.id, 'xl') ?? h('span', { class: 'av-badge av-xl' }, icon('user-round')), h('b', {}, p.name))));
 }
 
+/** How a game is played: a few short lines, and «جرّبها لحالك» for whoever wants to see it. */
+function shortRules(game, ...lines) {
+  return h('div', { class: 'short-rules' },
+    h('ul', { class: 'rules-list' }, lines.flat().filter(Boolean).map((line) => h('li', {}, line))),
+    // A new tab, so the room stays open behind it.
+    h('a', { class: 'btn small try-link', href: `/try?game=${game}`, target: '_blank' }, icon('gamepad-2'), ' جرّبها لحالك'));
+}
+
+/** «المزاد» for the lobby on both screens. */
+function auctionRules() {
+  return shortRules('auction',
+    'زايد بالسر: كم جواب تقدر تقول في 30 ثانية؟',
+    'أعلى رقم يلعب: يوفّي وياخذ 100 على كل جواب، وإلا يخسرها.',
+    'الباقين يتوقعون: يقدر ولا لا؟ التوقع الصحيح بـ100.',
+  );
+}
+
 function rulesList(mode = 'same') {
   const different = mode === 'different';
-  return h('ul', { class: 'rules-list' },
-    h('li', {}, 'يطلع سؤال للكل، مثل: «اذكر لون من ألوان قوس قزح».'),
-    different
-      ? h('li', {}, 'اكتب جواب صحيح تتوقع ما أحد غيرك بيكتبه.')
-      : h('li', {}, 'اكتب الجواب اللي تتوقع أغلب الشلة بيكتبونه.'),
-    h('li', {}, 'قبل ما ترسل، اختر رقم من 1 إلى 15 تراهن فيه. كل رقم تستخدمه مرة وحدة بس في اللعبة.'),
-    different
-      ? h('li', {}, 'لو جوابك ما قاله أحد غيرك تفوز وتاخذ نقاط رقمك. ولو أحد قال نفس جوابك، تخسرون أنتم الاثنين.')
-      : h('li', {}, 'أكبر مجموعة جاوبت نفس الجواب تفوز وكل واحد فيها ياخذ نقاط رقمه. لو تعادلت أكبر مجموعتين، الكل يفوز.'),
-    different
-      ? h('li', {}, 'الجواب لازم يكون صحيح، والمضيف يقدر يرفض أي جواب غلط.')
-      : h('li', {}, 'الجواب اللي ما قاله إلا شخص واحد ما يفوز.'),
-    h('li', {}, 'اللي خسر يروح عليه رقمه، واللي ما يجاوب ينحرق أقل رقم باقي عنده.'),
-    h('li', {}, 'لو كتبت جوابك وخلص الوقت قبل ما ترسل، ينرسل لحاله (على رقمك، أو على أقل رقم باقي لو ما اخترت).'),
+  return shortRules('herd',
+    different ? 'اكتب جواب صحيح ما تتوقع أحد غيرك يكتبه.' : 'اكتب الجواب اللي تتوقع أغلبهم بيكتبونه.',
+    'راهن برقم من 1 إلى 15، وكل رقم مرة وحدة.',
+    different ? 'محد كتب جوابك؟ تاخذ رقمك. تكرر؟ يروح عليك.' : 'مع الأغلبية؟ تاخذ رقمك. وإلا يروح عليك.',
   );
 }
 

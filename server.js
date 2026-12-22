@@ -9,6 +9,7 @@ const QRCode = require('qrcode');
 const { Server } = require('socket.io');
 const { RoomManager, GAMES } = require('./src/rooms');
 const { GameError } = require('./src/errors');
+const { Practice, rolesOf } = require('./src/practice');
 const { openStore } = require('./src/community');
 const contrib = require('./src/contrib');
 const { openSurvey, roundRecord, toFeudQuestions } = require('./src/survey');
@@ -49,6 +50,11 @@ const rooms = new RoomManager({
 
 const app = express();
 app.set('trust proxy', 1); // Render sits in front, so req.ip is the visitor's address
+// public/fazaa/ holds its pictures: without this, the page's address leads to the folder.
+app.get('/fazaa', (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache');
+  res.sendFile(path.join(__dirname, 'public', 'fazaa.html'));
+});
 app.use(express.static(path.join(__dirname, 'public'), {
   extensions: ['html'],
   setHeaders(res, filePath) {
@@ -328,6 +334,10 @@ if (base.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(base.hostn
   console.warn(`MCP is off: it needs an https PUBLIC_URL (now ${BASE_URL}).`);
   app.all('/mcp', (req, res) => res.status(503).json({ jsonrpc: '2.0', error: { code: -32000, message: 'MCP needs the site on https.' }, id: null }));
 }
+// «جرّبها لحالك»: what can be tried in each game.
+api.get('/practice', (req, res) => {
+  res.json({ games: Object.entries(GAMES).map(([id, g]) => ({ id, name: g.name, roles: rolesOf(id) })) });
+});
 app.use('/api', api);
 
 const server = http.createServer(app);
@@ -337,12 +347,34 @@ const hostChannel = (code) => `${code}:host`;
 const playerChannel = (code, playerId) => `${code}:player:${playerId}`;
 
 function broadcast(room) {
+  room.practice?.sync();
   room.settleNight();
   room.rev++;
   io.to(hostChannel(room.code)).emit('host:state', room.hostView());
   for (const id of room.players.keys()) {
     io.to(playerChannel(room.code, id)).emit('player:state', room.playerView(id));
   }
+  if (room.practice) {
+    io.to(hostChannel(room.code)).emit('practice:guide', room.practice.view());
+    room.practice.tick();
+  }
+}
+
+/* ---------- «جرّبها لحالك» ---------- */
+
+const MAX_PRACTICE_ROOMS = 80;
+const PRACTICE_GRACE_MS = 60 * 1000; // a phone that dropped can come back to its practice
+// What makes no sense with bots, or would take the room away from its script.
+const NOT_IN_PRACTICE = new Set([
+  'host:game-type', 'host:settings', 'host:start', 'host:team', 'host:shuffle', 'host:kick', 'host:pick-open', 'host:night-crown', 'host:night-reset',
+]);
+
+/** Nobody is watching a practice room any more: it goes, a minute later. */
+function dropIfLeft(room) {
+  setTimeout(() => {
+    const watching = io.sockets.adapter.rooms.get(hostChannel(room.code))?.size ?? 0;
+    if (!watching && rooms.get(room.code) === room) rooms.drop(room);
+  }, PRACTICE_GRACE_MS).unref();
 }
 
 function lanAddress() {
@@ -409,6 +441,7 @@ io.on('connection', (socket) => {
         room.disconnectRemote(socket.id);
         io.to(hostChannel(code)).emit('host:state', room.hostView());
       }
+      if (room?.practice) dropIfLeft(room);
     }
     if (role === 'player') {
       socket.leave(playerChannel(code, playerId));
@@ -437,7 +470,7 @@ io.on('connection', (socket) => {
 
   async function attachHost(room, hostToken = room.hostToken) {
     const canBindOwner = hostToken === room.hostToken;
-    await loadOwner(room, canBindOwner).catch((err) => console.error('[owner]', err.message));
+    if (!room.practice) await loadOwner(room, canBindOwner).catch((err) => console.error('[owner]', err.message));
     if (!socket.connected) return;
     leaveCurrent();
     socket.data = { role: 'host', code: room.code, canBindOwner };
@@ -448,6 +481,7 @@ io.on('connection', (socket) => {
     const remoteUrl = `${publicBaseUrl(socket.handshake)}/host?code=${room.code}&token=${room.remoteToken}&remote=1`;
     const remoteQrSvg = await QRCode.toString(remoteUrl, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' });
     io.to(hostChannel(room.code)).emit('host:state', room.hostView());
+    if (room.practice) socket.emit('practice:guide', room.practice.view());
     return { code: room.code, hostToken, ...info, remoteUrl, remoteQrSvg, isRemote: !canBindOwner };
   }
 
@@ -485,6 +519,7 @@ io.on('connection', (socket) => {
       if (room.gamePick.poll && !['host:pick-resolve', 'host:pick-cancel', 'host:kick'].includes(event)) {
         throw new GameError('أنهِ تصويت «وش نلعب؟» أول');
       }
+      if (room.practice && NOT_IN_PRACTICE.has(event)) throw new GameError('هذا مقفل في التجربة');
       action(room, payload);
       broadcast(room);
     });
@@ -502,6 +537,34 @@ io.on('connection', (socket) => {
     if (!room || (hostToken !== room.hostToken && hostToken !== room.remoteToken)) throw new GameError('الغرفة انتهت');
     room.touch();
     return attachHost(room, hostToken);
+  });
+
+  // «جرّبها لحالك»: a room of bots for one person, who gets the TV's keys and the phone's.
+  on('practice:create', async ({ game, role }) => {
+    const before = socket.data.role === 'host' ? rooms.get(socket.data.code) : null;
+    if (before?.practice) rooms.drop(before);
+    if (rooms.practiceRooms().length >= MAX_PRACTICE_ROOMS) throw new GameError('فيه ناس واجد يجرّبون الحين، جرّب بعد شوي');
+    const room = rooms.create({ practice: true });
+    let practice;
+    try {
+      practice = new Practice(room, { game, role, onChange: () => broadcast(room) });
+    } catch (err) {
+      rooms.drop(room);
+      throw err;
+    }
+    room.onChange = () => broadcast(room);
+    const { code, hostToken } = await attachHost(room) ?? room;
+    broadcast(room);
+    const { me } = practice;
+    return {
+      code, hostToken, guide: practice.view(),
+      player: me && { code, playerId: me.id, resumeToken: me.resumeToken, name: me.name, avatar: me.avatar },
+    };
+  });
+  on('practice:press', ({ id, key }) => {
+    const room = currentRoom('host');
+    room.practice?.press(id, key);
+    broadcast(room);
   });
 
   // Shared by every game.
@@ -530,7 +593,7 @@ io.on('connection', (socket) => {
   hostAction('host:start', (room, options) => room.game.start(options));
   hostAction('host:next', (room, { step }) => room.game.next(step));
   hostAction('host:end', (room) => room.game.finish());
-  hostAction('host:restart', (room) => room.game.restart());
+  hostAction('host:restart', (room) => (room.practice ? room.practice.begin() : room.game.restart()));
   // «بطل السهرة»
   hostAction('host:night-crown', (room, { on }) => room.night.crown(on));
   hostAction('host:night-reset', (room) => room.night.reset());
@@ -551,6 +614,7 @@ io.on('connection', (socket) => {
 
   on('player:leave', () => {
     const room = currentRoom('player');
+    if (room.practice) throw new GameError('هذا مقفل في التجربة');
     removeRoomPlayer(room, socket.data.playerId, 'player:left');
     socket.data = {};
     broadcast(room);
@@ -735,6 +799,7 @@ io.on('connection', (socket) => {
   on('player:join', ({ code, name, playerId, resumeToken, avatar }) => {
     const room = rooms.get(code);
     if (!room) throw new GameError('ما لقينا الغرفة، تأكد من الرقم');
+    if (room.practice && playerId == null) throw new GameError('هذي غرفة تجربة');
     room.touch();
     const player = room.join({ name, playerId, resumeToken, avatar });
     if (socket.data.code !== room.code || socket.data.playerId !== player.id) leaveCurrent();

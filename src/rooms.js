@@ -42,6 +42,7 @@ const { GroupHistory, NO_HISTORY, nameKey, rankRows } = require('./groups');
 const { MAX_PLAYERS } = require('./limits');
 const MAX_NAME_LENGTH = 20;
 const ROOM_TTL_MS = 6 * 60 * 60 * 1000;
+const PRACTICE_TTL_MS = 20 * 60 * 1000; // «جرّبها لحالك»: a room with one person and bots
 
 const GAMES = {
   herd: { Game: HerdGame, views: herdViews, name: 'عقلية القطيع', emoji: '🐄' },
@@ -100,6 +101,7 @@ class Room {
     this.remoteSockets = new Set();
     this.players = new Map(); // Only playerList() goes into shared views.
     this.onChange = () => {};
+    this.practice = null; // «جرّبها لحالك»: the bots and the guide (practice.js)
     this.rev = 0; // goes up with every update sent to the room; a screen that missed one asks again («room:sync»)
     this.night = new NightBoard(); // «بطل السهرة» across every game played here
     // «بنوكي»: the logged-in host's own question banks.
@@ -583,6 +585,7 @@ class Room {
   }
 
   dispose() {
+    this.practice?.dispose();
     this.gamePick.clear();
     this.game.dispose();
   }
@@ -625,9 +628,10 @@ class RoomManager {
     throw new Error('No free room codes');
   }
 
-  create() {
+  /** A practice room's code can't be guessed or typed, so nobody walks into one. */
+  create({ practice = false } = {}) {
     const room = new Room({
-      code: this.newCode(),
+      code: practice ? `t${crypto.randomBytes(8).toString('hex')}` : this.newCode(),
       content: this.content,
       random: this.random,
       onSurvey: (r) => this.onSurvey(r),
@@ -643,12 +647,18 @@ class RoomManager {
     return this.rooms.get(String(code ?? '').trim());
   }
 
+  drop(room) {
+    room.dispose();
+    this.rooms.delete(room.code);
+  }
+
+  practiceRooms() {
+    return [...this.rooms.values()].filter((room) => room.practice);
+  }
+
   cleanup(now = Date.now()) {
-    for (const [code, room] of this.rooms) {
-      if (now - room.lastActivity > ROOM_TTL_MS) {
-        room.dispose();
-        this.rooms.delete(code);
-      }
+    for (const room of [...this.rooms.values()]) {
+      if (now - room.lastActivity > (room.practice ? PRACTICE_TTL_MS : ROOM_TTL_MS)) this.drop(room);
     }
   }
 }

@@ -134,7 +134,7 @@ function topbar() {
   return h('header', { class: 'topbar' },
     h('div', { class: 'brand' }, 'تحدي الوقت ', icon('timer')),
     inGame && state.round ? h('div', { class: 'pill' }, `الجولة ${state.round.number}`) : null,
-    h('div', { class: 'pill' }, 'الغرفة ', h('b', {}, state.code)),
+    h('div', { class: 'pill room-pill' }, 'الغرفة ', h('b', {}, state.code)),
   );
 }
 

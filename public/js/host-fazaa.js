@@ -1,4 +1,4 @@
-/* global $, h, act, state, app, joinCard, gamePicker, kickButton, groupBox, banksBox, endGame, timerEl, confetti, icon, sfx, HOST_GAMES */
+/* global shortRules, $, h, act, state, app, joinCard, gamePicker, kickButton, groupBox, banksBox, endGame, timerEl, confetti, icon, sfx, HOST_GAMES */
 'use strict';
 
 (() => {
@@ -36,8 +36,7 @@
       h('h2', {}, 'اللاعبين ', h('span', { id: 'player-count', class: 'count' })),
       h('ul', { id: 'players', class: 'chips' }),
       h('h2', {}, 'عزيمة الشلة'),
-      h('p', {}, state.rules.instructions),
-      h('p', { class: 'muted' }, state.rules.scoring),
+      shortRules('fazaa', state.rules.instructions, state.rules.scoring),
       banksBox(),
       groupBox(),
       h('button', { id: 'start', class: 'btn primary big', onclick: () => act('host:start') }, 'ابدأ فزعة'),
@@ -79,7 +78,7 @@
     );
     app.replaceChildren(h('header', { class: 'topbar' }, h('div', { class: 'brand' }, 'فزعة'),
       state.roundNumber && state.phase !== 'final' ? h('div', { class: 'pill' }, `العزيمة ${state.roundNumber} من ${state.totalRounds}`) : null,
-      h('div', { class: 'pill' }, 'الغرفة ', h('b', {}, state.code))), main);
+      h('div', { class: 'pill room-pill' }, 'الغرفة ', h('b', {}, state.code))), main);
   }
 
   function sounds(prev, next) {

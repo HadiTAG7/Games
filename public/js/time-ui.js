@@ -1,4 +1,4 @@
-/* global h, serverNow, TEAM_ORDER, TEAM_INFO, otherTeam, teamLabel, icon */
+/* global shortRules, h, serverNow, TEAM_ORDER, TEAM_INFO, otherTeam, teamLabel, icon */
 'use strict';
 
 // Pieces of «تحدي الوقت» shared by the host, player and preview pages:
@@ -249,15 +249,10 @@ function recapEl(items) {
 }
 
 function timeRulesList(settings) {
-  return h('ul', { class: 'rules-list' },
-    h('li', {}, 'فريقين: ', h('span', { class: 'team-dot red', 'aria-hidden': 'true' }), ' الأحمر و', h('span', { class: 'team-dot blue', 'aria-hidden': 'true' }), ' الأزرق، وكل فريق عنده ساعته الخاصة.'),
-    h('li', {}, 'كل جولة شخص ضد شخص: واحد من كل فريق بالدور، عشان الكل يلعب. وهو بس اللي يجاوب، وفريقه ما يساعده ', icon('venetian-mask')),
-    h('li', {}, 'كل جولة تدور العجلة وتختار الفئة.'),
-    h('li', {}, 'تطلع صورة، واللي عليه الدور يقول وش هي بصوت عالي.'),
-    h('li', {}, 'لو الجواب صح، يوقف وقته ويبدأ وقت اللاعب الثاني على صورة جديدة.'),
-    h('li', {}, 'يقدر يتخطى الصورة، بس وقته يبقى شغّال',
-      settings.skipPenalty ? ` وينخصم منه ${settings.skipPenalty} ثواني` : '', '.'),
-    h('li', {}, 'اللي يخلص وقته يخسر الجولة لفريقه.'),
-    h('li', {}, `أول فريق يكسب ${roundsText(settings.roundsToWin)} يفوز باللعبة.`),
+  return shortRules('time',
+    'كل جولة واحد من كل فريق، والعجلة تختار الفئة.',
+    'عرفت الصورة؟ قلها، يوقف وقتك ويمشي وقت خصمك.',
+    settings.skipPenalty ? `تقدر تتخطى، بس ينقص وقتك ${settings.skipPenalty} ثواني.` : null,
+    `اللي يخلص وقته يخسر الجولة، وأول فريق يكسب ${roundsText(settings.roundsToWin)} يفوز.`,
   );
 }

@@ -1,4 +1,4 @@
-/* global h, $, state, app, act, gamePicker, joinCard, groupBox, banksBox, kickButton, field, icon, standingsList, rmAuction, HOST_GAMES, endGame */
+/* global auctionRules, h, $, state, app, act, gamePicker, joinCard, groupBox, banksBox, kickButton, field, icon, standingsList, rmAuction, HOST_GAMES, endGame */
 'use strict';
 
 (() => {
@@ -26,10 +26,7 @@
     return h('main', { class: 'lobby' }, joinCard(), h('section', { class: 'card' },
       gamePicker(), h('h2', {}, 'اللاعبين ', h('span', { id: 'player-count', class: 'count' })), h('ul', { id: 'players', class: 'chips' }),
       field('عدد الجولات', rounds), topics, banksBox(), mix, groupBox(),
-      h('details', { class: 'rules' }, h('summary', {}, 'طريقة اللعب'),
-        h('p', {}, 'كل لاعب يزايد سرّاً على عدد الإجابات اللي يقدر يقولها في 30 ثانية، ويقدر يعدّل رقمه لين ينقفل المزاد. أعلى رقم يفوز، وعند التعادل يفوز أول من ثبّت الرقم.'),
-        h('p', {}, 'البقية يتوقعون إذا يقدر. المضيف يحسب الإجابات الصحيحة المختلفة. قيمة المزاد 100 نقطة لكل إجابة وعد فيها اللاعب. يكسبها إذا وفّى ويخسرها إذا ما لحق. التوقّع الصحيح بـ100 نقطة.'),
-        h('p', {}, 'بعد التحدي يقدر المضيف يراجع العدّ (الفار): يضيف إجابة أو يحذفها، والنتيجة والنقاط تتعدّل.')),
+      h('details', { class: 'rules' }, h('summary', {}, 'طريقة اللعب'), auctionRules()),
       h('button', { id: 'start', class: 'btn primary big', onclick: () => act('host:start') }, 'افتح المزاد'),
       h('p', { id: 'auction-hint', class: 'hint center' })));
   }
@@ -53,7 +50,7 @@
     const active = !['lobby', 'final'].includes(state.phase);
     const bar = h('header', { class: 'topbar' }, h('div', { class: 'brand' }, icon('gavel'), ' المزاد'),
       active ? h('span', { class: 'pill' }, `الجولة ${state.roundNumber} من ${state.totalRounds}`) : null,
-      h('span', { class: 'pill' }, 'الغرفة ' + state.code));
+      h('span', { class: 'pill room-pill' }, 'الغرفة ' + state.code));
     const main = active ? h('main', { class: 'stage narrow' }, ...rmAuction(),
       h('button', { class: 'btn ghost', onclick: endGame }, 'إنهاء اللعبة')) :
       state.phase === 'final' ? finalScreen() : lobby();

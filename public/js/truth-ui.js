@@ -1,17 +1,14 @@
-/* global h, icon */
+/* global shortRules, h, icon */
 'use strict';
 
 // Pieces of «صح ولا خطأ» shared by the host and player pages.
 
 function tfRulesList(s, rules) {
   const { right, speed } = rules.points;
-  return h('ul', { class: 'rules-list' },
-    h('li', {}, 'تطلع عبارة على الشاشة، وعندكم ', h('b', {}, `${s.seconds} ثواني`), ' تجاوبون من جوالاتكم: «صح» ولا «خطأ».'),
-    h('li', {}, 'أول ضغطة هي جوابك، وما تقدر تغيّرها.'),
-    h('li', {}, `الجواب الصح ياخذ ${right} نقطة، وفوقها لين ${speed} على السرعة: كل ما جاوبت أبكر زادت نقاطك.`),
-    h('li', {}, 'الجواب الغلط واللي ما جاوب ما ياخذون شي.'),
-    h('li', {}, 'بعد كل عبارة ينكشف الجواب مع معلومة صغيرة تشرحه.'),
-    h('li', {}, `بعد ${s.source === 'custom' ? 'آخر عبارة' : `${s.rounds} عبارة`}، صاحب أعلى نقاط يفوز.`),
+  return shortRules('truth',
+    `تطلع عبارة، ومعك ${s.seconds} ثواني: «صح» ولا «خطأ»؟`,
+    'أول ضغطة هي جوابك.',
+    `الجواب الصح ${right}، وفوقها لين ${speed} على السرعة.`,
   );
 }
 

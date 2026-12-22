@@ -60,7 +60,7 @@ function topbar() {
   return h('header', { class: 'topbar' },
     h('div', { class: 'brand' }, 'سين جيم ', icon('circle-help')),
     inGame ? h('div', { class: 'pill' }, `باقي ${state.tilesLeft} سؤال`) : null,
-    h('div', { class: 'pill' }, 'الغرفة ', h('b', {}, state.code)),
+    h('div', { class: 'pill room-pill' }, 'الغرفة ', h('b', {}, state.code)),
   );
 }
 

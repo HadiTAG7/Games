@@ -1,4 +1,4 @@
-/* global h, icon, teamLabel, teamShort */
+/* global shortRules, h, icon, teamLabel, teamShort */
 'use strict';
 
 // Pieces of «حروف» shared by the host and player pages: the hexagon board and auto-judge feedback.
@@ -69,16 +69,11 @@ function hrLastEvent(ev) {
 
 function hrRulesList(settings) {
   const rounds = settings.roundsToWin;
-  const auto = settings.judge === 'auto';
-  return h('ul', { class: 'rules-list' },
-    h('li', {}, 'فريقين ولوحة فيها 25 حرف على شكل خلايا.'),
-    h('li', {}, h('span', { class: 'team-dot red', 'aria-hidden': 'true' }), ' الأحمر يحاول يوصّل خلاياه من اليمين لليسار، و', h('span', { class: 'team-dot blue', 'aria-hidden': 'true' }), ' الأزرق من فوق لتحت.'),
-    h('li', {}, auto
-      ? 'التحكيم آلي: الشاشة الكبيرة تدير اللعبة بدون حكم! الفريق اللي عليه الدور يختار الحرف من جواله، وبعد البازر يكتب جوابه في 15 ثانية والنظام يحكم تلقائياً.'
-      : 'حكم إنسان: الفريق اللي عليه الدور يختار حرف والمضيف يضغطه، واللي يضغط البازر أول يجاوب بصوت عالي والمضيف يحكم صح أو غلط.'),
-    h('li', {}, 'لو جوابه صح تصير الخلية لفريقه، وفريقه يختار الحرف الجاي. ولو غلط، الفرصة للفريق الثاني.'),
-    h('li', {}, 'كل فريق يقدر يسد طريق الثاني بالخلايا اللي ياخذها.'),
-    h('li', {}, `أول فريق يوصّل طريقه يكسب الجولة، واللي يكسب ${rounds === 1 ? 'جولة وحدة' : rounds === 2 ? 'جولتين' : `${rounds} جولات`} يفوز باللعبة.`),
+  return shortRules('letters',
+    [[h('span', { class: 'team-dot red', 'aria-hidden': 'true' }), ' الأحمر يوصّل من اليمين لليسار، و', h('span', { class: 'team-dot blue', 'aria-hidden': 'true' }), ' الأزرق من فوق لتحت.']],
+    'اختاروا حرف، والأسرع على البازر يجاوب. غلط؟ الفرصة للفريق الثاني.',
+    settings.judge === 'auto' ? 'اكتب جوابك في 15 ثانية، والتحكيم آلي.' : 'جاوب بصوت عالي، والمضيف يحكم.',
+    `أول فريق يكسب ${rounds === 1 ? 'جولة' : rounds === 2 ? 'جولتين' : `${rounds} جولات`} يفوز.`,
   );
 }
 

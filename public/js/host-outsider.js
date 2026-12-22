@@ -38,7 +38,7 @@ function topbar() {
   return h('header', { class: 'topbar' },
     h('div', { class: 'brand' }, 'برا السالفة ', icon('venetian-mask')),
     inGame ? h('div', { class: 'pill' }, osRoundTitle(state)) : null,
-    h('div', { class: 'pill' }, 'الغرفة ', h('b', {}, state.code)),
+    h('div', { class: 'pill room-pill' }, 'الغرفة ', h('b', {}, state.code)),
   );
 }
 

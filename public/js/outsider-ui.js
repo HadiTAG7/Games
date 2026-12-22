@@ -1,19 +1,13 @@
-/* global h, icon */
+/* global shortRules, pointsText, h, icon */
 'use strict';
 
 // Pieces of «برا السالفة» shared by the host and player pages.
 
 function osRulesList(s, rules) {
-  const two = s.outsiders === 2;
-  return h('ul', { class: 'rules-list' },
-    h('li', {}, 'كل جولة تطلع كلمة سرية (السالفة) في جوال الكل، إلا واحد يطلع له «أنت برا السالفة ', icon('venetian-mask'), '» ويشوف الفئة بس.'),
-    two ? h('li', {}, `لو كنتم ${rules.twoOutsidersFrom} أو أكثر، يكونون اثنين برا السالفة.`) : null,
-    h('li', {}, 'كل واحد يسأل اللي بعده سؤال عن السالفة، بدون ما يفضحها. واللي برا السالفة يحاول يجاري ويفهم وش هي.'),
-    s.freeSeconds ? h('li', {}, `بعدها ${s.freeSeconds} ثانية أسئلة حرة لأي أحد.`) : null,
-    h('li', {}, 'تصوّتون من جوالاتكم: مين برا السالفة؟'),
-    h('li', {}, `كل واحد صوّت صح ياخذ ${rules.points.vote === 1 ? 'نقطة' : `${rules.points.vote} نقاط`}. واللي برا السالفة ياخذ ${rules.points.escape} نقاط لو ما انكشف.`),
-    h('li', {}, `وفي الآخر اللي برا السالفة يخمّن السالفة من ${8} خيارات، ولو جابها ياخذ نقطتين زيادة.`),
-    h('li', {}, `بعد ${s.rounds} جولات، صاحب أعلى نقاط يفوز.`),
+  return shortRules('outsider',
+    `الكل يعرف السالفة، إلا واحد${s.outsiders === 2 ? ` (اثنين لو كنتم ${rules.twoOutsidersFrom} وأكثر)` : ''}.`,
+    'تسألون بعض عنها بدون ما تفضحونها، وبعدها تصوّتون: مين برا السالفة؟',
+    `كشفته؟ لك ${pointsText(rules.points.vote)}. ما انكشف؟ له ${pointsText(rules.points.escape)}، ولو خمّن السالفة له نقطتين زيادة.`,
   );
 }
 

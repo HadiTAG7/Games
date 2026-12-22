@@ -1,4 +1,4 @@
-/* global h, state, app, emit, socket, toast, icon, session, timerEl, standingsList, screenKey, PLAY_GAMES */
+/* global auctionRules, h, state, app, emit, socket, toast, icon, session, timerEl, standingsList, screenKey, PLAY_GAMES */
 'use strict';
 
 (() => {
@@ -45,7 +45,7 @@
       const reply = await emit(socket, 'player:party-action', { game: 'auction', action, value, step });
       if (!reply.ok) toast(reply.error);
     };
-    if (phase === 'lobby') return [h('h2', {}, 'جاهز للمزاد؟'), note('زايد على عدد إجاباتك في 30 ثانية، وتقدر تعدّل رقمك لين ينقفل المزاد. عند التعادل يفوز أول من ثبّت الرقم. تكسب أو تخسر قيمة مزايدتك × 100. التوقّع الصحيح بـ100 نقطة.')];
+    if (phase === 'lobby') return [h('h2', {}, 'جاهز للمزاد؟'), auctionRules()];
     if (phase === 'final') return [h('h1', {}, state.isWinner ? 'فزت بالمزاد!' : 'انتهى المزاد'),
       h('p', {}, `ترتيبك ${me.rank} · نقاطك ${me.score}`), standingsList(state.standings, { highlightId: me.id, showGain: false })];
     if (!me.inRound) return [h('h2', {}, 'جولة شغّالة'), note('تدخل المزاد من الجولة الجاية')];

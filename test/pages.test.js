@@ -33,8 +33,17 @@ test('every game has its own themed page with a create-room button', () => {
     const html = page(id);
     assert.match(html, new RegExp(`<body data-theme="${id}">`), id);
     assert.ok(html.includes(`href="/host?new=1&amp;game=${id}"`), `${id} page creates a room`);
+    assert.ok(html.includes(`href="/try?game=${id}"`), `${id} page has «جرّبها لحالك»`);
     assert.ok(home.includes(`href="/${id}"`), `the home page links to /${id}`);
   }
+});
+
+test('the role links on the «مافيا» page open a role that can be tried', () => {
+  const { rolesOf } = require('../src/practice');
+  const roles = rolesOf('mafia').map((r) => r.id);
+  const linked = [...page('mafia').matchAll(/\/try\?game=mafia&amp;role=(\w+)/g)].map((m) => m[1]);
+  assert.deepEqual(linked.filter((id) => !roles.includes(id)), []);
+  assert.equal(linked.length, roles.length - 1, 'every role but the host has its card');
 });
 
 test('the counts on the pages match the question files', () => {

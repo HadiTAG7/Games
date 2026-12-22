@@ -1,4 +1,4 @@
-/* global h, icon, wheelEl, spinRemaining */
+/* global shortRules, h, icon, wheelEl, spinRemaining */
 'use strict';
 
 // Pieces of «مين النصاب؟» shared by the host and player pages.
@@ -8,15 +8,11 @@ const scPoints = (n) => h('bdi', { dir: 'ltr', class: n > 0 ? 'good' : n < 0 ? '
 
 function scRulesList(s, rules) {
   const p = rules.points;
-  return h('ul', { class: 'rules-list' },
-    h('li', {}, 'كل جولة تطلع كلمة سرية في جوال الكل، إلا واحد: ', h('b', {}, 'النصاب'), '. ما يعرف الكلمة، وعنده مهمة سرية ينفّذها وسط الكلام بدون ما تنتبهون، مثل «قل كلمة نقانيش ثلاث مرات».'),
-    h('li', {}, 'بالدور، كل واحد يقول كلمة وحدة تلمّح للكلمة: لا يقول الكلمة نفسها، ولا يكرر تلميح، ولا يشرح على المكشوف.'),
-    h('li', {}, s.discussSeconds ? `بعدها ${s.discussSeconds / 60} دقايق نقاش: كل واحد يسأل اللي يشك فيه أو يعطي تلميح زيادة.` : 'بعدها نقاش: كل واحد يسأل اللي يشك فيه أو يعطي تلميح زيادة.'),
-    h('li', {}, `تصوّتون من جوالاتكم على سؤالين: مين النصاب؟ ووش كانت مهمته؟ (من ${rules.missionChoices} خيارات، أو «ما لاحظت»).`),
-    h('li', {}, 'وفي الآخر النصاب يخمّن الكلمة من 6 خيارات.'),
-    h('li', {}, 'النقاط: كل واحد صوّت صح ', scPoints(p.vote), '. والنصاب: لو نجا ', scPoints(p.escaped), ' ولو انقفط ', scPoints(p.caught),
-      '، ولو نفّذ المهمة بدون ما تنكشف ', scPoints(p.done), ' ولو انكشفت ', scPoints(p.exposed), '، ولو خمّن الكلمة ', scPoints(p.guessed), '.'),
-    h('li', {}, `بعد ${s.rounds} جولات، صاحب أعلى نقاط يفوز… وصاحب أقل نقاط يدوّر دولاب العقاب!`),
+  return shortRules('scam',
+    'الكل يعرف الكلمة إلا النصاب، وعنده مهمة سرية ينفّذها قدامكم.',
+    'كل واحد يلمّح بكلمة، وبعدها تصوّتون: مين النصاب؟ ووش مهمته؟',
+    [['كشفته؟ لك ', scPoints(p.vote), '. نجا؟ له ', scPoints(p.escaped), '، ومهمته ', scPoints(p.done), ' لو ما انتبهتوا.']],
+    'صاحب أقل نقاط يدوّر دولاب العقاب!',
   );
 }
 

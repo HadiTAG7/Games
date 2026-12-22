@@ -1,4 +1,4 @@
-/* global h, emit, socket, toast, state, app, timerEl, dallalChoices, dallalRaceBoard, dallalRow, dallalHolds, icon, screenKey: writable, PLAY_GAMES */
+/* global shortRules, h, emit, socket, toast, state, app, timerEl, dallalChoices, dallalRaceBoard, dallalRow, dallalHolds, icon, screenKey: writable, PLAY_GAMES */
 'use strict';
 (() => {
   async function send(action, data = {}) {
@@ -17,7 +17,7 @@
     }
     if (phase === 'lobby' && state.settings.mode === 'race') return h('p', {}, 'بانتظار البداية. بيتحدد فريقك على جوالك، والأسرع في حل الألغاز الخمسة يفوز.');
     if (phase === 'lobby') return [h('h1', {}, `حيّاك ${me.name}`),
-      h('p', {}, 'إذا بدأ المضيف بتوصلك قرينتك هنا. شاركها بصوتك مع الشلة عشان تحلّون اللغز.')];
+      h('div', { class: 'card' }, shortRules('dallal', 'بتوصلك قرينة هنا. اقرأها للشلة وحلّوا مع بعض.'))];
     if (phase === 'final') return [h('h1', {}, 'نتيجة الشلة'), h('h2', {}, `حلّيتوا ${state.solved} من ${state.completed} جولات مكتملة`)];
     if (phase === 'reveal') return [h('h1', {}, r.won ? 'صح عليكم!' : 'راحت هالجولة'),
       h('h2', {}, r.prompt || 'الصف الصحيح'), r.prompt ? h('p', {}, 'الجواب الصحيح: ' + r.solution[0].name) : row(r.solution), r.won || r.prompt ? null : [h('h2', {}, 'الصف اللي سلّمتوه'), row(r.order)],

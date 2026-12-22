@@ -25,7 +25,7 @@ function topbar() {
   return h('header', { class: 'topbar' },
     h('div', { class: 'brand' }, 'مافيا ', icon('drama')),
     inGame && state.dayNumber ? h('div', { class: 'pill' }, `الليلة ${state.dayNumber}`) : null,
-    h('div', { class: 'pill' }, 'الغرفة ', h('b', {}, state.code)),
+    h('div', { class: 'pill room-pill' }, 'الغرفة ', h('b', {}, state.code)),
   );
 }
 

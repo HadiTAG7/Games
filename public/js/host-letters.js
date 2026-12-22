@@ -63,7 +63,7 @@ function topbar() {
     h('div', { class: 'brand' }, 'حروف ', icon('hexagon')),
     inGame ? h('div', { class: 'pill' }, `الجولة ${state.roundNumber}`) : null,
     inGame && auto ? h('div', { class: 'pill' }, icon('bot'), ' تحكيم آلي') : null,
-    h('div', { class: 'pill' }, 'الغرفة ', h('b', {}, state.code)),
+    h('div', { class: 'pill room-pill' }, 'الغرفة ', h('b', {}, state.code)),
   );
 }
 

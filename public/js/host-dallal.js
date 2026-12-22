@@ -1,4 +1,4 @@
-/* global $, h, act, state, app, field, joinCard, gamePicker, kickButton, groupBox, dallalChoices, dallalRaceBoard, dallalRow, dallalHolds, confetti, icon, banksBox, endGame, HOST_GAMES */
+/* global shortRules, $, h, act, state, app, field, joinCard, gamePicker, kickButton, groupBox, dallalChoices, dallalRaceBoard, dallalRow, dallalHolds, confetti, icon, banksBox, endGame, HOST_GAMES */
 'use strict';
 (() => {
   function button(label, onClick, primary = false, disabled = false) {
@@ -26,7 +26,9 @@
           h('option', { value: 'classic' }, 'الدلال الكلاسيكية'), h('option', { value: 'pictures' }, 'ترتيب الصور · 30 طقمًا'), h('option', { value: 'challenges' }, 'التحدي الشامل · 80 لغزًا'))),
       banksBox(),
       groupBox(),
-      h('p', {}, state.settings.mode === 'race' ? 'الفرق تتوزّع تلقائيًا. أول فريق يحل نفس الألغاز الخمسة يفوز. التسليم الغلط يوقف اللعب والنقاش على فريقه 30 ثانية.' : 'كل جوال فيه جزء من الحل. اقرأوا قرائنكم لبعض، واتفقوا على حل واحد. لكم تسليم واحد بكل جولة.'),
+      shortRules('dallal', state.settings.mode === 'race'
+        ? ['نفس الألغاز الخمسة لكل الفرق، والأسرع يفوز.', 'التسليم الغلط يوقف فريقه 30 ثانية.']
+        : ['كل جوال فيه جزء من الحل. اقرأوها لبعض ورتّبوا.', 'إذا وافق الكل سلّموا. لكم محاولة وحدة كل جولة.']),
       h('button', { id: 'start', class: 'btn primary big', onclick: () => act('host:start', {}) }, 'ابدأ صفّ الدلال'),
       h('p', { id: 'dallal-hint', class: 'hint center' })));
   }
@@ -75,7 +77,7 @@
     const r = state.round;
     const header = h('header', { class: 'topbar' }, h('div', { class: 'brand' }, 'صفّ الدلال'),
       r ? h('div', { class: 'pill' }, `جولة ${r.number} من ${r.total}`) : null,
-      h('div', { class: 'pill' }, 'الغرفة ', state.code));
+      h('div', { class: 'pill room-pill' }, 'الغرفة ', state.code));
     app.replaceChildren(header, state.phase === 'lobby' ? lobby() : stage());
   }
 

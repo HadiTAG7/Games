@@ -3425,3 +3425,33 @@ body:not(.majlis-contrast) .host .lobby .join-card:not(.sj-nophones) {
 .fz-button:active { transform: scale(0.95); border-bottom-width: 2px; }
 .fz-button:focus-visible { outline: 4px solid var(--accent); outline-offset: 3px; }
 .rm-bar-pills .btn.small { white-space: nowrap; padding-inline: 11px; }
+
+/* ---------- «جرّبها لحالك»: a room's screens inside /try ---------- */
+
+/* What only makes sense in a real room. */
+.practice :is(.room-switch, .game-pick-card, .leave, .remote-btn, .night-card, .night-me, .majlis-bar, .sound-dock, .room-number, .topbar > .btn) { display: none !important; }
+.practice :is(.room-pill, .majlis-menu, .try-link) { display: none !important; }
+html:has(> .practice) { scrollbar-width: none; }
+/* /try already names the game above the frame. */
+@media (max-width: 700px) {
+  .practice .topbar { min-height: 0; margin: 0; padding: 4px 8px; justify-content: center; border: 0; background: none; box-shadow: none; }
+  .practice .topbar .brand { display: none; }
+}
+
+/* ---------- Game pages: the try button and the folded category lists ---------- */
+.landing-intro .landing-try { margin-top: 10px; }
+.landing-more { max-width: 900px; margin: 0 auto; text-align: center; }
+.landing-more summary { width: fit-content; min-height: 44px; margin: 0 auto 14px; padding: 9px 20px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); font-weight: 700; cursor: pointer; list-style: none; }
+.landing-more summary::-webkit-details-marker { display: none; }
+a.landing-box { color: var(--text); text-decoration: none; }
+a.landing-box:hover, a.landing-box:focus-visible { border-color: var(--accent); }
+.lifeline-grid a.landing-box small { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+
+/* The few lines that explain a game in the lobby. */
+.short-rules { display: grid; gap: 10px; justify-items: start; }
+.short-rules .rules-list { margin: 0; }
+.short-rules .try-link { width: auto; }
+.mf-roles, .short-rules + .rules { margin: 12px 0 0; }
+@media (min-width: 760px) { .lifeline-grid:has(> a) { grid-template-columns: repeat(4, 1fr); } }
+.library-top a { white-space: nowrap; }
+@media (max-width: 480px) { .library-top nav .icon { display: none; } }
