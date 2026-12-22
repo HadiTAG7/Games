@@ -22,6 +22,15 @@ const CHORES = [
   ['الكراسي', 'صفّ الكراسي'], ['الثلج', 'هات الثلج'], ['السماعة', 'شغّل السماعة'],
 ];
 
+// The drawing the big screen adds to the gathering once a request is done (public/fazaa/<name>.webp).
+const ART = {
+  'المبخرة': 'incense', 'الدلة': 'dallah', 'الباب': 'door', 'التمر': 'dates', 'الفناجيل': 'finjans', 'السفرة': 'mat',
+  'الشاهي': 'teapot', 'الكاسات': 'tea-glass', 'المويه': 'water', 'الإنارة': 'lamp', 'المكيف': 'ac', 'المخدات': 'cushions',
+  'المناديل': 'tissues', 'الصحون': 'plates', 'الملاعق': 'spoons', 'الحلى': 'cake', 'اللقيمات': 'luqaimat', 'الفواكه': 'fruit',
+  'العصير': 'juice', 'الورد': 'roses', 'الخبز': 'bread', 'الكراسي': 'chair', 'الثلج': 'ice', 'السماعة': 'speaker',
+};
+const artOf = (label) => ART[label.split(' · ')[0]] ?? null;
+
 /** The host's own scene first; the built-in one only fills what a small bank can't cover. */
 function choresFor(count, own, random) {
   if (!own.length) return CHORES;
@@ -104,12 +113,12 @@ class FazaaGame {
   }
 
   beginRound() {
-    if (this.online.size < MIN_PLAYERS) throw new GameError('تحتاجون ٣ جوالات متصلة على الأقل');
+    if (this.online.size < MIN_PLAYERS) throw new GameError('تحتاجون 3 جوالات متصلة على الأقل');
     this.phase = 'playing';
     this.roundNumber++;
     this.round = {
       roster: new Set(this.online), stations: new Map(), contributors: new Set(),
-      completed: 0, goal: this.online.size * 3, errors: 0,
+      completed: 0, done: [], goal: this.online.size * 3, errors: 0,
       maxErrors: Math.max(3, this.online.size), result: null, hostPaused: false,
       remaining: SECONDS * 1000, endsAt: null,
     };
@@ -246,6 +255,7 @@ class FazaaGame {
     r.contributors.add(id);
     r.contributors.add(caller);
     r.completed++;
+    r.done.push(source.order.control.label);
     if (r.completed === r.goal) this.endRound('ready');
     else this.replaceOrder(caller, source.order);
   }
@@ -288,4 +298,4 @@ class FazaaGame {
   dispose() { this.clearTimer(); }
 }
 
-module.exports = { FazaaGame, MIN_PLAYERS };
+module.exports = { FazaaGame, MIN_PLAYERS, artOf };

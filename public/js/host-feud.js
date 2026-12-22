@@ -228,6 +228,7 @@ function renderFinal() {
     winner ? confetti() : null,
     h('div', { class: 'trophy' }, winner ? icon('trophy') : icon('handshake')),
     h('h1', { class: 'winner-name' }, ffWinnerText(winner)),
+    winner && state.settings.phones ? teamHeroes(state.teams[winner]) : null,
     ffScore(state),
     fast && fast.won !== null ? h('div', { class: `verdict ${fast.won ? 'good' : 'bad'}` },
       fast.won ? [icon('zap'), ` فازوا بالمال السريع! ${fast.total} نقطة `, icon('party-popper')] : [icon('zap'), ` المال السريع: ${fast.total} من ${fast.target}، قريبين!`]) : null,

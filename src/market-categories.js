@@ -10,7 +10,7 @@ async function categoryFor(store, value) {
   const name = value.normalize('NFKC').trim().replace(/\s+/gu, ' ');
   const key = keyOf(name);
   if (!key.trim() || [...name].length > 40 || /[\p{Cc}\u202a-\u202e\u2066-\u2069]/u.test(name)) {
-    throw new GameError('اكتب اسم تصنيف من ١ إلى ٤٠ حرف');
+    throw new GameError('اكتب اسم تصنيف من 1 إلى 40 حرف');
   }
   const starter = STARTERS.find((s) => keyOf(s) === key);
   return starter ?? store.ensureMarketCategory(key, name);

@@ -8,14 +8,13 @@
 // - 'auto' (تحكيم آلي): hands-free big screen! Neither question nor answer spoils on TV;
 //   teams pick hexagons, buzz, and type answers on their phones while the server auto-judges.
 (() => {
-const PREFS_KEY = 'hr:host-prefs';
-let prefs = { answer: true, ...storage(PREFS_KEY) };
+// The TV is in front of the players, so the answer starts hidden every time; a tap shows it until the game ends.
+let prefs = { answer: false };
 let busy = false;
 
 function savePrefs(patch) {
   prefs = { ...prefs, ...patch };
-  storage(PREFS_KEY, prefs);
-  render();
+  drawRoom();
 }
 
 /** Actions carry the step they were pressed on, so the server ignores a double tap. */
@@ -77,8 +76,8 @@ function answerBox(answer, { always = false } = {}) {
     title: masked ? 'اضغط عشان تشوف الجواب' : 'اضغط عشان تخفي الجواب (لو الشاشة قدام الكل)',
     onclick: () => { if (!always) savePrefs({ answer: masked }); },
   },
-    h('small', {}, masked ? [icon('eye-off'), ' الجواب مخفي — اضغط عشان تشوفه'] : 'الجواب'),
-    h('b', {}, answer),
+    h('small', {}, masked ? [icon('eye-off'), ' الجواب مخفي عن اللاعبين. اضغط عشان تشوفه'] : 'الجواب'),
+    masked ? null : h('b', {}, answer),
   );
 }
 
@@ -262,7 +261,7 @@ function renderFinal() {
     winner ? confetti() : null,
     h('div', { class: 'trophy' }, winner ? icon('trophy') : icon('handshake')),
     h('h1', { class: 'winner-name' }, winner ? `${teamLabel(winner)} فاز!` : 'تعادل!'),
-    winner && state.teams[winner].length ? h('p', { class: 'center' }, state.teams[winner].map((p) => p.name).join(' · ')) : null,
+    winner ? teamHeroes(state.teams[winner]) : null,
     scoreboardEl(state),
     h('div', { class: 'actions' }, h('button', { class: 'btn primary big', onclick: () => act('host:restart') }, 'لعبة جديدة ', icon('repeat'))),
   );
@@ -281,6 +280,7 @@ const SCREENS = {
 
 function render() {
   if (state.phase === 'lobby') {
+    prefs.answer = false;
     app.replaceChildren(topbar(), renderLobby());
     return;
   }

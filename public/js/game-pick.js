@@ -8,7 +8,7 @@ function gamePickCard(room, host, send) {
   }, label);
   if (!poll) return h('section', { class: 'card game-pick-card' },
     h('h2', {}, icon('dices'), ' وش نلعب؟'),
-    h('p', { class: 'hint' }, 'اختاروا لعبتكم الجاية بتصويت مدته ٢٠ ثانية.'),
+    h('p', { class: 'hint' }, 'اختاروا لعبتكم الجاية بتصويت مدته 20 ثانية.'),
     h('div', { class: 'actions' },
       btn('رشّح ثلاث ألعاب', () => send('host:pick-open', { quick: false }), true),
       btn('ألعاب سريعة', () => send('host:pick-open', { quick: true })),

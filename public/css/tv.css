@@ -1,0 +1,178 @@
+/* The big screen (body.tv, set by js/tv.js on a wide host screen that isn't the
+   remote). js/tv.js also scales each screen with `zoom` until it fills the TV,
+   so the sizes here are for a screen about 1250px wide. */
+
+.tv .app.host {
+  max-width: none;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 12px clamp(20px, 2.4vw, 56px) 14px;
+  display: flex;
+  flex-direction: column;
+}
+.tv .host > main { flex: 1 0 auto; width: 100%; }
+.tv .topbar { zoom: var(--tv-base, 1); flex: none; margin-bottom: 12px; padding-block: 6px; }
+.tv .majlis-bar { padding: 0; min-height: 0; }
+.tv .topbar .sound-dock { position: static; order: 5; }
+.tv .topbar .dock-btn { width: 40px; height: 40px; }
+.tv .topbar .majlis-menu { order: 6; }
+.tv .topbar .majlis-menu summary { min-height: 40px; padding: 7px 12px; background: none; border-color: var(--line); font-size: 15px; }
+.tv .topbar { position: relative; z-index: 8; }
+
+/* ---------- A stage ---------- */
+
+.tv .host main.stage { max-width: none; margin: 0; }
+.tv .host .stage { padding-bottom: 0; } /* the sound button is in the top bar */
+/* The buttons keep to the bottom edge and the rest sits in the middle of what's left. */
+.tv .host main.stage:not(.split)::before { content: ''; margin-top: auto; }
+.tv .host main.stage:not(.split) > .stage-bar { margin-top: auto; }
+.tv .host main.stage:where(:not(.split)) > :where(:not(.mode-pill, .category-tag, .pill, .timer, .sj-turn, .fk-type-badge, .fk-big-icon, .my-cat-badge, .wl-psychic-banner)) { width: 100%; }
+.tv .host main.stage:where(:not(.split)) > :where(:not(.stage-bar, .confetti, .podium-confetti)) { max-width: 1000px; margin-inline: auto; }
+.tv .host main.stage.split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+  grid-template-rows: 1fr auto;
+  gap: 0 28px;
+}
+.tv .split > .stage-body { align-self: center; min-width: 0; width: 100%; max-width: none; margin: 0; }
+.tv .split > .stage-side { align-self: center; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.tv .split > .stage-side > * { width: 100%; max-width: none; margin: 0; }
+.tv .stage-side > h2 { font-size: 20px; text-align: center; }
+.tv .stage-side .standings li { padding: 8px 14px; margin-bottom: 5px; }
+.tv .stage-side .card { padding: 14px; }
+.tv .stage-side .trophy { font-size: 40px; }
+
+.tv .host .stage-bar {
+  grid-column: 1 / -1;
+  position: sticky;
+  bottom: 0;
+  z-index: 7;
+  max-width: none;
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--bg) 90%, #fff);
+}
+.tv .stage-bar > .actions { display: contents; }
+.tv .stage-bar .btn { width: auto; min-width: 120px; min-height: 46px; margin: 0; font-size: 17px; }
+.tv .stage-bar .btn.primary.big { min-width: 260px; min-height: 52px; font-size: 20px; }
+.tv .stage-bar .btn.ghost { min-width: 0; font-size: 15px; }
+.tv .stage-bar .tc-judge { width: auto; flex: 1 1 380px; max-width: 520px; }
+.tv .stage-bar .tc-judge .btn { min-height: 56px; font-size: 22px; min-width: 0; }
+.tv .stage-bar .kbd-hint { flex-basis: 100%; margin: 0; text-align: center; font-size: 12px; }
+
+/* Type: the question leads, the rest is readable from the sofa. */
+.tv .host :is(.question, .sj-q, .ff-question, .tf-asked, .who-asked, .stage > h1) { font-size: 40px; line-height: 1.35; margin-block: 6px 14px; }
+.tv .host .question.small { font-size: 26px; }
+.tv .host :is(.hint, .muted) { font-size: 16px; }
+.tv .host .stage .chip { font-size: 18px; }
+.tv .host .stage > .timer { width: 88px; height: 88px; font-size: 36px; }
+.tv .host .stage > .category-tag { margin: 0 auto 4px; font-size: 18px; }
+.tv .host .my-question-card { margin-inline: auto; }
+.tv .ff-status { margin-inline: auto; }
+
+/* Sizes that follow the screen's height would grow twice here (these screens are zoomed), so they're fixed. */
+.tv .host main .tc-wheel { width: 350px; }
+.tv .host main .sc-wheel .tc-wheel { width: 300px; }
+.tv .host main .hr-main { max-width: 600px; }
+.tv .host main .wl-dial-wrap { max-width: 520px; }
+.tv .host .fk-countdown > .timer { width: 130px; height: 130px; font-size: 60px; }
+.tv .tc-landed-name { font-size: 40px; }
+.tv .stage-bar .kbd-hint { order: 1; }
+.tv .stage-bar .sc-judge { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+.tv .stage-bar .sc-judge > p { margin: 0 0 0 10px; font-size: 19px; }
+.tv .stage-bar .sc-judge > .actions { display: contents; }
+
+/* The picture race: the picture in the middle with a team's clock at each side. */
+.tv .host main.tc-playing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 620px) minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto auto;
+  align-items: center;
+  gap: 8px 24px;
+}
+.tv .host main.tc-playing::before { display: none; }
+.tv .tc-playing > :is(.tc-round-head, .tc-answer, .stage-bar) { grid-column: 1 / -1; margin-block: 0; }
+.tv .tc-playing > .tc-clocks { display: contents; }
+.tv .tc-playing .tc-clock { grid-row: 2; }
+.tv .tc-playing .tc-clock:first-child { grid-column: 1; }
+.tv .tc-playing .tc-clock:last-child { grid-column: 3; }
+.tv .host .tc-playing > .tc-card { grid-area: 2 / 2; width: 100%; max-width: none; margin: 0; }
+.tv .tc-playing .tc-clock-name { font-size: 20px; }
+.tv .tc-playing .tc-face:is(.emoji, .text.short) { font-size: 120px; }
+.tv .tc-playing .tc-face.text:not(.short) { font-size: 56px; }
+
+/* «عدّدها»: ten answers and the title on one screen. */
+.tv .t10-slot { padding-block: 9px; }
+.tv .t10-board { gap: 8px; }
+.tv .t10-traps { grid-template-columns: 1fr; }
+.tv .t10-trap { padding: 7px 12px; }
+.tv .t10-traps-head { gap: 10px; }
+
+.tv .host .os-voters { justify-content: center; }
+
+/* Long result lists go side by side instead of down past the edge. */
+.tv .my-stage :is(.fk-tally, .my-answers-grid) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tv .wl-stage .wl-results { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tv .wl-stage.stage-body { gap: 8px; }
+.tv .wl-stage.stage-body .verdict { padding-block: 10px; margin-bottom: 0; }
+.tv .stage-side .wl-side .timer { width: 120px; height: 120px; font-size: 48px; margin-inline: auto; }
+.tv .stage-body .verdict { margin-top: 0; }
+.tv .my-stage.stage-body { gap: 10px; }
+.tv .fk-tally-row .pill { white-space: nowrap; }
+.tv .my-stage.stage-body h3 { margin: 0; }
+.tv .host main .dl-compare.two { max-width: none; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.tv .stage-body .card > .actions { display: flex; gap: 10px; }
+.tv .stage-body .card > .actions .btn { flex: 1; width: auto; min-height: 46px; margin: 0; font-size: 17px; }
+
+/* The punishment: one row under the podium. Once the wheel is up, it is the show. */
+.tv .sc-punish-box:not(:has(.sc-wheel)) { max-width: none; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 16px; padding: 12px 18px; }
+.tv .sc-punish-box:not(:has(.sc-wheel)) > :is(h2, p) { grid-column: 1; margin: 0; text-align: start; }
+.tv .sc-punish-box:not(:has(.sc-wheel)) > .actions { grid-area: 1 / 2 / 3; margin: 0; }
+.tv .final:has(.sc-wheel) :is(.podium, .podium-rest) { display: none; }
+
+/* The parts of a result come in one after the other, the standings last. */
+.tv .stage-in { animation: stage-in 0.55s ease both; animation-delay: calc(0.15s + min(var(--i), 6) * 0.36s); }
+@keyframes stage-in { from { opacity: 0; transform: translateY(22px) scale(0.97); } }
+@media (prefers-reduced-motion: reduce) { .tv .stage-in { animation: none; } }
+
+/* ---------- Final ---------- */
+
+.tv .final .winner-name { font-size: 44px; margin-bottom: 6px; }
+.tv .final .trophy { font-size: 76px; }
+.tv .final .podium-rest .standings { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px; max-width: none; }
+.tv .final .podium-rest .standings li { margin: 0; }
+
+/* ---------- Lobby ---------- */
+
+.tv .host .lobby { max-width: 1560px; margin-inline: auto; grid-template-columns: minmax(320px, 0.8fr) 1.4fr; gap: 20px; }
+.tv .host .lobby .join-card { position: sticky; top: 12px; }
+.tv .lobby .settings { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+
+/* The remote has the settings, so the TV shows only how to get in, who's in and the start. */
+.tv-compact .lobby > .card:nth-child(2) > :not(.lobby-keep) { display: none; }
+.tv-compact .host .lobby { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); align-content: center; align-items: center; max-width: none; }
+.tv-compact .host .lobby .join-card { position: static; }
+.tv-compact .lobby > .card:nth-child(2) { align-self: stretch; display: flex; flex-direction: column; }
+.tv-compact .lobby #players { flex: 1; align-content: flex-start; }
+.tv-compact .lobby .chip { font-size: 21px; padding: 8px 16px; }
+.tv-compact .lobby .start-bar { position: static; }
+.tv .start-bar { display: flex; flex-wrap: wrap; gap: 8px; }
+.tv .host .start-bar .btn { width: auto; flex: 1 1 160px; margin: 0; }
+.tv .host .start-bar #start { flex: 3 1 300px; }
+.tv .host .start-bar .hint { flex: 1 1 100%; margin: 0; }
+/* The night's scores: two columns under the players instead of a card past the edge. */
+.tv-compact .lobby > .join-card:first-child { grid-row: 1 / 3; }
+.tv-compact .lobby > .card:nth-child(2) { grid-row: 1; }
+.tv-compact .lobby > #night-card { grid-column: 2; padding: 12px 16px; margin: 0; }
+.tv-compact .lobby > .night-card > :is(.hint, .night-crown-btn) { display: none; }
+.tv-compact .lobby .night-list { max-width: none; margin: 6px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.tv-compact .lobby .night-list li { margin: 0; padding: 7px 12px; }
+.tv-compact .host .lobby { grid-template-rows: 1fr auto; align-items: stretch; align-content: stretch; }
+.tv-compact .host .lobby .join-card { align-content: center; }

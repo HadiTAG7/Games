@@ -238,7 +238,7 @@ function renderRoundOver() {
           : `${o.name} ما خمّن`))),
       osTally(round),
       h('h2', { class: 'center' }, 'نقاط هالجولة'),
-      osGains(round),
+      h('div', { 'data-side': '' }, osGains(round)),
     );
   }
   parts.push(
@@ -253,13 +253,8 @@ function renderRoundOver() {
 }
 
 function renderFinal() {
-  const top = state.standings.filter((r) => r.rank === 1 && r.score > 0);
   return h('main', { class: 'stage narrow final' },
-    top.length ? confetti() : null,
-    h('div', { class: 'trophy' }, top.length ? icon('trophy') : icon('handshake')),
-    h('h1', { class: 'winner-name' }, top.length ? top.map((r) => r.name).join(' و') : 'محد كسب نقاط'),
-    top.length ? h('p', { class: 'muted center' }, `بـ ${top[0].score} نقطة`) : null,
-    standingsList(state.standings, { showGain: false }),
+    podiumFinal(state.standings),
     h('div', { class: 'actions' }, h('button', { class: 'btn primary big', onclick: () => act('host:restart') }, 'لعبة جديدة ', icon('repeat'))),
   );
 }

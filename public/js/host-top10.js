@@ -168,7 +168,7 @@ function hostLifelinesBar(round) {
   if (state.settings.judge !== 'host' || !round.current) return null;
   const cur = round.order.find((p) => p.id === round.current.id);
   if (!cur) return null;
-  return h('div', { class: 't10-lifelines host-lifelines' },
+  return h('div', { class: 't10-lifelines host-lifelines', 'data-side': '' },
     h('small', { class: 'muted' }, `مساعدات ${cur.name}:`),
     state.rules.lifelines.map((id) => {
       const m = T10_LIFELINES[id];
@@ -207,15 +207,15 @@ function renderPlaying() {
     round.activeHint && hostMode ? h('div', { class: 'banner info t10-hint-box' },
       icon('lightbulb'), ` تلميح المركز #${round.activeHint.rank} (${round.activeHint.points} نقطة): `, h('b', {}, round.activeHint.hint)) : null,
     t10EventBanner(round.lastEvent),
-    t10TurnRail(round, { maxStrikes: state.rules.maxStrikes }),
+    h('div', { 'data-side': '' }, t10TurnRail(round, { maxStrikes: state.rules.maxStrikes })),
     t10Board(round, {
       peek: showAnswers,
       onReveal: canJudge ? (slot) => judge('host:t10-reveal', { slot }) : null,
     }),
-    t10Traps(round, {
+    h('div', { 'data-side': '' }, t10Traps(round, {
       peek: showAnswers,
       onTrap: canJudge ? (trap) => judge('host:t10-trap', { trap }) : null,
-    }),
+    })),
     hostLifelinesBar(round),
     h('div', { class: 'actions' },
       hostMode ? h('button', { type: 'button', class: 'btn danger', onclick: () => judge('host:t10-miss') }, icon('circle-x'), ' خطأ')
@@ -248,7 +248,7 @@ function renderRoundOver() {
       icon(round.reason === 'cleared' ? 'sparkles' : 'list-ordered'), ` ${reasonText} (${round.revealedCount} من 10)`),
     t10EventBanner(round.lastEvent),
     t10Board(round, { over: true }),
-    t10Traps(round, { over: true }),
+    h('div', { 'data-side': '' }, t10Traps(round, { over: true })),
     h('h2', { class: 'center' }, 'الترتيب'),
     standingsList(state.standings),
     h('div', { class: 'actions' },
@@ -263,13 +263,8 @@ function renderRoundOver() {
 /* ---------- Final ---------- */
 
 function renderFinal() {
-  const winners = state.standings.filter((r) => r.rank === 1);
   return h('main', { class: 'stage final' },
-    confetti(),
-    h('div', { class: 'trophy' }, icon('trophy')),
-    winners.length ? h('h1', { class: 'winner-name' }, winners.map((r) => r.name).join(' و ')) : null,
-    winners.length ? h('p', { class: 'muted center' }, `بـ ${pointsText(winners[0].score)}`) : null,
-    standingsList(state.standings, { showGain: false }),
+    podiumFinal(state.standings),
     h('div', { class: 'actions' },
       h('button', { type: 'button', class: 'btn primary big', onclick: () => act('host:restart') }, 'لعبة جديدة ', icon('repeat')),
     ),

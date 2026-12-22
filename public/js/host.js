@@ -1,5 +1,5 @@
 /* global dressRoomHeader, resumeRoom, io, $, h, emit, storage, toast, connectionBanner, stayInSync, syncClock, setTheme, sfx, nightList, syncCrown, TEAM_ORDER, TEAM_INFO, otherTeam, teamLabel, useTeamNames,
-   showScreen, motionKind, bumpChanges, icon, teamDot, gameLogo */
+   showScreen, motionKind, bumpChanges, icon, teamDot, gameLogo, Tv */
 'use strict';
 
 // The host page shell: connection, room session, the shared lobby pieces
@@ -230,6 +230,7 @@ function drawRoom() {
   if (state.gamePick) {
     renderedKey = null;
     app.replaceChildren(h('main', { class: 'narrow' }, gamePickCard(state, true, act)));
+    Tv.dress();
     return;
   }
 
@@ -237,6 +238,7 @@ function drawRoom() {
   if (remote && state.phase !== 'lobby' && !remoteFullView && typeof window.renderHostRemote === 'function') {
     renderedKey = null;
     app.classList.add('calm');
+    Tv.dress();
     window.renderHostRemote();
     if (state.phase === 'final') app.querySelector('main').append(gamePickCard(state, true, act));
     syncCrown(state.night, { onClose: () => act('host:night-crown', { on: false }) });
@@ -289,6 +291,7 @@ function drawRoom() {
   if (remote && state.phase === 'lobby') mountRemoteLobbyChrome();
   else if (remote && remoteFullView) mountRemoteBackPill();
   placeNightCard();
+  Tv.dress();
   bumpChanges(app);
   syncCrown(state.night, { onClose: () => act('host:night-crown', { on: false }) });
   if (!remote) sfx.music(state.phase === 'lobby' && !state.night.crowned);
@@ -305,7 +308,10 @@ function playSounds(prev, next) {
   if (prev.gameType !== next.gameType) return;
   if (next.phase === 'lobby' && next.playerCount > prev.playerCount) sfx.play('join');
   if (prev.phase !== 'final' && next.phase === 'final') {
-    sfx.play('win');
+    if (PODIUM_GAMES.includes(next.gameType) && next.standings.some((row) => row.score > 0)) {
+      sfx.play('drumroll'); // the podium fills from third to first
+      setTimeout(() => { if (state.phase === 'final') sfx.play('win'); }, PODIUM_FIRST_MS);
+    } else sfx.play('win');
     return;
   }
   HOST_GAMES[next.gameType]?.sounds?.(prev, next);

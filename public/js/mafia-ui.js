@@ -125,6 +125,7 @@ function mfStory(story, { sound = false } = {}) {
       if (!box.isConnected) return;
       const line = mfBeat(beat, true);
       box.append(line);
+      document.dispatchEvent(new Event('tv:fit'));
       line.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
       if (sound && beat.sound) sfx.play(beat.sound);
     }, beat.at - elapsed);

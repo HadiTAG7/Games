@@ -30,7 +30,7 @@ export function GamePickCard({ poll, host, send }: { poll?: Poll; host?: boolean
   if (!poll) return (
     <Card style={styles.card}>
       <Text style={styles.title}>وش نلعب؟</Text>
-      <Text style={styles.detail}>اختاروا لعبتكم الجاية بتصويت مدته ٢٠ ثانية.</Text>
+      <Text style={styles.detail}>اختاروا لعبتكم الجاية بتصويت مدته 20 ثانية.</Text>
       <Button title="رشّح ثلاث ألعاب" variant="primary" onPress={() => send('host:pick-open', { quick: false })} />
       <Button title="ألعاب سريعة" onPress={() => send('host:pick-open', { quick: true })} />
     </Card>

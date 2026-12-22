@@ -51,16 +51,6 @@ body.majlis-contrast {
 body.majlis-contrast::after { display: none; }
 .majlis-contrast :is(input, select, textarea) { border-color: var(--line); }
 .majlis-contrast .btn.danger { color: #230711; }
-.majlis-tv .app.host { max-width: 1440px; }
-.majlis-tv .host :is(.question, .sj-q, .ff-question, .tc-playing .tc-face.text, .tf-asked, .who-asked, .stage > h1) {
-  font-size: clamp(36px, 5.6vw, 88px);
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-.majlis-tv .host :is(.sj-question, .fk-prompt-card, .my-question-card, .stage.narrow) { max-width: 1080px; }
-.majlis-tv .host :is(.herd-reading, .stage > .muted, .ff-status, .stage > h2) {
-  font-size: clamp(22px, 2.4vw, 38px);
-}
 .majlis-large .app { font-size: 19px; }
 .majlis-large .app :is(.hint, .muted, .pill, .chip, .btn, .field > span, input, select, textarea) {
   font-size: max(1.15rem, 18px);

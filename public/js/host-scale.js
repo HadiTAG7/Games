@@ -148,15 +148,15 @@ function renderGuess() {
   const guessers = round.players.filter((p) => p.id !== round.psychic.id);
   return h('main', { class: 'stage narrow wl-stage' },
     wlCategoryBadge(round.categoryId, round.categoryName),
-    timerEl(round.endsAt),
+    h('div', { class: 'wl-side', 'data-side': '' }, timerEl(round.endsAt)),
     h('div', { class: 'card wl-clue-card' },
       h('small', { class: 'muted' }, `تلميح ${round.psychic.name}`),
       h('h1', { class: 'question' }, `«${round.clue}»`),
     ),
     wlDial({ left: round.left, right: round.right, target: null, rules: state.rules }),
-    h('ul', { class: 'chips os-voters' }, guessers.map((p) => h('li', { class: `chip${done.has(p.id) ? ' done' : ''}` },
+    h('ul', { class: 'chips os-voters', 'data-side': '' }, guessers.map((p) => h('li', { class: `chip${done.has(p.id) ? ' done' : ''}` },
       done.has(p.id) ? [icon('circle-check'), ' '] : [icon('hourglass'), ' '], avatarBadge(p.id, 'xs'), ' ', p.name))),
-    h('p', { class: 'center' }, h('b', {}, `${round.guessedCount} من ${round.guesserCount}`), ' ثبّتوا مؤشرهم'),
+    h('p', { class: 'center', 'data-side': '' }, h('b', {}, `${round.guessedCount} من ${round.guesserCount}`), ' ثبّتوا مؤشرهم'),
     h('div', { class: 'actions' },
       h('button', { class: 'btn primary big', onclick: () => send('host:wl-reveal') }, icon('eye'), ' اكشف المقياس الحين'),
       h('button', { class: 'btn ghost', onclick: () => send('host:wl-skip') }, icon('skip-forward'), ' غيّر المقياس'),
@@ -201,13 +201,8 @@ function renderReveal() {
 }
 
 function renderFinal() {
-  const top = state.standings.filter((r) => r.rank === 1 && r.score > 0);
   return h('main', { class: 'stage narrow final' },
-    top.length ? confetti() : null,
-    h('div', { class: 'trophy' }, top.length ? icon('trophy') : icon('handshake')),
-    h('h1', { class: 'winner-name' }, top.length ? top.map((r) => r.name).join(' و') : 'محد كسب نقاط'),
-    top.length ? h('p', { class: 'muted center' }, `بـ ${top[0].score} نقطة`) : null,
-    standingsList(state.standings, { showGain: false }),
+    podiumFinal(state.standings),
     h('div', { class: 'actions' },
       h('button', { class: 'btn primary big', onclick: () => act('host:restart') }, 'لعبة جديدة ', icon('repeat')),
     ),

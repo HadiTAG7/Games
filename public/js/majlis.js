@@ -35,7 +35,9 @@ const Majlis = (() => {
       return { row, input };
     }
 
-    const screen = option('screen', 'عرض المجلس على الشاشة الكبيرة', sync);
+    // The big layout is what a TV shows unless it's turned off here («tv», so an old choice of the black look doesn't count).
+    if (prefs.tv === undefined) prefs.tv = true;
+    const screen = option('tv', 'عرض كبير يملأ الشاشة', sync);
     const large = option('large', 'تكبير نص الجوال', sync);
     const contrast = option('contrast', 'تباين عالٍ على هذا الجهاز', sync);
     const speech = option('speech', 'قراءة السؤال العلني تلقائيًا', () => {
@@ -130,7 +132,7 @@ const Majlis = (() => {
       const big = tv && screen.input.checked;
       document.body.classList.toggle('majlis-tv', big);
       document.body.classList.toggle('majlis-large', !tv && large.input.checked);
-      document.body.classList.toggle('majlis-contrast', big || contrast.input.checked);
+      document.body.classList.toggle('majlis-contrast', contrast.input.checked);
       screen.row.hidden = !tv;
       large.row.hidden = tv;
       speech.row.hidden = replay.hidden = !tv;

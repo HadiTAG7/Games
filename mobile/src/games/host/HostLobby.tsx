@@ -192,7 +192,7 @@ export function HostLobby({ state, info, act, serverUrl }: HostGameProps) {
             ? <Text style={styles.label}>تلعبون بالأطقم من بنوككم المختارة.</Text>
             : <><Text style={styles.label}>بنك الألغاز</Text>
               <View style={styles.chipsWrap}>{['classic', 'pictures', 'challenges'].map(source => <Button key={source} size="sm"
-                title={source === 'classic' ? 'الدلال الكلاسيكية' : source === 'pictures' ? 'ترتيب الصور · ٣٠ طقمًا' : 'التحدي الشامل · ٨٠ لغزًا'}
+                title={source === 'classic' ? 'الدلال الكلاسيكية' : source === 'pictures' ? 'ترتيب الصور · 30 طقمًا' : 'التحدي الشامل · 80 لغزًا'}
                 variant={state.settings.setSource === source ? 'primary' : 'default'}
                 onPress={() => act('host:settings', { setSource: source })} />)}</View></>}
           <Text style={styles.label}>طريقة اللعب</Text>
@@ -204,7 +204,7 @@ export function HostLobby({ state, info, act, serverUrl }: HostGameProps) {
             <Text style={styles.label}>عدد الفرق · لاعبان على الأقل لكل فريق</Text>
             <View style={styles.chipsWrap}>{(state.teamCountOptions ?? [2, 3, 4]).map((teamCount: number) => <Button key={teamCount} title={String(teamCount)} size="sm"
               variant={state.settings.teamCount === teamCount ? 'primary' : 'default'} onPress={() => act('host:settings', { teamCount })} />)}</View>
-            <Text style={styles.label}>٥ ألغاز مشتركة. الخطأ يوقف الفريق والنقاش ٣٠ ثانية.</Text>
+            <Text style={styles.label}>5 ألغاز مشتركة. الخطأ يوقف الفريق والنقاش 30 ثانية.</Text>
           </>}
         </View>}
         {['dallal', 'auction'].includes(state.gameType) && state.settings.mode !== 'race' && (

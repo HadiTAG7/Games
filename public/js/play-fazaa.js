@@ -30,13 +30,13 @@
           h('h1', { id: 'fz-call', class: 'question', 'aria-live': 'polite' })),
         h('h2', { class: 'center' }, 'أزرارك'),
         h('p', { class: 'hint center' }, 'إذا أحد طلب شي عندك، اضغط زرّه'),
-        h('div', { id: 'fz-buttons', class: 'actions' }, me.buttons.map((b) => h('button', {
-          class: 'btn big', type: 'button', 'data-control': b.id,
-        }, b.label))),
+        h('div', { id: 'fz-buttons', class: 'fz-buttons' }, me.buttons.map((b) => h('button', {
+          class: 'fz-button', type: 'button', 'data-control': b.id,
+        }, b.art ? h('img', { src: `/fazaa/${b.art}.webp`, alt: '', width: 144, height: 144, draggable: 'false' }) : null, h('b', {}, b.label)))),
         h('p', { id: 'fz-feedback', class: 'center', role: 'status' }),
         h('p', { id: 'fz-progress', class: 'hint center' }));
     } else if (phase === 'playing') {
-      main.append(h('h1', { class: 'question center' }, r.waiting ? 'ننتظر ٣ جوالات متصلة' : r.hostPaused ? 'المضيف وقّف الوقت' : 'تدخل مع العزيمة الجاية'),
+      main.append(h('h1', { class: 'question center' }, r.waiting ? 'ننتظر 3 جوالات متصلة' : r.hostPaused ? 'المضيف وقّف الوقت' : 'تدخل مع العزيمة الجاية'),
         h('p', { class: 'muted center' }, r.endsAt === null ? `باقي ${r.remainingSeconds} ثانية` : 'تابع تجهيز الشلة على الشاشة'));
     } else {
       main.append(h('h1', { class: 'question center' }, phase === 'final' ? `جهّزتوا ${state.wins} من ${state.totalRounds} عزايم` : r.resultText),

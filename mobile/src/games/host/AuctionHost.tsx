@@ -25,7 +25,7 @@ export function AuctionHost({ state, act }: HostGameProps) {
       <Pill text={`الجولة ${state.roundNumber} من ${state.totalRounds}`} />
       <AppText weight="extraBold" style={{ fontSize: 26 }}>{round.category}</AppText>
       {phase === 'bidding' ? <>
-        <AppText>كل لاعب يرسل سرّاً كم إجابة يقدر يذكر في ٣٠ ثانية. عند التعادل يفوز أول من ثبّت الرقم.</AppText>
+        <AppText>كل لاعب يرسل سرّاً كم إجابة يقدر يذكر في 30 ثانية. عند التعادل يفوز أول من ثبّت الرقم.</AppText>
         <Pill text={`وصلت ${round.bidCount} من ${round.playerCount} مزايدات`} />
         <Button title="اقفل المزاد واكشف أعلى رقم" variant="primary" disabled={!round.bidCount} onPress={() => send('close')} />
       </> : null}
@@ -33,7 +33,7 @@ export function AuctionHost({ state, act }: HostGameProps) {
         <AppText weight="bold">{round.bidder.name} يتحدّى بـ {round.target}</AppText>
         {round.tied ? <AppText>تعادل أعلى رقم وفاز أسرع مزايد</AppText> : null}
         <Pill text={`وصل ${round.predictionCount} من ${round.predictorCount} توقعات`} />
-        <Button title="ابدأ الـ٣٠ ثانية" variant="primary" onPress={() =>
+        <Button title="ابدأ الـ30 ثانية" variant="primary" onPress={() =>
           round.predictionCount < round.predictorCount ? confirm('باقي توقعات. تبدأ التحدي وتقفل التوقعات؟', 'go') : send('go')} />
       </> : null}
       {['bidding', 'predicting'].includes(phase) ? <Button title="تخطّ الجولة" variant="ghost"

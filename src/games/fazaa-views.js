@@ -1,11 +1,11 @@
 'use strict';
 
-const { MIN_PLAYERS } = require('./fazaa');
+const { MIN_PLAYERS, artOf } = require('./fazaa');
 
 const RULES = {
   minPlayers: MIN_PLAYERS,
   instructions: 'نادِ بالطلب اللي على جوالك. زرّه عند واحد ثاني. اسمع طلبات الشلة واضغط الزر اللي عندك إذا أحد طلبه.',
-  scoring: 'إذا كنتم أربعة، هدفكم ١٢ طلب في دقيقة وتخسرون عند الخطأ الرابع. الهدف وحدّ الأخطاء يزيدان مع عددكم. لكل مشارك نقطة سهرة عن كل عزيمة تجهز.',
+  scoring: 'إذا كنتم أربعة، هدفكم 12 طلب في دقيقة وتخسرون عند الخطأ الرابع. الهدف وحدّ الأخطاء يزيدان مع عددكم. لكل مشارك نقطة سهرة عن كل عزيمة تجهز.',
 };
 const RESULTS = {
   ready: 'جهزت العزيمة!',
@@ -31,7 +31,10 @@ function baseView(room) {
 }
 
 function hostView(room) {
-  return { ...baseView(room), players: room.playerList() };
+  const view = baseView(room);
+  // What's ready so far, in order: the big screen draws the gathering coming together.
+  if (view.round) view.round.done = room.game.round.done.map((label) => ({ label, art: artOf(label) }));
+  return { ...view, players: room.playerList() };
 }
 
 function playerView(room, id) {
@@ -42,7 +45,7 @@ function playerView(room, id) {
     me: {
       id, name: room.nameOf(id), nightPoints: game.awards.get(id) ?? 0,
       call: station?.order.control.call ?? null,
-      buttons: station?.buttons.map(({ id: buttonId, label }) => ({ id: buttonId, label })) ?? [],
+      buttons: station?.buttons.map(({ id: buttonId, label }) => ({ id: buttonId, label, art: artOf(label) })) ?? [],
       revision: station?.revision ?? null, feedback: station?.feedback ?? null,
     },
   };

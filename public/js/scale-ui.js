@@ -175,7 +175,7 @@ function wlResultsList(result, psychic) {
   return h('ul', { class: 'wl-results' },
     h('li', { class: 'wl-res-row psychic' },
       h('span', { class: 'wl-res-name' }, avatarBadge(psychic.id, 'xs'), ' ', h('b', {}, psychic.name), h('small', { class: 'muted' }, ' (المرشد)')),
-      h('span', { class: `pill${result.psychicPoints > 0 ? ' good' : ''}` }, `+${result.psychicPoints} نقاط`),
+      h('span', { class: `pill${result.psychicPoints > 0 ? ' good' : ''}` }, result.psychicPoints > 0 ? pointsText(result.psychicPoints) : '0'),
     ),
     ...result.entries.map((entry) => h('li', { class: `wl-res-row${entry.points === 4 ? ' bullseye' : entry.points > 0 ? ' hit' : ''}` },
       h('span', { class: 'wl-res-name' },

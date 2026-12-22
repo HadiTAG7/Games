@@ -394,6 +394,50 @@ function standingsList(rows, { highlightId = null, showGain = true } = {}) {
   )));
 }
 
+/* ---------- The podium ---------- */
+
+// Games that end with one winner; the team games crown a team instead.
+const PODIUM_GAMES = ['herd', 'outsider', 'who', 'truth', 'scam', 'top10', 'faker', 'mystery', 'scale', 'auction'];
+const PODIUM_FIRST_MS = 2100; // third steps up, then second, then first (.podium in style.css)
+
+/** The end of a game on the TV: the best three step up, the last to appear being the winner; the rest are listed below. */
+function podiumFinal(rows, { note = null } = {}) {
+  const best = rows.filter((row) => row.rank <= 3 && row.score > 0);
+  if (!best.length) {
+    return [h('div', { class: 'trophy' }, icon('handshake')), h('h1', { class: 'winner-name' }, 'محد كسب نقاط'),
+      standingsList(rows, { showGain: false })];
+  }
+  const rest = rows.filter((row) => !best.includes(row));
+  const names = (list) => list.map((row) => row.name).join(' و');
+  const first = best.filter((row) => row.rank === 1);
+  const step = (rank) => {
+    const here = best.filter((row) => row.rank === rank);
+    if (!here.length) return null;
+    return h('li', { class: `podium-place p${rank}`, 'aria-label': `المركز ${rank}: ${names(here)}` },
+      h('div', { class: 'podium-who' },
+        rank === 1 ? h('span', { class: 'podium-crown' }, icon('crown')) : null,
+        h('div', { class: 'podium-avatars' }, here.slice(0, 4).map((row) => avatarBadge(row.avatar || row.id, 'xl')
+          ?? h('span', { class: 'av-badge av-xl' }, icon('user-round')))),
+        h('b', {}, names(here))),
+      h('div', { class: 'podium-step' }, h('span', { class: 'podium-rank' }, rank), h('small', {}, pointsText(here[0].score))));
+  };
+  return [
+    h('div', { class: 'podium-confetti' }, confetti()),
+    h('h1', { class: 'winner-name podium-title' }, first.length > 1 ? `تعادل! ${names(first)}` : `${names(first)} فاز باللعبة`),
+    note ? h('p', { class: 'muted center podium-title' }, note) : null,
+    // The page reads right to left: second, first, third.
+    h('ol', { class: 'podium' }, [2, 1, 3].map(step)),
+    rest.length ? h('div', { class: 'podium-rest' }, standingsList(rest, { showGain: false })) : null,
+  ];
+}
+
+/** The winning team's players, stepping up one by one. */
+function teamHeroes(players) {
+  if (!players?.length) return null;
+  return h('ul', { class: 'team-heroes' }, players.map((p, i) => h('li', { style: `--i:${i}` },
+    avatarBadge(p.avatar || p.id, 'xl') ?? h('span', { class: 'av-badge av-xl' }, icon('user-round')), h('b', {}, p.name))));
+}
+
 function rulesList(mode = 'same') {
   const different = mode === 'different';
   return h('ul', { class: 'rules-list' },

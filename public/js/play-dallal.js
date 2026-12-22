@@ -1,4 +1,4 @@
-/* global h, emit, socket, toast, state, app, timerEl, dallalChoices, dallalRaceBoard, screenKey: writable, PLAY_GAMES */
+/* global h, emit, socket, toast, state, app, timerEl, dallalChoices, dallalRaceBoard, dallalRow, dallalHolds, icon, screenKey: writable, PLAY_GAMES */
 'use strict';
 (() => {
   async function send(action, data = {}) {
@@ -6,17 +6,7 @@
     if (!res.ok) toast(res.error);
   }
 
-  function row(pots, editing = false) {
-    return h('ol', { style: 'list-style:none;padding:0;display:grid;gap:.45rem' }, pots.map((p, i) => {
-      const move = (direction, label, disabled) => h('button', {
-        type: 'button', class: 'btn ghost small', disabled: disabled || state.round.paused,
-        'aria-label': `${label} ${p.name}`, onclick: () => send('move', { id: p.id, direction }),
-      }, label);
-      return h('li', { class: 'card', style: `display:flex;align-items:center;gap:.6rem;padding:.65rem;border-inline-start:.3rem solid ${p.color}` },
-        h('b', {}, i + 1), p.image ? h('img', { src: p.image, width: 54, height: 54, alt: '', style: 'border-radius:8px' }) : null, h('b', { style: `flex:1;color:${p.color}` }, p.symbol, ' ', p.name),
-        editing ? [move(-1, 'قدّم', i === 0), move(1, 'أخّر', i === pots.length - 1)] : null);
-    }));
-  }
+  const row = (pots, editing = false) => dallalRow(pots, editing ? { send, paused: state.round.paused } : {});
 
   function content() {
     const { phase, round: r, me } = state;
@@ -37,8 +27,8 @@
         (me.clueImages || []).map(p => h('figure', { style: 'display:inline-block;margin:.4rem;text-align:center' },
           h('img', { src: p.image, width: 96, height: 96, alt: '', style: 'border-radius:12px' }), h('figcaption', {}, p.name)))]),
       r.title ? h('p', {}, r.title) : null, h('h2', {}, r.prompt || (me.team ? `صفّ الفريق ${me.team}` : 'صفّ الشلة')), r.prompt ? dallalChoices(r, send) : row(r.order, true),
-      h('p', { class: 'hint' }, 'أي تعديل يلغي الموافقات السابقة.'),
-      h('p', { 'aria-live': 'polite' }, `وافق ${r.agreedCount} من ${r.activeCount}`),
+      h('p', { class: 'hint center' }, r.prompt ? 'أي تعديل يلغي الموافقات السابقة.' : 'اسحب القطعة لمكانها. أي تعديل يلغي الموافقات السابقة.'),
+      h('p', { class: 'center', 'aria-live': 'polite' }, `وافق ${r.agreedCount} من ${r.activeCount}`),
       h('button', { type: 'button', class: 'btn primary big', disabled: r.paused || (r.prompt && !r.selected),
         'aria-pressed': String(me.agreed), onclick: () => send('agree', { agree: !me.agreed }) }, me.agreed ? 'تراجع عن موافقتي' : 'موافق على الحل'),
       r.canSubmit ? h('button', { type: 'button', class: 'btn good big', onclick: () => send('submit') }, 'سلّموا حل اللغز') : null];
@@ -46,6 +36,7 @@
 
   function render() {
     screenKey = 'dallal';
+    if (dallalHolds(render)) return;
     app.replaceChildren(h('header', { class: 'topbar' }, h('div', { class: 'brand' }, 'صفّ الدلال'),
       state.round ? h('div', { class: 'pill' }, `جولة ${state.roundNumber} من ${state.totalRounds}`) : null, h('div', { class: 'pill' }, state.me.name)),
     h('main', { class: 'stage narrow' }, content()));

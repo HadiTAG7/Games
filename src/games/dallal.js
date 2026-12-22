@@ -9,10 +9,10 @@ const { ChallengeBank } = require('./dallal-challenges');
 const PICTURE_SETS = require('../../data/dallal-sets.json');
 
 const POTS = [
-  { id: 'red', name: 'الحمراء', symbol: '◆', color: '#fda4af' },
-  { id: 'blue', name: 'الزرقاء', symbol: '●', color: '#7dd3fc' },
-  { id: 'green', name: 'الخضراء', symbol: '▲', color: '#86efac' },
-  { id: 'yellow', name: 'الصفراء', symbol: '■', color: '#fde047' },
+  { id: 'red', name: 'الحمراء', symbol: '◆', color: '#fda4af', image: '/dallal-pieces/pot-red.webp' },
+  { id: 'blue', name: 'الزرقاء', symbol: '●', color: '#7dd3fc', image: '/dallal-pieces/pot-blue.webp' },
+  { id: 'green', name: 'الخضراء', symbol: '▲', color: '#86efac', image: '/dallal-pieces/pot-green.webp' },
+  { id: 'yellow', name: 'الصفراء', symbol: '■', color: '#fde047', image: '/dallal-pieces/pot-yellow.webp' },
 ];
 const ROUNDS = [1, 3, 5, 7];
 const MIN_PLAYERS = 2;
@@ -48,7 +48,8 @@ const ORDERS = permutations(POTS.map(p => p.id));
 /** The four pieces of a round: the pots, or a bank's set wearing their colours and symbols. */
 function piecesOf(set) {
   if (!set) return POTS;
-  return POTS.map((pot, i) => ({ ...pot, ...(Array.isArray(set) ? { name: set[i] } : set.pieces[i]) }));
+  // A set brings its own pictures or none: the pots' drawings are only for the pots.
+  return POTS.map(({ image, ...pot }, i) => ({ ...pot, ...(Array.isArray(set) ? { name: set[i] } : set.pieces[i]) }));
 }
 
 function describeClue(clue, set) {
@@ -87,7 +88,7 @@ function solved(r) {
   return r.prompt ? r.selected === r.solution[0] : r.order.every((id, i) => id === r.solution[i]);
 }
 
-function editAnswer(r, action, { id, direction }) {
+function editAnswer(r, action, { id, direction, index: place }) {
   if (r.prompt) {
     if (action !== 'pick' || !r.order.includes(id)) throw new GameError('اختر جوابًا متاحًا');
     if (r.selected === id) return false;
@@ -95,8 +96,17 @@ function editAnswer(r, action, { id, direction }) {
     r.agreed.clear();
     return true;
   }
-  if (action !== 'move') throw new GameError('اختر حركة متاحة');
   const index = r.order.indexOf(id);
+  // Dropping a piece after dragging it: it takes that place and the others shift along.
+  if (action === 'place') {
+    if (index < 0 || !Number.isInteger(place) || place < 0 || place >= r.order.length) throw new GameError('اختر حركة متاحة');
+    if (place === index) return false;
+    r.order.splice(index, 1);
+    r.order.splice(place, 0, id);
+    r.agreed.clear();
+    return true;
+  }
+  if (action !== 'move') throw new GameError('اختر حركة متاحة');
   const dest = index + direction;
   if (index < 0 || ![-1, 1].includes(direction) || dest < 0 || dest >= r.order.length) throw new GameError('اختر حركة متاحة');
   [r.order[index], r.order[dest]] = [r.order[dest], r.order[index]];
@@ -233,7 +243,7 @@ class DallalGame {
     const active = shuffle(this.activeIds(), this.random);
     if (active.length < count * MIN_PLAYERS) throw new GameError('تحتاجون لاعبين متصلين على الأقل لكل فريق');
     const teams = Array.from({ length: count }, (_, i) => ({
-      name: TEAM_NAMES[i] ?? `رقم ${(i + 1).toLocaleString('ar-EG')}`, members: [], solved: 0, lockedUntil: null, timer: null,
+      name: TEAM_NAMES[i] ?? `رقم ${i + 1}`, members: [], solved: 0, lockedUntil: null, timer: null,
     }));
     active.forEach((id, i) => teams[i % count].members.push(id));
     if (this.deck.length < RACE_LENGTH) this.deck = [];
@@ -254,7 +264,7 @@ class DallalGame {
   raceAction(playerId, action, payload) {
     const team = this.race.teams.find(t => t.members.includes(playerId));
     if (!team || !team.board.hands.has(playerId)) throw new GameError('أنت خارج السباق');
-    if (team.lockedUntil > this.now()) throw new GameError('فريقك متوقف لمدة ٣٠ ثانية');
+    if (team.lockedUntil > this.now()) throw new GameError('فريقك متوقف لمدة 30 ثانية');
     if (payload.step !== team.revision) throw new GameError('تغيّر الصف، راجع الترتيب الحالي');
     const r = team.board;
     if (r.active.length < MIN_PLAYERS) throw new GameError('بانتظار زميلك');
@@ -262,7 +272,7 @@ class DallalGame {
       this.setAgreement(r, playerId, payload.agree);
       return;
     }
-    if (action === 'move' || action === 'pick') {
+    if (['move', 'place', 'pick'].includes(action)) {
       if (editAnswer(r, action, payload)) team.revision = ++this.step;
       return;
     }
@@ -307,7 +317,7 @@ class DallalGame {
 
   editOrSubmit(action, payload) {
     const r = this.round;
-    if (action === 'move' || action === 'pick') {
+    if (['move', 'place', 'pick'].includes(action)) {
       if (editAnswer(r, action, payload)) this.step++;
     } else if (action === 'submit') {
       if (!this.canSubmit()) throw new GameError('لازم الكل يوافق على نفس الصف أول');

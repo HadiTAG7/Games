@@ -13,7 +13,7 @@ export function FazaaProgress({ state }: { state: PlayerGameProps['state'] }) {
       <Text style={styles.title}>{r.completed} من {r.goal} طلب جاهز</Text>
       <Text style={styles.note}>الأخطاء {r.errors} من {r.maxErrors}</Text>
       {state.phase === 'playing' && (r.endsAt ? <TimerBadge endsAt={r.endsAt} /> :
-        <Banner kind="info" text={`${r.waiting ? 'ننتظر ٣ جوالات متصلة' : 'المضيف وقّف الوقت'} · باقي ${r.remainingSeconds} ثانية`} />)}
+        <Banner kind="info" text={`${r.waiting ? 'ننتظر 3 جوالات متصلة' : 'المضيف وقّف الوقت'} · باقي ${r.remainingSeconds} ثانية`} />)}
     </Card>
   );
 }

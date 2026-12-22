@@ -191,7 +191,7 @@ function renderReveal() {
   const { round } = state;
   return h('main', { class: 'stage narrow sc-stage' },
     roundHead(),
-    scTally(round),
+    h('div', { 'data-side': '' }, scTally(round)),
     scImpostorBanner(round),
     scMission(round),
     round.exposed
@@ -242,16 +242,11 @@ function renderRoundOver() {
 }
 
 function renderFinal() {
-  const top = state.standings.filter((r) => r.rank === 1 && r.score > 0);
   const p = state.punishment;
   const lowest = state.standings.at(-1);
   const losers = state.standings.filter((r) => r.score === lowest?.score);
   return h('main', { class: 'stage narrow final sc-stage' },
-    top.length ? confetti() : null,
-    h('div', { class: 'trophy' }, top.length ? icon('trophy') : icon('handshake')),
-    h('h1', { class: 'winner-name' }, top.length ? top.map((r) => r.name).join(' و') : 'محد كسب نقاط'),
-    top.length ? h('p', { class: 'muted center' }, `بـ ${top[0].score} نقطة`) : null,
-    standingsList(state.standings, { showGain: false }),
+    podiumFinal(state.standings),
     state.standings.length > 1 ? h('section', { class: 'card sc-punish-box' },
       h('h2', { class: 'center' }, icon('gavel'), ' دولاب العقاب'),
       p ? scWheel(p) : h('p', { class: 'center muted' }, losers.length > 1

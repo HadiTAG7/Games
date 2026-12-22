@@ -187,8 +187,8 @@ function renderReveal() {
   const myPts = me.isPsychic ? round.result?.psychicPoints ?? 0 : myEntry?.points ?? 0;
   return h('main', { class: 'stage narrow wl-stage' },
     h('div', { class: `verdict ${myPts >= 3 ? 'good' : myPts > 0 ? 'info' : 'bad'}` },
-      myPts === 4 ? [icon('sparkles'), ' بالصميم! +4 نقاط!']
-        : myPts > 0 ? [icon('circle-check'), ` كسبت +${myPts} نقاط!`]
+      myPts === 4 ? [icon('sparkles'), ' بالصميم! 4 نقاط!']
+        : myPts > 0 ? [icon('circle-check'), ` كسبت ${pointsText(myPts)}!`]
           : 'هالمرة بعيدة — الجاية أحسن!'),
     wlDial({
       left: round.left,

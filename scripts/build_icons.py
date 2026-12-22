@@ -23,7 +23,8 @@ OUT = ROOT / 'public' / 'icons.svg'
 LICENSE_OUT = ROOT / 'public' / 'icons-LICENSE.txt'
 # Single files too, for CSS masks (each game's faint emblem in the corner) and the favicon.
 SINGLE_DIR = ROOT / 'public' / 'icons'
-SINGLE = ['dices', 'users-round', 'timer', 'circle-help', 'hexagon', 'venetian-mask', 'drama', 'chart-bar-big', 'pointer', 'circle-check-big', 'fingerprint', 'list-ordered']
+SINGLE = ['dices', 'users-round', 'timer', 'circle-help', 'hexagon', 'venetian-mask', 'drama', 'chart-bar-big', 'pointer', 'circle-check-big', 'fingerprint', 'list-ordered',
+          'clapperboard', 'search', 'compass', 'zap', 'gavel']
 FAVICON = ROOT / 'public' / 'favicon.svg'
 
 ICONS = sorted(set('''

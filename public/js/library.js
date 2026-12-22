@@ -15,7 +15,7 @@ document.getElementById('join-form').addEventListener('submit', event => {
   event.preventDefault();
   const code = latinDigits(roomCode.value.trim());
   if (!/^[1-9]\d{3}$/.test(code)) {
-    codeHint.textContent = 'تأكّد من رمز الغرفة، لازم يكون ٤ أرقام ويبدأ من ١ إلى ٩';
+    codeHint.textContent = 'تأكّد من رمز الغرفة، لازم يكون 4 أرقام ويبدأ من 1 إلى 9';
     roomCode.setAttribute('aria-invalid', 'true');
     roomCode.focus();
     return;
@@ -48,7 +48,7 @@ function filterGames() {
     if (!tile.hidden) count++;
   }
   for (const button of filters) button.setAttribute('aria-pressed', String(button.dataset.filter === category));
-  document.getElementById('game-count').textContent = count.toLocaleString('ar-SA') + ' ' + (count >= 3 && count <= 10 ? 'ألعاب' : 'لعبة');
+  document.getElementById('game-count').textContent = count + ' ' + (count >= 3 && count <= 10 ? 'ألعاب' : 'لعبة');
   empty.hidden = count > 0;
 }
 for (const button of filters) button.addEventListener('click', () => {

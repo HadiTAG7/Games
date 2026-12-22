@@ -16,7 +16,7 @@ function choiceFields(input) {
   if (input.choices == null || input.choices === '') return {};
   const raw = typeof input.choices === 'string' ? input.choices.trim().split(/\r?\n/) : input.choices;
   const choices = Array.isArray(raw) && raw.map((s) => typeof s === 'string' ? s.trim() : s);
-  if (!validChoices(choices)) throw new GameError('أدخل خيارين مختلفين على الأقل، وكل خيار بحد أقصى ٤٠ حرف');
+  if (!validChoices(choices)) throw new GameError('أدخل خيارين مختلفين على الأقل، وكل خيار بحد أقصى 40 حرف');
   return { choices };
 }
 

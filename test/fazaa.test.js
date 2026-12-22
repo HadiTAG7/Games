@@ -50,7 +50,7 @@ test('only connected phones count at start; calls and controls stay private for 
       const mine = playerView(room, id);
       assert.equal(mine.me.call, s.order.control.call);
       assert.equal(mine.me.buttons.length, 3);
-      assert.deepEqual(Object.keys(mine.me.buttons[0]).sort(), ['id', 'label']);
+      assert.deepEqual(Object.keys(mine.me.buttons[0]).sort(), ['art', 'id', 'label']);
       assert.ok(!host.includes(s.order.control.call));
       assert.ok(!host.includes(s.revision));
       assert.ok(!JSON.stringify(mine).includes(game.round.stations.get(s.order.owner).revision));
@@ -58,6 +58,20 @@ test('only connected phones count at start; calls and controls stay private for 
     complete(game);
     assert.equal(game.round.result, 'ready');
   }
+});
+
+test('the TV learns what is ready, in order, only once it is done', (t) => {
+  const { game, room, ids } = session(t, 3);
+  game.start();
+  assert.deepEqual(hostView(room).round.done, []);
+  const { owner, control } = game.round.stations.get(ids[0]).order;
+  tap(game, owner, control.id)();
+  const [item] = hostView(room).round.done;
+  assert.equal(item.label, control.label);
+  assert.ok(require('node:fs').existsSync(`public/fazaa/${item.art}.webp`), item.label);
+  assert.equal(playerView(room, ids[0]).round.done, undefined);
+  complete(game);
+  assert.equal(hostView(room).round.done.length, hostView(room).round.goal);
 });
 
 test('independent taps both count, replaced orders move, invalid controls and replay never score', (t) => {

@@ -16,7 +16,7 @@ function rmAuction({ state: view = state, tapStep: send = act } = {}) {
   const category = h('h2', { class: 'question' }, r.category);
   if (phase === 'bidding') return [
     card(h('p', { class: 'muted' }, 'المزايدة السرّية'), category,
-      h('p', {}, 'كم إجابة مختلفة تقدر تقول في ٣٠ ثانية؟'),
+      h('p', {}, 'كم إجابة مختلفة تقدر تقول في 30 ثانية؟'),
       h('span', { class: 'pill' }, `وصلت ${r.bidCount} من ${r.playerCount} مزايدات`)),
     controls(button('اقفل المزاد واكشف أعلى رقم', 'close', { primary: true, disabled: !r.bidCount }),
       button('تخطّ الجولة', 'void', { confirm: 'تتخطى الجولة بدون نقاط؟' })),
@@ -26,7 +26,7 @@ function rmAuction({ state: view = state, tapStep: send = act } = {}) {
       r.tied ? h('p', {}, 'تعادل أعلى رقم وفاز اللي ثبّت مزايدته أول') : null,
       h('p', {}, 'البقية يتوقعون من جوالاتهم قبل ما يبدأ العدّ.'),
       h('span', { class: 'pill' }, `وصل ${r.predictionCount} من ${r.predictorCount} توقعات`)),
-    controls(button('ابدأ الـ٣٠ ثانية', 'go', { primary: true,
+    controls(button('ابدأ الـ30 ثانية', 'go', { primary: true,
       confirm: r.predictionCount < r.predictorCount ? 'باقي توقعات. تبدأ التحدي وتقفل التوقعات؟' : null }),
       button('تخطّ الجولة', 'void', { confirm: 'تتخطى الجولة بدون نقاط؟' })),
   ];
@@ -42,8 +42,8 @@ function rmAuction({ state: view = state, tapStep: send = act } = {}) {
     card(category, h('h1', {}, r.success === null ? 'جولة بدون نقاط' : r.success ? 'وفّى بالمزايدة!' : 'ما لحق على العدد'),
       r.success !== null ? h('p', {}, `${r.bidder.name} ذكر ${r.count} من ${r.target}`) : null,
       r.reviewed ? h('p', { class: 'muted' }, icon('tv'), ' تعدّل العدّ بعد مراجعة الفار') : null,
-      r.success !== null && r.predictions.length ? h('ul', { class: 'chips' }, r.predictions.map(p =>
-        h('li', { class: 'chip' }, `${p.name} · ${p.value ? 'يقدر' : 'ما يقدر'} · +${p.points}`))) : null),
+      r.success !== null && r.predictions.length ? h('ul', { class: 'chips bid-guesses' }, r.predictions.map(p =>
+        h('li', { class: `chip${p.points ? ' right' : ''}` }, `${p.name}: ${p.value ? 'يقدر' : 'ما يقدر'}`, p.points ? h('b', { dir: 'ltr' }, ` +${p.points}`) : null))) : null),
     standingsList(view.standings),
     // «الفار»: fix the count after the challenge; the result and the points follow.
     r.success !== null ? card(h('p', { class: 'muted' }, icon('tv'), ' مراجعة الفار: صحّح العدّ والنتيجة تتعدّل'),

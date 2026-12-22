@@ -199,12 +199,8 @@ function renderFinal() {
   const top = state.standings.filter((r) => r.rank === 1 && r.score > 0);
   const titles = whoTitles(state.titles);
   return h('main', { class: 'stage narrow final' },
-    top.length ? confetti() : null,
-    h('div', { class: 'trophy' }, top.length ? icon('trophy') : icon('handshake')),
-    h('h1', { class: 'winner-name' }, top.length ? top.map((r) => r.name).join(' و') : 'محد كسب نقاط'),
-    top.length ? h('p', { class: 'muted center' }, `خمّن الأغلبية ${top[0].score} ${top[0].score === 1 ? 'مرة' : 'مرات'}`) : null,
-    standingsList(state.standings, { showGain: false }),
-    titles ? [h('h2', { class: 'center' }, 'ألقاب السهرة'), titles] : null,
+    podiumFinal(state.standings, { note: top.length ? `خمّن الأغلبية ${timesText(top[0].score)}` : null }),
+    titles ? [h('h2', { class: 'center', 'data-side': '' }, 'ألقاب السهرة'), h('div', { 'data-side': '' }, titles)] : null,
     h('div', { class: 'actions' }, h('button', { class: 'btn primary big', onclick: () => act('host:restart') }, 'لعبة جديدة ', icon('repeat'))),
   );
 }

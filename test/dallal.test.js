@@ -77,6 +77,34 @@ test('host, player and late-joining screens only receive the clues intended for 
   }
 });
 
+test('a dragged piece takes its place, the others shift, and the votes start over', () => {
+  const { game, ids } = roomWith(3);
+  game.start();
+  const [a, b, c, d] = game.round.order;
+  game.playerAction(ids[0], 'agree', { step: game.step, agree: true });
+  game.playerAction(ids[0], 'place', { step: game.step, id: a, index: 2 });
+  assert.deepEqual(game.round.order, [b, c, a, d]);
+  assert.equal(game.round.agreed.size, 0);
+  game.hostAction('place', { step: game.step, id: d, index: 0 });
+  assert.deepEqual(game.round.order, [d, b, c, a]);
+  const { step } = game;
+  game.hostAction('place', { step, id: d, index: 0 });
+  assert.equal(game.step, step, 'dropping it where it was changes nothing');
+  for (const index of [-1, 4, 1.5, '1', undefined]) assert.throws(() => game.hostAction('place', { step, id: a, index }));
+  assert.throws(() => game.hostAction('place', { step, id: 'nope', index: 1 }));
+  assert.deepEqual(game.round.order, [d, b, c, a]);
+});
+
+test('the pots have their drawings, and a set of names never borrows them', () => {
+  const { game } = roomWith(3);
+  game.start();
+  assert.ok(game.round.pieces.every((p) => p.image.startsWith('/dallal-pieces/pot-')));
+  game.restart();
+  game.setBanks([{ sets: [['الرياض', 'جدة', 'الدمام', 'أبها']] }]);
+  game.start();
+  assert.ok(game.round.pieces.every((p) => !p.image));
+});
+
 test('only one matching revision can be submitted with unanimous consent', () => {
   const { game, ids } = roomWith(3);
   game.start();

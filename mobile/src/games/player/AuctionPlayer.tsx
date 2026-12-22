@@ -22,7 +22,7 @@ export function AuctionPlayer({ state, emit, toast }: Props) {
 
   if (phase === 'lobby') return <Card style={{ gap: 10 }}>
     <AppText weight="extraBold">المزاد</AppText>
-    <AppText>زايد سرّاً على عدد إجاباتك في ٣٠ ثانية، وتقدر تعدّل رقمك لين ينقفل المزاد. أعلى رقم يفوز، وعند التعادل يفوز أول من ثبّت الرقم. تكسب أو تخسر قيمة مزايدتك × ١٠٠. التوقّع الصحيح بـ١٠٠ نقطة.</AppText>
+    <AppText>زايد سرّاً على عدد إجاباتك في 30 ثانية، وتقدر تعدّل رقمك لين ينقفل المزاد. أعلى رقم يفوز، وعند التعادل يفوز أول من ثبّت الرقم. تكسب أو تخسر قيمة مزايدتك × 100. التوقّع الصحيح بـ100 نقطة.</AppText>
   </Card>;
   if (phase === 'final') return <Card style={{ gap: 10 }}>
     <AppText weight="extraBold">{state.isWinner ? 'فزت بالمزاد!' : 'انتهى المزاد'}</AppText>
@@ -38,7 +38,7 @@ export function AuctionPlayer({ state, emit, toast }: Props) {
       {round.myBid !== null ? <>
         <Pill text={`مزايدتك السرّية ${round.myBid}`} />
         <AppText>تقدر تعدّل لين ينقفل المزاد. عند التعادل يفوز أول من ثبّت الرقم، فلو غيّرت رقمك يُحسب وقت التعديل.</AppText>
-      </> : <AppText>كم إجابة مختلفة تقدر تذكر في ٣٠ ثانية؟ عند التعادل يفوز أول من ثبّت الرقم.</AppText>}
+      </> : <AppText>كم إجابة مختلفة تقدر تذكر في 30 ثانية؟ عند التعادل يفوز أول من ثبّت الرقم.</AppText>}
       <TextInput accessibilityLabel="مزايدتك السرّية" keyboardType="number-pad" maxLength={2}
         placeholder={`من 1 إلى ${state.rules.maxBid}`} placeholderTextColor={COLORS.muted} value={bid} onChangeText={setBid}
         style={{ color: COLORS.text, borderWidth: 1, borderColor: COLORS.border, borderRadius: 10, padding: 12, textAlign: 'center', fontSize: 22 }} />

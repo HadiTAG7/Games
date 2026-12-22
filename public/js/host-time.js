@@ -9,17 +9,16 @@
 const SECONDS = [30, 45, 60, 90];
 const ROUNDS = [1, 2, 3, 4, 5];
 const PENALTIES = [[0, 'بدون خصم وقت'], [3, 'تخصم 3 ثواني'], [5, 'تخصم 5 ثواني']];
-const PREFS_KEY = 'tc:host-prefs';
 const EXCLUDED_KEY = 'tc:excluded'; // pictures this device took out; the preview page lists them
 
-let prefs = { answer: true, ...storage(PREFS_KEY) };
+// The TV is in front of the players, so the answer starts hidden every time; a tap shows it until the game ends.
+let prefs = { answer: false };
 let busy = false;
 let rerenderTimer = null;
 
 function savePrefs(patch) {
   prefs = { ...prefs, ...patch };
-  storage(PREFS_KEY, prefs);
-  render();
+  drawRoom();
 }
 
 /** Judge buttons say which screen they were pressed on, so the server ignores a double tap. */
@@ -288,7 +287,7 @@ function renderReady() {
   if (left > 0) {
     clearTimeout(rerenderTimer);
     rerenderTimer = setTimeout(() => {
-      if (state.gameType === 'time' && state.phase === 'ready' && state.round.spinId === round.spinId) render();
+      if (state.gameType === 'time' && state.phase === 'ready' && state.round.spinId === round.spinId) drawRoom();
     }, left + 30);
   }
   return h('main', { class: 'stage tc-stage' },
@@ -333,9 +332,9 @@ function renderPlaying() {
       title: masked ? 'اضغط عشان تشوف الجواب' : 'اضغط عشان تخفي الجواب (لو الشاشة قدام الكل)',
       onclick: () => savePrefs({ answer: masked }),
     },
-      h('small', {}, masked ? [icon('eye-off'), ' الجواب مخفي — اضغط عشان تشوفه'] : 'الجواب'),
-      h('b', {}, card.answer),
-      card.alt ? h('span', { class: 'tc-alt', dir: 'ltr' }, card.alt) : null,
+      h('small', {}, masked ? [icon('eye-off'), ' الجواب مخفي عن اللاعبين. اضغط عشان تشوفه'] : 'الجواب'),
+      masked ? null : h('b', {}, card.answer),
+      card.alt && !masked ? h('span', { class: 'tc-alt', dir: 'ltr' }, card.alt) : null,
     ),
     h('div', { class: 'tc-judge' },
       h('button', { class: 'btn tc-correct', disabled: round.paused, onclick: () => judge('host:tc-correct') }, icon('circle-check'), ' صح'),
@@ -374,8 +373,8 @@ function renderRoundOver() {
         last ? ['النتيجة النهائية ', icon('trophy')] : ['الجولة الجاية ', icon('ferris-wheel')]),
       last ? null : h('button', { class: 'btn ghost', onclick: endGame }, 'إنهاء اللعبة'),
     ),
-    h('h2', { class: 'tc-recap-title' }, `صور الجولة · ${round.category.name}`),
-    recapEl(round.recap),
+    h('h2', { class: 'tc-recap-title', 'data-side': '' }, `صور الجولة · ${round.category.name}`),
+    h('div', { 'data-side': '' }, recapEl(round.recap)),
   );
 }
 
@@ -385,9 +384,7 @@ function renderFinal() {
     winner ? confetti() : null,
     h('div', { class: 'trophy' }, winner ? icon('trophy') : icon('handshake')),
     h('h1', { class: 'winner-name' }, winner ? `${teamLabel(winner)} فاز!` : 'تعادل!'),
-    winner && state.teams[winner].length
-      ? h('p', { class: 'center' }, state.teams[winner].map((p) => p.name).join(' · '))
-      : null,
+    winner ? teamHeroes(state.teams[winner]) : null,
     scoreboardEl(state),
     h('div', { class: 'actions' },
       h('button', { class: 'btn primary big', onclick: () => act('host:restart') }, 'لعبة جديدة ', icon('repeat')),
@@ -421,6 +418,7 @@ function screenKey() {
 
 function render() {
   if (state.phase === 'lobby') {
+    prefs.answer = false;
     app.replaceChildren(topbar(), renderLobby());
     return;
   }

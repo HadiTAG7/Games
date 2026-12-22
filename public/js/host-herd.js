@@ -343,12 +343,12 @@ function votePanel() {
 function onGroupClick(id) {
   if (!selectedGroup || selectedGroup === id) {
     selectedGroup = selectedGroup === id ? null : id;
-    render();
+    drawRoom();
     return;
   }
   const to = selectedGroup;
   selectedGroup = null;
-  act('host:merge', { from: id, to }).then((res) => { if (!res.ok) render(); });
+  act('host:merge', { from: id, to }).then((res) => { if (!res.ok) drawRoom(); });
 }
 
 function renderReveal() {
@@ -402,13 +402,8 @@ function renderResults() {
 /* ---------- Final ---------- */
 
 function renderFinal() {
-  const { winners } = state;
   return h('main', { class: 'stage final' },
-    confetti(),
-    h('div', { class: 'trophy' }, icon('trophy')),
-    winners.length ? h('h1', { class: 'winner-name' }, winners.join(' و ')) : null,
-    winners.length ? h('p', { class: 'muted center' }, `بـ ${state.standings[0].score} نقطة`) : null,
-    standingsList(state.standings, { showGain: false }),
+    podiumFinal(state.standings),
     h('div', { class: 'actions' },
       h('button', { class: 'btn primary', onclick: () => act('host:restart') }, 'لعبة جديدة ', icon('repeat')),
     ),

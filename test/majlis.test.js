@@ -125,8 +125,17 @@ test('narration defaults off and unsupported browsers still apply TV presentatio
   assert.deepEqual(quiet.calls, []);
   const unsupported = browser({ supportsSpeech: false, prefs: { screen: true, speech: true } });
   unsupported.instance.update(state);
-  assert.deepEqual([...unsupported.classes].sort(), ['majlis-contrast', 'majlis-tv']);
+  assert.deepEqual([...unsupported.classes], ['majlis-tv']);
   assert.deepEqual(unsupported.calls, []);
+});
+
+test('the TV gets the big layout in the game\'s own colours until it is turned off', () => {
+  const big = browser();
+  big.instance.update(state);
+  assert.deepEqual([...big.classes], ['majlis-tv']);
+  const off = browser({ prefs: { tv: false } });
+  off.instance.update(state);
+  assert.deepEqual([...off.classes], []);
 });
 
 test('wake lock releases on hide, re-acquires on return and tolerates a denied request', async () => {

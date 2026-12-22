@@ -13,7 +13,8 @@ const app = $('#app');
 const params = new URLSearchParams(location.search);
 const sessionKey = (code) => `herd:player:${code}`;
 const PLAY_GAMES = {};
-const leaveButton = h('button', { type: 'button', class: 'btn small', onclick: leaveRoom }, 'مغادرة الغرفة');
+const leaveButton = h('button', { type: 'button', class: 'btn small leave', title: 'مغادرة الغرفة', 'aria-label': 'مغادرة الغرفة', onclick: leaveRoom },
+  icon('log-out'), h('span', { class: 'leave-text' }, 'مغادرة الغرفة'));
 
 let session = null; // { code, playerId, resumeToken, name }
 let state = null;

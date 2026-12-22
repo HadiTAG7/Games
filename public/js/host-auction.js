@@ -24,11 +24,11 @@
         ? `كل جولة من فئة أو بنك غير اللي قبلها (${count})، عشان ما يطغى موضوع واحد.`
       : 'اختاروا فئة وحدة على الأقل أو بنك من بنوككم.');
     return h('main', { class: 'lobby' }, joinCard(), h('section', { class: 'card' },
-      gamePicker(), h('h2', {}, 'اللاعبين'), h('ul', { id: 'players', class: 'chips' }),
+      gamePicker(), h('h2', {}, 'اللاعبين ', h('span', { id: 'player-count', class: 'count' })), h('ul', { id: 'players', class: 'chips' }),
       field('عدد الجولات', rounds), topics, banksBox(), mix, groupBox(),
       h('details', { class: 'rules' }, h('summary', {}, 'طريقة اللعب'),
-        h('p', {}, 'كل لاعب يزايد سرّاً على عدد الإجابات اللي يقدر يقولها في ٣٠ ثانية، ويقدر يعدّل رقمه لين ينقفل المزاد. أعلى رقم يفوز، وعند التعادل يفوز أول من ثبّت الرقم.'),
-        h('p', {}, 'البقية يتوقعون إذا يقدر. المضيف يحسب الإجابات الصحيحة المختلفة. قيمة المزاد ١٠٠ نقطة لكل إجابة وعد فيها اللاعب. يكسبها إذا وفّى ويخسرها إذا ما لحق. التوقّع الصحيح بـ١٠٠ نقطة.'),
+        h('p', {}, 'كل لاعب يزايد سرّاً على عدد الإجابات اللي يقدر يقولها في 30 ثانية، ويقدر يعدّل رقمه لين ينقفل المزاد. أعلى رقم يفوز، وعند التعادل يفوز أول من ثبّت الرقم.'),
+        h('p', {}, 'البقية يتوقعون إذا يقدر. المضيف يحسب الإجابات الصحيحة المختلفة. قيمة المزاد 100 نقطة لكل إجابة وعد فيها اللاعب. يكسبها إذا وفّى ويخسرها إذا ما لحق. التوقّع الصحيح بـ100 نقطة.'),
         h('p', {}, 'بعد التحدي يقدر المضيف يراجع العدّ (الفار): يضيف إجابة أو يحذفها، والنتيجة والنقاط تتعدّل.')),
       h('button', { id: 'start', class: 'btn primary big', onclick: () => act('host:start') }, 'افتح المزاد'),
       h('p', { id: 'auction-hint', class: 'hint center' })));
@@ -36,6 +36,7 @@
 
   function updateLobby() {
     $('#players').replaceChildren(...state.players.map(p => h('li', { class: 'chip' + (p.connected ? '' : ' away') }, p.name, kickButton(p))));
+    $('#player-count').textContent = state.players.length;
     $('#auction-rounds').value = state.settings.rounds;
     const enough = state.players.filter(p => p.connected).length >= state.rules.minPlayers;
     const sources = state.topics.some(t => t.on) || state.bankCount > 0;
@@ -44,11 +45,8 @@
   }
 
   function finalScreen() {
-    const winners = state.standings.filter(row => row.rank === 1 && row.score > 0);
-    return h('main', { class: 'stage narrow final' }, h('div', { class: 'trophy' }, icon('trophy')),
-      h('h1', { class: 'winner-name' }, winners.length ? winners.map(p => p.name).join(' و') : 'انتهت اللعبة بدون نقاط'),
-      standingsList(state.standings, { showGain: false }),
-      h('button', { class: 'btn primary big', onclick: () => act('host:restart') }, 'العبوا مرة ثانية'));
+    return h('main', { class: 'stage narrow final' }, podiumFinal(state.standings),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary big', onclick: () => act('host:restart') }, 'لعبة جديدة ', icon('repeat'))));
   }
 
   function render() {
